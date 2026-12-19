@@ -2,9 +2,37 @@
 
 This Three.js walkthrough reconstructs the TAMS student lounge from published photographs. The room is empty so you can explore the furniture, stage, upright piano, window tables and raised side area on foot. It is an independent visualization. The floor plan, dimensions, sun direction, exterior view and smaller study props are estimates. The photos establish the 2025 appearance. I could not confirm a renovation date.
 
-## Walkthrough
+[Open the published walkthrough](https://mac-cafe-tams.dyl-joseph.chatgpt.site) · [Local debugging](#debugging) · [Rebuild lighting](#rebuilding-the-lighting)
 
-Open the standalone `Mac-Cafe.html` in a current WebGL 2 browser, or serve the production build over HTTP. For the smoothest results, use hardware acceleration. Allow a few seconds for shaders and textures to load. On software WebGL, detail drops during movement and returns once you stop.
+## Run locally
+
+Use Node.js 22.12 or newer, npm, and a current WebGL 2 browser with hardware acceleration. The textures, fonts, reflection probe, geometry indices and global illumination are checked in. Running the walkthrough requires no accounts, API keys, Python, server database or lighting bake.
+
+Clone the repository with your GitHub account, then install from the lockfile. If you already have a checkout, start with `npm ci` in the directory containing `package.json`.
+
+```sh
+git clone https://github.com/dyl-joseph/mac-cafe.git
+cd mac-cafe
+npm ci
+npm test
+npm run dev
+```
+
+Open [localhost:5174](http://localhost:5174/). Keep that terminal running. Click in the room and use WASD to walk. Refresh after editing a module. Hot reload is off to avoid interrupting lighting exports. The dev server requires port 5174 because the inspection and baking tools connect to it.
+
+![Browser walkthrough of the lounge](docs/Walkthrough.jpg)
+
+## Build and share
+
+| Command | Result |
+| --- | --- |
+| `npm run build` | Builds the static files in `dist/`. Serve this directory at the root of a web origin. |
+| `npm run portable` | Builds the site and a self-contained `release/Mac-Cafe.html` with code, textures, fonts and lighting embedded. Open this file directly or copy it to another computer. |
+| `npm test` | Checks obstacle sliding, room boundaries and the sizes of the baked lighting and reflection files. |
+
+The development `index.html` needs Vite. Use the portable build to open the walkthrough from disk. Generated folders are ignored by Git. Pushing changes to this repository does not redeploy the separate ChatGPT Site.
+
+## Controls
 
 | Control | Action |
 | --- | --- |
@@ -20,16 +48,77 @@ Open the standalone `Mac-Cafe.html` in a current WebGL 2 browser, or serve the p
 
 The REC timer is a visual effect. No audio, video or camera data is captured. The browser's reduced-motion setting disables walking sway. The stairs are walkable. The doors, exterior and piano are scenery.
 
-## Build
+## Debugging
 
-Use Node.js 22 or newer. All runtime assets are included.
+Use the browser developer tools on the running dev server. The console prints the current vertex count, triangle count and material batch count. The included scene logs `interior 1583812 1904290 137`.
 
-```sh
-npm ci
-npm run dev -- --port 5174 --strictPort
+| Area | Source files under `src/` |
+| --- | --- |
+| Scene setup, render loop, resolution changes | `main.js`, `interior.js`, `kit.js` |
+| Controls, player height, movement, collision and audio | `walk.js`, `audio.js` |
+| Room, window profiles, raised wing, fixtures and landscape | `hall.js`, `millwork.js`, `gallery.js`, `ceiling.js`, `outside.js` |
+| Seating, desks and props | `lounge.js`, `tables.js`, `bag.js`, `piano.js` |
+| Global illumination, materials, reflections and simplified geometry | `light.js`, `finishes.js`, `motion.js` |
+| HDR metering, lens effects and dust | `meter.js`, `lens.js`, `motes.js` |
+
+For a repeatable view, open [the stationary test mode](http://localhost:5174/?test). After `window.ready` becomes true, paste this into the browser console to check the screen wall. Coordinates are in meters and specify the eye position followed by a target.
+
+```js
+window.pose(-2.64, 1.56, -5.11, -4.60, 2.85, -10.12)
 ```
 
-Run `npm test` to check motion constraints and lighting data. Run `npm run build` to produce the static site in `dist`, which should be served from the site root. Run `npm run portable` to additionally produce `release/Mac-Cafe.html` with scripts, fonts, textures and lighting inlined. No server is required for that file.
+The [screen corner](docs/Screen-corner.jpg), [lighting comparison](docs/Corner-comparison.jpg), [stage](docs/Stage.jpg), [piano](docs/Piano.jpg), [desk](docs/Study-table.jpg) and [gallery](docs/Gallery.jpg) are reference renders for visual checks. Use [full quality](http://localhost:5174/?test&full) to exercise the GPU rendering path even on software WebGL. Return to the root URL for normal controls.
+
+### Browser checks
+
+The optional browser tools use Playwright Core. They accept a `CHROMIUM_PATH` environment variable, detect Chromium in standard Linux locations, and otherwise use a Playwright installation. On a computer without system Chromium, install it once with `npx playwright-core install chromium`. Use Chromium 140 or newer for exporting geometry and probes.
+
+Run these from a second terminal at the project root while `npm run dev` is active.
+
+```sh
+npm run test:paths
+npm run test:browser
+npm run capture -- -2.64,1.56,-5.11,-4.60,2.85,-10.12
+```
+
+The first test checks that the player can reach both ends of the room, the piano, the gallery and the window tables. The second exercises sound, movement, turning, reset, pointer lock and a mobile viewport. The capture command saves the starting view and the supplied camera pose into `research/`. Set `EXTENDED=1` to check all four movement keys or `OFFLINE=1` to test the standalone HTML after `npm run portable`. The offline check loads the file contents with browser networking disabled.
+
+If the loading screen stays up, check the first console error and the network requests for `gi.bin`, `motion.bin` and `probe.bin`. Serve the app from the site root to resolve absolute asset paths. A mesh mismatch generally means the geometry and baked files are from different revisions.
+
+## Rebuilding the lighting
+
+Only do this when changing static geometry, material batching or baked lighting. The checked-in files reproduce the published version. A new bake overwrites `public/gi.bin`, `public/motion.bin` and `public/probe.bin`. Save any uncommitted changes first. Geometry order controls the lighting lookup, so moving furniture can require a new bake even if the vertex count stays the same.
+
+The optional native tools target Linux on x86-64. For Debian 13 or Debian 13 on WSL, install the following dependencies. Check for Embree **4** headers, since some older distributions package Embree 3 as `libembree-dev`. Set `EMBREE_ROOT` if you keep a separate Embree 4 installation with `include/` and `lib/` directories.
+
+```sh
+sudo apt-get install g++ libembree-dev python3-venv chromium
+python3 -m venv .venv
+source .venv/bin/activate
+python3 -m pip install -r tools/requirements.txt
+```
+
+With the dev server active, run `npm run bake` in the terminal with the virtual environment activated. It runs the following steps in order. For a partial rebuild, run the individual commands you need.
+
+```sh
+node tools/export.mjs
+bash tools/bake.sh 192
+node tools/corners.mjs
+node tools/lod.mjs
+node tools/look.mjs probe
+```
+
+The exporter writes the full mesh and material offsets to `tools/input.bin` and `tools/stats.json`. The C++ solver uses four OpenMP threads by default. Set `OMP_NUM_THREADS` to change it. The corner test checks for daylight leaking through ceiling joints. The last two steps regenerate the reduced triangle indices and the reflection probe. Update the expected vertex count in `tools/test.mjs` after a deliberate topology change, run the tests again and inspect the room. Browser, compiler and GPU differences may change individual light samples on a fresh bake.
+
+After changing the opening view, use `FULL=1 W=1520 H=950 npm run capture` and refresh `public/welcome.jpg` from `research/view0.jpg`. This is the still shown while the scene loads.
+
+### Texture inputs
+
+The optional generators run from the project root in the same Python environment.
+
+- `python3 tools/textures.py` regenerates the oak veneer, paint and carpet textures using the included oak source.
+- `python3 tools/patina.py` regenerates canopy transmission, vinyl weave, wear and varnish maps. Rebuild the lighting after changing the canopy mask.
+- `tools/assets/` contains the original CC0 oak and laminate floor maps. The processed floor and exterior textures are included as assets. Their original one-off processing scripts are unavailable. The runtime and lighting tools read the processed assets directly.
 
 ## Scale and modeling
 
@@ -48,21 +137,6 @@ The split between offline lighting and moving-camera effects follows the approac
 | Wear masks describe the floor finish, plaster and vinyl. The carpet material follows the main footpaths. | The camera meters the logarithmic average brightness of the view. Exposure adapts as you turn away from the windows. Highlight diffusion, lens distortion, sensor grain and gait follow the player view. |
 
 The sunlight direction is fixed for late afternoon. Linear half-float HDR rendering is tone mapped for ordinary browser displays. This version does not require an HDR monitor or switch the monitor to native HDR output. On GPUs, motion resolution adapts to frame time while retaining the full room meshes. Software rendering uses simpler materials and reduced geometry during navigation.
-
-## Rebuilding generated data
-
-The lighting files in `public` are ready to use. After a geometry change, keep the development server running on port 5174 and run the following commands from a second terminal. These optional tools use Linux, Chromium at `/usr/bin/chromium`, Python 3 with Pillow, g++, OpenMP and the Embree 4 development package with libembree4.so.4. To change the leaf mask or finish maps, run `python3 tools/patina.py` with NumPy and Pillow before baking.
-
-```sh
-node tools/export.mjs
-bash tools/bake.sh 192
-node tools/corners.mjs
-node tools/lod.mjs
-node tools/look.mjs probe
-FULL=1 W=1520 H=950 node tools/look.mjs
-```
-
-The corner check looks for leaked daylight along wall and ceiling joints. It reads the exported room geometry and the matching lighting file. Refresh `public/welcome.jpg` from `research/view0.jpg` after changing the start view. Update the expected vertex count in `tools/test.mjs` if the topology changes. Run `node tools/path.mjs` with the dev server active to check the first few steps and paths to the piano, raised gallery, window tables and both ends of the room. Run `node tools/check.mjs` for browser interaction checks, or `OFFLINE=1 node tools/check.mjs` after building the portable file. Screenshots go to `research/`.
 
 ## Reference photographs
 
