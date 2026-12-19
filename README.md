@@ -2,7 +2,7 @@
 
 Walk through the TAMS student lounge in McConnell Hall. The carpet and the wood aisle share one floor. Only the whiteboard and piano platform rises above it. You can walk up the two shallow steps or jump onto the platform.
 
-This independent Three.js reconstruction combines [campus tours and event photos](#reference-photographs). The furniture placement, room dimensions, sunlight and view outside are estimates. The [separately published walkthrough](https://mac-cafe-tams.dyl-joseph.chatgpt.site) may show an earlier version.
+[Open the walkthrough](https://mac-cafe-tams.dyl-joseph.chatgpt.site). This independent Three.js reconstruction combines [campus tours and event photos](#reference-photographs). The furniture placement, room dimensions, sunlight and view outside are estimates.
 
 [Run locally](#run-locally) · [Controls](#controls) · [Views of the room](#views-of-the-room) · [Rebuild lighting](#rebuilding-the-lighting)
 
@@ -30,6 +30,7 @@ Open [localhost:5174](http://localhost:5174/). Keep that terminal running. Click
 | --- | --- |
 | `npm run build` | Builds the static files in `dist/`. Serve this directory at the root of a web origin. |
 | `npm run portable` | Builds the site and a self-contained `release/Mac-Cafe.html` with code, textures, fonts and lighting embedded. Open this file directly or copy it to another computer. |
+| `npm run portable -- --full` | Builds `release/Mac-Cafe-Full.html` for inspecting the original meshes and unscaled texture sources offline. |
 | `npm test` | Checks collisions, floor heights, footstep surfaces and baked file sizes. |
 
 The development `index.html` needs Vite. Use the portable build to open the walkthrough from disk. Generated folders are ignored by Git. Pushing changes to this repository does not redeploy the separate ChatGPT Site.
@@ -45,11 +46,26 @@ The development `index.html` needs Vite. Use the portable build to open the walk
 | Space | Jump once per press, including while sprinting |
 | R | Return to the starting position |
 | M | Toggle synthesized ambience and footsteps |
+| Sliders beside the sound button | Choose Power saver, Balanced or High detail |
 | H | Hide or show the camera overlay |
 | F | Toggle fullscreen if supported |
 | Touch | Steer with the left thumbstick, drag to look and tap the up arrow on the right to jump |
 
-REC is a visual effect. The walkthrough captures no audio or video. The system’s reduced-motion setting turns off walking sway, leaf motion and the opening fade. Reset cancels a jump. Furniture stays solid while you jump. The doors, ice dispenser, puzzle and piano are scenery.
+REC counts time spent moving and looking around. The walkthrough captures no audio or video. The system’s reduced-motion setting turns off walking sway, leaf motion and the opening fade. Reset cancels a jump. Furniture stays solid while you jump. The doors, ice dispenser, puzzle and piano are scenery.
+
+## Display quality
+
+The sliders menu shows the actual resolution at rest. Moving uses a smaller image and the camera redraws at full detail when you stop. On a laptop, choose **Power saver** for longer walks. The browser remembers your choice when local storage is available.
+
+| Mode | At rest | In motion | Frame limit |
+| --- | ---: | ---: | ---: |
+| Power saver | 1.92 MP | 0.90 MP | 24 fps |
+| Balanced | 4.48 MP | 1.86 MP | 30 fps |
+| High detail | 8.40 MP | 3.96 MP | 30 fps |
+
+These are upper limits. The window size and display density also affect resolution. A coarse primary pointer, a browser reporting 4 GB of memory or less, or detected software rendering selects Power saver by default. Other devices start in Balanced. Touch and low-memory devices use smaller budgets in Power saver and Balanced. Software rendering caps navigation at 0.39 MP and 24 fps.
+
+All modes stop drawing when the camera is still or the tab is hidden. After a brief pause the renderer releases its temporary image buffers. See the [browser measurements](docs/Performance.md) for memory use, frame counts and test conditions.
 
 ## Views of the room
 
@@ -66,11 +82,12 @@ Turn around from the starting view to see the ice machine and the main entrance.
 
 ## Debugging
 
-Use the browser developer tools on the running dev server. The console prints the current vertex count, triangle count and material batch count. The included scene logs `interior 1716181 2043634 144`.
+Use the browser developer tools on the running dev server. The console prints the vertex count, triangle count and material batch count. The default scene logs `interior 1311187 1315535 145`. Open [the source scene](http://localhost:5174/?full) to see edits to the room generators before repacking. It logs `interior 1716777 2044722 145`. Rebuild lighting after a geometry change.
 
 | Area | Source files under `src/` |
 | --- | --- |
-| Scene setup, render loop, resolution changes | `main.js`, `interior.js`, `kit.js` |
+| Scene setup, render loop and resolution | `main.js`, `quality.js` |
+| Packed meshes, scene generators and textures | `room.js`, `interior.js`, `kit.js`, `textureSizes.js` |
 | Controls, player height, movement, collision and audio | `walk.js`, `floor.js`, `audio.js` |
 | Room, finish carpentry, ceiling and landscape | `hall.js`, `millwork.js`, `ceiling.js`, `outside.js` |
 | Aisle, entrance, AV room and dispenser | `aisle.js`, `booth.js`, `ice.js`, `fixtures.js` |
@@ -95,18 +112,19 @@ Run these from a second terminal at the project root while `npm run dev` is acti
 ```sh
 npm run test:paths
 npm run test:browser
+npm run test:power
 npm run capture -- -2.64,1.56,-5.11,-4.60,2.85,-10.12 7.53,1.56,6.5,10.95,1.395,6.53
 ```
 
 The path test traces rays down to the rendered floor, compares them to the player’s height and footstep material, and checks access to the main destinations. It also checks that light panels clear the walls. The browser suite tests jumping, landing, key repeat, focus, touch, sound, movement, pointer lock and reset. The capture command saves the opening view and both supplied poses in `research/`.
 
-Set `EXTENDED=1` to exercise all four movement keys. Set `OFFLINE=1` after `npm run portable` to load the standalone HTML with browser networking disabled.
+The power test checks the actual drawing buffers, frame limits, geometry and idle behavior in all three modes. Set `EXTENDED=1` for all four movement keys in the browser test. Set `OFFLINE=1` after `npm run portable` to run either test against the standalone HTML with networking disabled.
 
-If the loading screen stays up, check the first console error and the network requests for `gi.bin`, `motion.bin` and `probe.bin`. Serve the app from the site root to resolve absolute asset paths. A mesh mismatch generally means the geometry and baked files are from different revisions.
+If the loading screen stays up, check the first console error and the requests for `room.bin` and `probe.bin`. Source mode loads `gi.bin` and `motion.bin` separately. Serve the app from the site root to resolve absolute asset paths. A mesh mismatch generally means the geometry and baked files are from different revisions.
 
 ## Rebuilding the lighting
 
-Only do this when changing static geometry, material batching or baked lighting. A new bake overwrites `public/gi.bin`, `public/motion.bin` and `public/probe.bin`. Save any uncommitted changes first. Geometry order controls the lighting lookup, so moving furniture can require a new bake even if the vertex count stays the same.
+Only do this when changing static geometry, material batching or baked lighting. A new bake overwrites `public/gi.bin`, `public/motion.bin`, `public/probe.bin` and `public/room.bin`. Geometry order controls the lighting lookup, so moving furniture can require a new bake even if the vertex count stays the same.
 
 On Apple silicon, use the Xcode Command Line Tools and install the native dependencies with `brew install embree libomp`. The bake script reads their Homebrew prefixes. You can also set `EMBREE_ROOT` and `LIBOMP_ROOT` to installations with `include/` and `lib/` directories.
 
@@ -128,13 +146,14 @@ bash tools/bake.sh 1536
 node tools/corners.mjs
 node tools/lod.mjs
 node tools/look.mjs probe
+npm run pack
 ```
 
 The exporter writes geometry and light panel positions, sizes and strengths to `tools/input.bin`. It saves material offsets in `tools/stats.json`. The solver uses 1,536 directions per vertex per pass and four OpenMP threads by default. Set `OMP_NUM_THREADS` to change the thread count. For quick previews, pass a smaller sample count to `bash tools/bake.sh` in the sequence above.
 
-The corner check looks for daylight leaking through ceiling joints. The last two steps rebuild the reduced mesh and reflection probe. After a topology change, update the expected vertex count in `tools/test.mjs`, run the tests and inspect the room. Individual light samples can differ across compilers and GPUs.
+The corner check looks for daylight leaking through ceiling joints. The last three steps rebuild the reduced index buffers, reflection probe and packed room. After a topology change, update the expected vertex count in `tools/test.mjs`, run the tests and inspect the room. Individual light samples can differ across compilers and GPUs.
 
-After changing the opening view, use `FULL=1 W=1520 H=950 npm run capture` and refresh `public/welcome.jpg` from `research/view0.jpg`. This is the still shown while the scene loads.
+After changing the opening view, run `W=1520 H=950 npm run capture` in a hardware-accelerated browser and refresh `public/welcome.jpg` from `research/view0.jpg`. This is the still shown while the scene loads.
 
 ### Texture inputs
 
@@ -144,6 +163,8 @@ The optional generators run from the project root in the same Python environment
 - `python3 tools/patina.py` regenerates canopy transmission, vinyl weave, wear and varnish maps. Rebuild the lighting after changing the canopy mask.
 - `python3 tools/wear.py` generates the blue paint, lower column wrap and timber maps from the oak source, the existing weave and a fixed random seed. Run it after changing the weave.
 - `tools/assets/` contains the original CC0 oak and laminate floor maps. The processed floor and exterior textures are included as assets. Their original one-off processing scripts are unavailable. The runtime and lighting tools read the processed assets directly.
+
+After editing a texture listed in [textureSizes.js](src/textureSizes.js), run `npm run textures:compact` with `cwebp` installed. Version 1.6.0 generated the checked-in files. For changes to material parameters, UVs or canvas artwork, rebuild the probe and run `npm run pack` with the dev server active.
 
 ## Scale and modeling
 
@@ -160,10 +181,10 @@ The split between offline lighting and moving-camera effects follows the approac
 | Prepared in advance | Updated in the browser |
 | --- | --- |
 | The Embree 4 solver traces 1,536 diffuse directions per vertex per pass. It integrates sky visibility, light reflecting off sunlit surfaces, ceiling panel illumination and two further passes of color transfer. The result is packed in `gi.bin`. | A filtered shadow map resolves the window grid, furniture and direct low sun. The bake and materials use the same canopy mask. The lens integrates illuminated haze inside the six window shafts and reads scene depth for contact shadows. |
-| A high dynamic range panorama of the lit room supplies indirect reflections. `motion.bin` stores a smaller index buffer for motion and reflections. It retains the original material coordinates and baked lighting. The wall surfaces keep their full mesh in every mode to keep the lighting smooth across flat areas. | A second camera mirrored below the floor updates the maple reflections as you walk. Surface roughness softens the reflection. Other glossy surfaces use the room panorama with a perspective correction for the surrounding walls. |
+| The packed room stores two index buffers sharing the same positions, UVs and indirect lighting. Both retain the door hardware, puzzle outlines and the wall vertices needed to keep shadows smooth. | A mirrored camera captures the maple aisle when visible. Nearby views reuse the projected reflection. Varnish wear and viewing angle change its sharpness and intensity. Glass and brushed metal use a room panorama corrected for the surrounding walls. |
 | Wear masks describe the floor finish, plaster and vinyl. The carpet material follows the main footpaths. | The camera meters the logarithmic average brightness of the view. Exposure adapts as you turn away from the windows. Highlight diffusion, lens distortion, sensor grain and gait follow the player view. |
 
-The sunlight direction is fixed for late afternoon. Linear half-float HDR rendering is tone mapped for ordinary browser displays. This version does not require an HDR monitor or switch the monitor to native HDR output. On GPUs, motion resolution adapts to frame time while retaining the full room meshes. Software rendering uses simpler materials and reduced geometry during navigation.
+The sunlight direction is fixed for late afternoon. The camera tone maps a linear HDR image for ordinary displays. Balanced uses a reduced mesh in motion. High detail keeps the detailed packed geometry while walking. Both use multisampling where supported. Power saver skips multisampling and the moving floor reflection. Software rendering further simplifies the materials during navigation.
 
 ## Reference photographs
 
