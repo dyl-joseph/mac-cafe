@@ -129,19 +129,32 @@ try {
   const button = await jump.boundingBox()
   const session = await page.context().newCDPSession(page)
   const touch = (type, ...touchPoints) => session.send('Input.dispatchTouchEvent', { type, touchPoints })
-  const steer = { id: 1, x: pad.x + pad.width / 2 - 28, y: pad.y + pad.height / 2 + 28 }
   const tap = { id: 2, x: button.x + button.width / 2, y: button.y + button.height / 2 }
-  await touch('touchStart', steer)
-  const takeoff = await draw(146)
-  assert.equal(floorHeight(takeoff.x, takeoff.z), 0)
-  await touch('touchStart', steer, tap)
-  await touch('touchEnd', tap)
-  const mobile = await draw(17)
-  assert(mobile.y > start.y + 0.37 && mobile.z > takeoff.z + 0.4, 'jump while steering')
-  const arrival = await draw(18)
-  assert.equal(arrival.y, stage.y, 'steering continues when the jump finger lifts')
-  await touch('touchEnd')
-  console.log('Standing, sprinting, stage, collision, audio, focus, reset and touch jumps passed')
+  async function touchJump(direction, approachFrames, from, to) {
+    const steer = {
+      id: 1,
+      x: pad.x + pad.width / 2 - 28 * direction,
+      y: pad.y + pad.height / 2 + 28 * direction,
+    }
+    await touch('touchStart', steer)
+    const takeoff = await draw(approachFrames)
+    assert.equal(takeoff.y, from)
+    await touch('touchStart', steer, tap)
+    await touch('touchEnd', tap)
+    const peak = await draw(17)
+    assert(peak.y > from + 0.37, 'jump while steering')
+    assert((peak.z - takeoff.z) * direction > 0.4, 'steering continues when the jump finger lifts')
+    const arrival = await draw(30)
+    await touch('touchEnd')
+    assert.equal(arrival.y, to)
+    assert.equal(start.y + floorHeight(arrival.x, arrival.z), to)
+  }
+  await touchJump(1, 146, start.y, stage.y)
+  await draw(60)
+  await touchJump(-1, 25, stage.y, start.y)
+  console.log(
+    'Standing, sprinting, collision, audio, focus, reset and two-finger jumps up and down the stage passed',
+  )
 } finally {
   await browser.close()
 }
