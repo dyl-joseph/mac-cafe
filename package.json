@@ -8,9 +8,9 @@
     "build": "vite build",
     "portable": "npm run build && node tools/portable.mjs",
     "test:paths": "node tools/path.mjs",
-    "test:browser": "node tools/check.mjs",
+    "test:browser": "node tools/jump.mjs && node tools/check.mjs",
     "capture": "node tools/look.mjs",
-    "bake": "node tools/export.mjs && bash tools/bake.sh 192 && node tools/corners.mjs && node tools/lod.mjs && node tools/look.mjs probe"
+    "bake": "node tools/export.mjs && bash tools/bake.sh && node tools/corners.mjs && node tools/lod.mjs && node tools/look.mjs probe"
   },
   "license": "UNLICENSED",
   "type": "module",

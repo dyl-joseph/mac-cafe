@@ -1,8 +1,10 @@
 import * as T from 'three'
 import { audio } from './audio.js'
+import { floorHeight, isCarpet } from './floor.js'
 
 const clamp = T.MathUtils.clamp,
   damp = T.MathUtils.damp
+const gravity = 9.81
 export const spawn = [0.35, 1.56, 1.12, -4.2, 1.01, -2.12]
 
 const $ = (id) => document.getElementById(id)
@@ -51,6 +53,7 @@ export function walk(camera, canvas, walls) {
     height,
     lean,
     velX,
+    velY,
     velZ,
     stride,
     sway,
@@ -73,12 +76,16 @@ export function walk(camera, canvas, walls) {
     yaw = tyaw = camera.rotation.y
     pitch = tpitch = camera.rotation.x
     height = y
+    velY = null
     lean = velX = velZ = stride = sway = 0
     dirty = true
     active = false
     if (!locked()) show()
   }
   reset()
+  function jump() {
+    if (velY === null) velY = 2.75
+  }
   function moveView(x, y, s) {
     tyaw -= x * s
     tpitch = clamp(tpitch - y * s, -1.42, 1.42)
@@ -156,6 +163,18 @@ export function walk(camera, canvas, walls) {
     mx = mz = 0
     $('stick').style.transform = ''
   }
+  document.querySelector('nav').addEventListener('click', (e) => {
+    if (e.detail) e.target.closest('button')?.blur()
+  })
+  const jumpButton = $('jump')
+  jumpButton.onpointerdown = (e) => {
+    if (e.button !== 0) return
+    e.preventDefault()
+    jump()
+  }
+  jumpButton.onclick = (e) => {
+    if (e.detail === 0) jump()
+  }
   $('reset').onclick = reset
   const full = $('full')
   const fullscreen = async () => {
@@ -174,6 +193,11 @@ export function walk(camera, canvas, walls) {
   window.addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return
     const k = e.code
+    if (k === 'Space' || (k === 'Enter' && e.target === jumpButton)) {
+      if (!locked() && document.activeElement?.matches('nav button')) return
+      e.preventDefault()
+      if (!e.repeat && !pressed.has(k)) jump()
+    }
     if (k.startsWith('Arrow')) e.preventDefault()
     pressed.add(k)
     if (!e.repeat) {
@@ -201,9 +225,10 @@ export function walk(camera, canvas, walls) {
         tilt = key('ArrowDown') - key('ArrowUp')
       const running = key('ShiftLeft') || key('ShiftRight')
       const speed = (running ? 3.32 : 1.78) / Math.max(1, Math.hypot(lateral, forward))
-      const moving =
-        lateral || forward || side || tilt || Math.abs(tyaw - yaw) + Math.abs(tpitch - pitch) > 0.00005
+      const turning = side || tilt || Math.abs(tyaw - yaw) + Math.abs(tpitch - pitch) > 0.00005
+      const moving = lateral || forward || turning || velY !== null
       if (moving) {
+        if (!active && document.activeElement?.matches('nav button')) document.activeElement.blur()
         document.body.classList.add('moving')
         active = true
       } else if (!locked() && !pointer && active) {
@@ -234,14 +259,28 @@ export function walk(camera, canvas, walls) {
         const { x, z } = state
         travel(state, walls, velX * d, velZ * d)
         const dist = Math.hypot(state.x - x, state.z - z)
-        const prior = stride
-        stride += (dist * Math.PI) / (running ? 0.91 : 0.82)
-        if (Math.floor(prior / Math.PI) !== Math.floor(stride / Math.PI))
-          step(x < -4.05 || x > 5.5 || z > 5.5, !!running)
-        sway = damp(sway, dist / d / 2.05, 11, d)
+        const standing = spawn[1] + floorHeight(state.x, state.z)
+        let footfall = false
+        if (velY === null) {
+          height = damp(height, standing, 15, d)
+          if (Math.abs(height - standing) < 0.00001) height = standing
+          const prior = stride
+          stride += (dist * Math.PI) / (running ? 0.91 : 0.82)
+          footfall = Math.floor(prior / Math.PI) !== Math.floor(stride / Math.PI)
+        } else {
+          const next = height + (velY - 0.5 * gravity * d) * d
+          velY -= gravity * d
+          if (velY <= 0 && next <= standing) {
+            height = Math.min(height, standing)
+            velY = null
+            stride = 0
+            footfall = true
+          } else height = next
+        }
+        dirty = velY === null && height !== standing
+        if (footfall) step(!isCarpet(state.x, state.z), !!running)
+        sway = damp(sway, velY === null ? dist / d / 2.05 : 0, 11, d)
         lean = damp(lean, clamp((tyaw - yaw) * 0.11 - lateral * 0.019, -0.055, 0.055), 9, d)
-        const stair = clamp(Math.floor((state.x - 5.34) / 0.31) + 1, 0, 3)
-        height = damp(height, 1.56 + (stair * 0.46) / 3, 15, d)
       }
       const k = reduced ? 0 : sway,
         roll = reduced ? 0 : lean

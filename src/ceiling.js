@@ -1,66 +1,9 @@
 import * as T from 'three'
-import { box, mesh, group, plane, mat as material } from './kit.js'
+import { box, mesh, group, plane, tex, mat as material } from './kit.js'
 
 const H = 3.66
 const UP = new T.Vector3(0, 1, 0)
 const vec = (x, y, z) => new T.Vector3(x, y, z)
-// A repeating eight-foot sample of 12" mineral-fibre tiles. The pores are
-// clustered in short, irregular fissures, with a raised rim on the bright side.
-function acousticTile() {
-  const size = 1024,
-    pitch = size / 8
-  let seed = 497
-  const random = () => ((seed = Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
-  const data = new Uint8Array(size * size * 4)
-  const tiles = Array.from({ length: 64 }, () => ({
-    tone: random() * 13 - 7,
-    age: random() ** 4 * 9,
-    shift: random() * 0.54 - 0.27,
-    slope: random() * 7 - 3.5,
-  }))
-  const joint = [73, 27, -7, -2]
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const i = (x + y * size) * 4
-      const tile = tiles[(x >> 7) + 8 * (y >> 7)]
-      const u = x % pitch,
-        v = y % pitch
-      const seam = Math.min(u, v)
-      const weather = 2.7 * Math.sin(((x + y) * Math.PI) / 128) * Math.cos(((x - y) * Math.PI) / 256)
-      const value =
-        239 +
-        tile.tone +
-        tile.slope * ((u + v) / pitch - 1) +
-        weather +
-        13 * (random() - 0.5) -
-        (joint[seam] || 0) * (1 + tile.shift)
-      data[i] = Math.min(255, value)
-      data[i + 1] = Math.min(255, value - tile.age * 0.49)
-      data[i + 2] = Math.min(255, value - tile.age)
-      data[i + 3] = 255
-    }
-  }
-  for (let i = 0; i < 17800; i++) {
-    let x = random() * size,
-      y = random() * size
-    const dx = random() * 2 - 1,
-      dy = random() * 2 - 1
-    const contrast = 21 + 90 * random()
-    for (let j = 0, n = random() ** 2 * 7; j < n; j++) {
-      const p = (((x | 0) & 1023) + ((y | 0) & 1023) * size) * 4
-      for (let c = p; c < p + 3; c++) {
-        data[c] = Math.max(data[c] - contrast, 110)
-        data[c + 4] = Math.min(data[c + 4] + 10, 255)
-      }
-      x += dx + 0.75 * (random() - 0.5)
-      y += dy + 0.75 * (random() - 0.5)
-    }
-  }
-  const tex = texture(data, size, size)
-  tex.wrapS = tex.wrapT = T.RepeatWrapping
-  tex.repeat.set(7, 9)
-  return material(0xe7e4dc, 0.91, 0, { map: tex, bumpMap: tex, bumpScale: 0.001 })
-}
 
 function texture(data, w, h) {
   const tex = new T.DataTexture(data, w, h)
@@ -179,7 +122,8 @@ function panel(parent, palette, x, z, w, d) {
     [0.021, 0.096],
   ])
   box(g, rubber, 0, -0.091, 0, w - 0.029, 0.013, d - 0.029)
-  plane(g, w > 0.8 ? strip : milk, 0, -0.098, 0, w - 0.036, d - 0.036, 0, Math.PI / 2, 0.15)
+  const lens = plane(g, w > 0.8 ? strip : milk, 0, -0.098, 0, w - 0.036, d - 0.036, 0, Math.PI / 2, 0.15)
+  lens.userData.lampArea = w > 0.8 ? 0.33 : 0.346
   for (const sign of [-1, 1]) {
     for (const q of [-1, 1]) {
       box(g, trim, q * w * 0.36, -0.056, (sign * d) / 2, 0.028, 0.045, 0.004)
@@ -318,47 +262,6 @@ function sprinkler(parent, { enamel, trim, nickel }, x, z) {
   drum(g, nickel, 0, -0.046, 0, 0.019, 0.004, 10)
 }
 
-function projector(parent, palette) {
-  const { enamel, rubber, nickel, optics, trim } = palette
-  const g = group(parent, 0, H, -4.575)
-  box(g, enamel, 0, -0.016, 0, 0.24, 0.032, 0.15)
-  drum(g, nickel, 0, -0.19, 0, 0.024, 0.335)
-  drum(g, rubber, 0, -0.35, 0, 0.036, 0.029)
-  box(g, trim, 0, -0.39, 0, 0.26, 0.047, 0.16)
-  cable(g, rubber, [
-    [0.092, -0.021, 0],
-    [0.023, -0.19, 0.033],
-    [0.045, -0.34, 0.073],
-    [0.062, -0.42, 0.209],
-    [0.073, -0.49, 0.235],
-    [0.073, -0.51, 0.166],
-  ])
-  cable(
-    g,
-    trim,
-    [
-      [-0.091, -0.019, 0],
-      [-0.026, -0.146, 0.018],
-      [-0.031, -0.347, 0.045],
-      [-0.089, -0.41, 0.172],
-      [-0.084, -0.517, 0.209],
-      [-0.043, -0.493, 0.169],
-    ],
-    0.004,
-  )
-  box(g, rubber, 0, -0.477, 0.17, 0.27, 0.066, 0.009, 0.004)
-  for (let i = 0; i < 6; i++) box(g, trim, -0.098 + i * 0.039, -0.475, 0.176, 0.031, 0.021, 0.009)
-  box(g, enamel, 0, -0.467, 0, 0.46, 0.111, 0.34, 0.019)
-  box(g, trim, 0, -0.527, 0, 0.453, 0.009, 0.333)
-  box(g, enamel, 0, -0.54, 0, 0.447, 0.018, 0.326, 0.008)
-  drum(g, rubber, -0.112, -0.475, -0.178, 0.057, 0.043, 24).rotation.x = Math.PI / 2
-  drum(g, nickel, -0.112, -0.475, -0.195, 0.053, 0.009, 24).rotation.x = Math.PI / 2
-  drum(g, optics, -0.112, -0.475, -0.201, 0.045, 0.004, 24).rotation.x = Math.PI / 2
-  for (let j = 0; j < 28; j++) box(g, rubber, 0.23, -0.471, j * 0.009 - 0.114, 0.003, 0.079, 0.004)
-  for (let j = 0; j < 8; j++) box(g, trim, 0.103, -0.506 + j * 0.009, -0.17, 0.177, 0.004, 0.003)
-  box(g, rubber, 0.203, -0.464, -0.17, 0.011, 0.024, 0.003)
-}
-
 // Two short pipe battens assembled from the details in TAMS's stage photos.
 function batten(parent, palette, x) {
   const { rubber, black, trim, nickel, optics } = palette
@@ -434,12 +337,16 @@ export function ceiling(scene) {
     rubber: material(0x151518, 0.72, 0.04),
     optics: material(0x272e39, 0.105, 0.47),
   }
-  plane(scene, acousticTile(), 2.44, H, 0, 17.08, 21.96, 0, Math.PI / 2, 0.09)
+  const plaster = material(0xd6d1c7, 0.91, 0, {
+    bumpMap: tex('paint.jpg', 11, 14, false),
+    bumpScale: 0.00051,
+  })
+  plane(scene, plaster, 2.44, H, 0, 17.08, 21.96, 0, Math.PI / 2, 0.09)
   for (const x of [-4.575, -1.525, 1.525, 4.575]) {
     for (let i = -3; i <= 3; i++) panel(scene, palette, x, 3.05 * i, 0.61, 0.61)
   }
   for (const x of [7.32, 9.76]) {
-    for (const z of [-8.54, -5.185, -1.83, 1.83, 5.185, 8.54]) {
+    for (const z of [-7.32, -4.27, -1.22, 1.83, 5.185, 8.54]) {
       panel(scene, palette, x, z, 1.22, 0.3)
     }
   }
@@ -460,5 +367,4 @@ export function ceiling(scene) {
       else sprinkler(scene, palette, x, z + 0.61)
     }
   }
-  projector(scene, palette)
 }

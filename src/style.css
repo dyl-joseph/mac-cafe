@@ -47,6 +47,9 @@ canvas:active {
 .loading #still {
   opacity: 1;
 }
+.moving #still {
+  transition: none;
+}
 #hud {
   pointer-events: none;
   transition: opacity 0.3s;
@@ -207,6 +210,9 @@ kbd {
 #status,
 .touch-tip,
 .loading .instructions,
+.loading #jump,
+.clean #jump,
+#jump,
 #pad {
   display: none;
 }
@@ -244,6 +250,24 @@ body.clean #hud {
 .clean button {
   pointer-events: none;
 }
+@media (prefers-reduced-motion: reduce) {
+  #still,
+  #hud,
+  #hud:before,
+  nav,
+  footer {
+    transition: none;
+  }
+}
+@media (max-width: 760px) {
+  .instructions {
+    gap: 14px;
+  }
+  kbd {
+    min-width: 22px;
+    padding-inline: 4px;
+  }
+}
 @media (pointer: coarse), (max-width: 690px) {
   :root {
     --pad: 20px;
@@ -279,12 +303,21 @@ body.clean #hud {
   .loading .touch-tip {
     display: none;
   }
-  #pad {
+  #pad,
+  #jump {
     display: flex;
     pointer-events: auto;
     position: absolute;
-    left: 22px;
     bottom: 110px;
+  }
+  #jump {
+    right: max(41px, env(safe-area-inset-right));
+    margin-bottom: 19px;
+    width: 56px;
+    height: 56px;
+  }
+  #pad {
+    left: 22px;
     border-radius: 50%;
     justify-content: center;
     width: 94px;
@@ -307,7 +340,8 @@ body.clean #hud {
   }
 }
 @media (max-height: 480px) {
-  #pad {
+  #pad,
+  #jump {
     bottom: 86px;
   }
   footer {

@@ -20,7 +20,7 @@ for (let i = 0; i < n; i++) {
   if (x > 10.7 && data[p + 3] < -0.99 && Math.abs(z) < 10.6) surfaces[2].push(blue)
 }
 const medians = surfaces.map((samples) => samples.sort((a, b) => a - b)[samples.length >> 1])
-console.log('Median sky channel at screen wall, stage wall and upper gallery', medians)
+console.log('Median sky channel at display wall, stage wall and entrance wall', medians)
 assert(
   medians.every((m) => m > 10 && m < 75),
   'Inspect the ceiling joints for daylight leaks',

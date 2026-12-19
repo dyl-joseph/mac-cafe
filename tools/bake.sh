@@ -17,5 +17,5 @@ elif [[ -f tools/usr/include/embree4/rtcore.h ]]; then
 fi
 python3 -c "from PIL import Image; open('tools/transmission.raw','wb').write(Image.open('public/transmission.png').tobytes())"
 "${CXX:-g++}" tools/bake.cpp -o tools/bake -std=c++17 -O3 -ffast-math "${opts[@]}" "${libs[@]}"
-OMP_NUM_THREADS="${OMP_NUM_THREADS:-4}" tools/bake "${1:-192}"
+OMP_NUM_THREADS="${OMP_NUM_THREADS:-4}" tools/bake "$@"
 cp tools/gi.bin public/gi.bin

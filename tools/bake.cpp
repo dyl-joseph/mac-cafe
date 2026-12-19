@@ -19,8 +19,7 @@ struct V{
 };
 struct Vert{V p,n,c;};
 struct Tri{unsigned a,b,c;};
-struct Lamp{V p;float area;};
-vector<Lamp> lamps;
+struct Lamp{V p;float width,depth,area;};
 RTCScene scene;
 inline RTCRay ray(V p,V d,float len=64){
  return {p.x,p.y,p.z,.00045f,d.x,d.y,d.z,0,len,~0u,0,0};
@@ -30,7 +29,7 @@ inline bool clear(V p,V d,float len=64){
  rtcOccluded1(scene,&r);
  return r.tfar>0;
 }
-const V sun=V{-1,.42,-.52}.unit(), beam={8.25,4.78,2.29};
+const V sun=V{-1,.42,-.52}.unit(), beam={6.3,3.648,1.751};
 unsigned char leaves[512][3072];
 // A ray escaping through the shared edges of two walls, the floor or the
 // ceiling must never sample outdoor sky. Test it on the window plane.
@@ -47,7 +46,7 @@ inline V emittedFrom(V p,V n){
  V o=p+n*.003f;
  o.y=clamp(o.y,.001f,3.658f);
  o.z=clamp(o.z,-10.978f,10.978f);
- o.x=min(o.x,10.978f);
+ if(p.x<=10.9801f)o.x=min(o.x,10.978f);
  if(p.x>=-6.1001f)o.x=max(o.x,-6.098f);
  return o;
 }
@@ -58,7 +57,8 @@ float transmission(V p){
  return leaves[v][u]*(1.f/255);
 }
 int main(int argc,char** argv){
- int samples=argc>1?atoi(argv[1]):96;
+ int samples=argc>1?atoi(argv[1]):1536;
+ if(samples<1)return 1;
  FILE* mask=fopen("tools/transmission.raw","rb");
  if(!mask||fread(leaves,1,sizeof(leaves),mask)!=sizeof(leaves))return 2;
  fclose(mask);
@@ -66,7 +66,15 @@ int main(int argc,char** argv){
  unsigned N,M;
  if (!in || fread(&N,4,1,in)!=1 || fread(&M,4,1,in)!=1 || N==0 || M==0) return 3;
  fseek(in,0,SEEK_END);
- if(ftell(in)!=8+N*sizeof(Vert)+M*sizeof(Tri)) {fprintf(stderr,"Incomplete geometry export. Run node tools/export.mjs again.\n");return 3;}
+ const auto bytes=ftell(in);
+ const auto geometrySize=8+N*sizeof(Vert)+M*sizeof(Tri);
+ unsigned count;
+ if(fseek(in,geometrySize,SEEK_SET)||fread(&count,4,1,in)!=1||!count||
+    bytes!=geometrySize+4+count*sizeof(Lamp)){
+   fprintf(stderr,"Incomplete scene export. Run node tools/export.mjs again.\n");return 3;
+ }
+ vector<Lamp> lamps(count);
+ if(fread(lamps.data(),sizeof(Lamp),count,in)!=count)return 3;
  fseek(in,8,SEEK_SET);
  vector<Vert> v(N);vector<Tri> f(M);
  fread(v.data(),sizeof(Vert),N,in);fread(f.data(),sizeof(Tri),M,in);fclose(in);
@@ -79,8 +87,6 @@ int main(int argc,char** argv){
  rtcSetSharedGeometryBuffer(geo,RTC_BUFFER_TYPE_VERTEX,0,RTC_FORMAT_FLOAT3,v.data(),0,sizeof(Vert),N);
  rtcSetSharedGeometryBuffer(geo,RTC_BUFFER_TYPE_INDEX,0,RTC_FORMAT_UINT3,f.data(),0,sizeof(Tri),M);
  rtcCommitGeometry(geo);rtcAttachGeometry(scene,geo);rtcReleaseGeometry(geo);rtcCommitScene(scene);
- for(int i=0;i<4;i++)for(int j=-3;j<=3;j++)lamps.push_back({{-4.575f+i*3.05f,3.53f,j*3.05f},.346f});
- for(float x:{7.32f,9.76f})for(float z:{-8.54f,-5.185f,-1.83f,1.83f,5.185f,8.54f})lamps.push_back({{x,3.53f,z},.33f});
  vector<V> energy(N),old(N),work(N),dir(N),sum(N);
  vector<float> weight(N);
  vector<V> seq(samples);
@@ -89,7 +95,7 @@ int main(int argc,char** argv){
   seq[i]={r*cosf(ang),r*sinf(ang),sqrtf(1-r*r)};
  }
  double t0=omp_get_wtime();
- // Direct irradiance from the forty broad diffusers. Kept separate from sunlight.
+ // Direct irradiance from the ceiling diffusers. Kept separate from sunlight.
  #pragma omp parallel for schedule(dynamic,256)
  for(int i=0;i<(int)N;i++){
   auto [p,n,c]=v[i];p=emittedFrom(p,n); float power=0;
@@ -97,9 +103,8 @@ int main(int argc,char** argv){
    // Integrate the rectangular area of each ceiling panel. A staggered grid
    // suppresses the hard point-source shadows below the chair legs.
    if(l.p.y<=p.y || (l.p-p).dot(l.p-p)>56) continue;
-   float width=l.p.x>6?1.17f:.575f,depth=l.p.x>6?.268f:.575f;
    for(int j=0;j<4;j++){
-    V mid=l.p+V{width*(j*.25f-.375f),0,depth*((j*3+2)%4*.25f-.375f)};
+    V mid=l.p+V{l.width*(j*.25f-.375f),0,l.depth*((j*3+2)%4*.25f-.375f)};
 
    V d=mid-p;float r2=d.dot(d);
    if(d.y<=0||r2>48||n.dot(d)<=0)continue;
@@ -107,7 +112,7 @@ int main(int argc,char** argv){
    if(clear(p,d*(1/r),r-.01f))power+=.25f*l.area*n.dot(d)*d.y/(r2*(r2+l.area*.22f));
    }
   }
-  dir[i]=V{1,.91,.795}*(power*.74f);
+  dir[i]=V{1,.933,.837}*(power*1.22f);
  }
  fprintf(stderr,"lights %.2f\n",omp_get_wtime()-t0);
  for(int pass=0;pass<3;pass++){

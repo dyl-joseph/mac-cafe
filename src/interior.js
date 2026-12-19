@@ -17,6 +17,7 @@ export function interior() {
   for (let make of [hall, lounge, bag, tables, piano, ceiling]) make(model, block)
   model.updateMatrixWorld()
   const batches = new Map()
+  const lamps = []
   model.traverse((o) => {
     if (!o.isMesh) return
     const m = o.material
@@ -35,6 +36,18 @@ export function interior() {
       g.setAttribute('uv', new T.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2))
     if (!g.index) g.setIndex(Array.from({ length: g.attributes.position.count }, (_, i) => i))
     g.applyMatrix4(o.matrixWorld)
+    if (o.userData.lampArea) {
+      g.computeBoundingBox()
+      const { min, max } = g.boundingBox
+      lamps.push([
+        (min.x + max.x) / 2,
+        min.y - 0.03,
+        (min.z + max.z) / 2,
+        max.x - min.x,
+        max.z - min.z,
+        o.userData.lampArea,
+      ])
+    }
     if (!batches.has(m)) batches.set(m, [])
     batches.get(m).push(g)
   })
@@ -51,5 +64,5 @@ export function interior() {
     room.add(o)
   }
   console.log('interior', count, tri, batches.size)
-  return { room, count, tri, walls }
+  return { room, count, tri, walls, lamps }
 }

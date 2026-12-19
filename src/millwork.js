@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { group, box, mat, cylinder, mesh, wood, tex } from './kit.js'
+import { group, box, mat, cylinder, easedBox, mesh, wood, tex } from './kit.js'
 
 const lacquer = wood(0xd6975c),
   returnWood = wood(0xa56a3f),
@@ -10,6 +10,64 @@ const tarnished = mat(0xba9957, 0.32, 0.78),
   gasket = mat(0x564f42, 0.83),
   putty = mat(0xbeb197, 0.75)
 const screen = mat(0x3c3631, 0.9, 0, { map: tex('weave.jpg', 2, 0.25) })
+
+function worn(name, bumpScale, albedo) {
+  const surface = tex(name + '-surface.webp', 1, 1, false)
+  const m = mat(0xffffff, 1, 0, {
+    map: tex(name + '.webp'),
+    bumpMap: surface,
+    bumpScale,
+    roughnessMap: surface,
+  })
+  m.userData.albedo = albedo
+  return m
+}
+
+const paint = worn('columns', 0.00147, [0.093, 0.205, 0.278])
+const timber = worn('timber', 0.00112, [0.287, 0.121, 0.046])
+const vinyl = mat(0xf2d5a3, 0.76, 0, {
+  map: tex('post-base.webp'),
+  bumpMap: tex('post-base.webp', 1, 1, false),
+  bumpScale: 0.00061,
+})
+paint.userData.finish = vinyl.userData.finish = 'wall'
+
+function wrap(g, map) {
+  const uv = g.attributes.uv
+  for (const face of g.groups) {
+    const first = g.index.getX(face.start)
+    const next = face.start + face.count
+    const end = next === g.index.count ? uv.count : g.index.getX(next)
+    for (let i = first; i < end; i++) {
+      const [u, v] = map(face.materialIndex, uv.getX(i), uv.getY(i))
+      uv.setXY(i, u, v)
+    }
+  }
+}
+
+export function column(p, index) {
+  const order = [1, 3, 1, 3, 0, 2]
+  const uv = (side, u, v) => [(u + order[side]) / 4, (4 - index + v) / 5]
+  const upper = easedBox(0.53, 1.993, 0.53, 0.006)
+  const lower = easedBox(0.547, 1.24, 0.547, 0.004)
+  wrap(upper, uv)
+  wrap(lower, uv)
+  mesh(p, upper, paint, 0, 2.216, 0)
+  mesh(p, lower, vinyl, 0, 0.62, 0)
+}
+
+export function board(p, x, y, z, w, h, d, index) {
+  const g = easedBox(w, h, d, 0.005)
+  const bands = [1, 2, 3, 5, 0, 2]
+  wrap(g, (side, u, v) => {
+    const band = (index + bands[side]) % 8
+    const fraction = (side < 2 ? d : w) / 4.6
+    const start = ((1 - fraction) * ((band * 7) % 5)) / 4
+    const vertical = h < 0.1 && side !== 2 && side !== 3 ? (v * h) / 0.46 : v
+    return [start + u * fraction, (7 - band + 0.003 + vertical * 0.994) / 8]
+  })
+  mesh(p, g, timber, x, y, z)
+}
 
 // Cut mouldings by sweeping the actual face profile along the trim.
 // Each segment gets separate normals for the sharp detail in highlights.
@@ -174,23 +232,7 @@ export function shade(p, w, i, drop) {
       cylinder(p, nickel, x + side * 0.011, 2.928 - (n * len) / 50, 0.072, 0.0032, 0.0049, 5)
   }
   box(p, biscuit, x, 1.66 - i * 0.013, 0.071, 0.036, 0.072, 0.023, 0.011)
-  profile(
-    p,
-    0,
-    3.063,
-    0.114,
-    w + 0.177,
-    [
-      [-0.117, 0],
-      [-0.114, 0.009],
-      [-0.101, 0.009],
-      [-0.098, 0.005],
-      [0.093, 0.005],
-      [0.098, 0.011],
-      [0.11, 0.011],
-      [0.117, 0.005],
-      [0.117, -0.022],
-    ],
-    returnWood,
-  )
+  for (const side of [-1, 1]) {
+    box(p, returnWood, 0, 3.064 + side * 0.106, 0.118, w + 0.177, 0.015, 0.012, 0.002)
+  }
 }

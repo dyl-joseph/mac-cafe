@@ -1,5 +1,7 @@
 import { launchBrowser } from './browser.mjs'
 import assert from 'node:assert/strict'
+import { statSync } from 'node:fs'
+import { floorHeight, isCarpet } from '../src/floor.js'
 import { travel, spawn } from '../src/walk.js'
 const browser = await launchBrowser()
 try {
@@ -8,12 +10,39 @@ try {
     r.fulfill({ contentType: 'text/html', body: '<title>Test</title>' }),
   )
   await page.goto('http://localhost:5174/walk-test')
-  const { walls, count, tri } = await page.evaluate(async () => {
+  const { walls, count, tri, floor, lamps, blockedLights } = await page.evaluate(async () => {
     const { interior } = await import('/src/interior.js')
-    const { walls, count, tri } = interior()
-    return { walls, count, tri }
+    const { Raycaster, Vector3 } = await import('/@id/three')
+    const { walls, count, tri, room, lamps } = interior()
+    const ground = room.children.filter((m) => ['pile', 'maple'].includes(m.material.userData.finish))
+    const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0))
+    const floor = []
+    for (const x of [-5, 0.5, 5.93, 6.21, 6.55, 8.2, 10.3]) {
+      for (const z of [-7, -1.2, 3, 5.45, 5.64, 5.9, 8.3]) {
+        ray.ray.origin.set(x, 0.5, z)
+        const [hit] = ray.intersectObjects(ground, false)
+        floor.push({ x, z, y: hit?.point.y, carpet: hit?.object.material.userData.finish === 'pile' })
+      }
+    }
+    const partitions = room.children.filter((m) => m.material.userData.finish === 'wall')
+    const blockedLights = lamps.filter(([x, y, z, w, d]) => {
+      ray.far = Math.hypot(w, d)
+      return [-1, 1].some((side) => {
+        ray.ray.origin.set(x - w / 2, y, z - (side * d) / 2)
+        ray.ray.direction.set(w, 0, side * d).normalize()
+        return ray.intersectObjects(partitions, false).length
+      })
+    })
+    return { walls, count, tri, floor, lamps, blockedLights }
   })
-  console.log({ count, tri, colliders: walls.length })
+  console.log({ count, tri, colliders: walls.length, lamps: lamps.length })
+  assert(lamps.length > 0 && lamps.every((panel) => panel.every(Number.isFinite)))
+  assert.deepEqual(blockedLights, [], 'a ceiling lamp straddles a wall')
+  assert.equal(statSync('public/gi.bin').size, count * 3, 'lighting must match the current room')
+  for (const { x, y, z, carpet } of floor) {
+    assert(Math.abs(floorHeight(x, z) - y) < 1e-6, 'floor height at ' + [x, z])
+    assert.equal(isCarpet(x, z), carpet, 'footstep material at ' + [x, z])
+  }
   const [x, , z, a, , c] = spawn
   const v = { x, z }
   const d = Math.hypot(a - x, c - z)
@@ -50,12 +79,35 @@ try {
     ['window tables', -38, -38],
     ['front', -10, 81],
     ['back', 2, -85],
-    ['raised gallery', 75, 0],
+    ['entrance aisle', 75, 0],
+    ['lobby', 104, 65],
+    ['emergency exit', -55, -91],
+    ['ice machine mat', 96, -5],
+    ['AV booth window', 53, -99],
+    ['AV door', 71, -80],
+    ['radio room', 99, -80],
+    ['rear cross aisle', 61, -66],
+    ['side of stage', 61, 66],
     ['piano', -43, 79],
   ]) {
     assert(seen.has(u + ',' + w), name + ' must be reachable on foot')
   }
-  console.log('All destinations reachable')
+  for (const [name, x, z] of [
+    ['ice machine', 10.47, -0.49],
+    ['towel dispenser', 10.67, -2.72],
+    ['entrance hardware', 10.67, 6.54],
+    ['speaker cables', 5.585, -8.411],
+    ['booth', 6.0, -9.81],
+    ['chair cart', 7.9, -8.1],
+    ['lectern', -5.54, 9.52],
+  ])
+    assert(!free({ x, z }), name + ' must be solid')
+  for (const z of [-6.6, -1.9, 1.6, 6.6]) {
+    const point = { x: 5.7, z }
+    for (let i = 0; i < 65; i++) travel(point, walls, 0.02, 0)
+    assert(Math.abs(point.x - 7) < 0.0001, 'clear crossing into the aisle at ' + z)
+  }
+  console.log(floor.length, 'floor samples match. All destinations and crossings reachable')
 } finally {
   await browser.close()
 }

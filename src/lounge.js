@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { floorHeight } from './floor.js'
 import { wood } from './kit.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
@@ -340,7 +341,7 @@ export function lounge(scene, block) {
   const tabletop = 0.431
   const loungeChair = (x, z, a, tableWidth = 0, d = 0.78) => {
     const w = tableWidth || 0.745
-    const base = add(scene, new T.Group(), x, 0, z, a)
+    const base = add(scene, new T.Group(), x, floorHeight(x, z), z, a)
     const h = tableWidth ? 0.338 : 0.196
     mesh(
       base,
@@ -407,7 +408,7 @@ export function lounge(scene, block) {
   const coffeeTable = (x, z, a = 0, w = 1.19) => loungeChair(x, z, a, w, 0.742)
 
   sofa(-1.98, -7.42, 0)
-  const phoneStand = sideTable(-0.999, -7.42)
+  sideTable(-0.999, -7.42)
   sofa(-1.98, -5.01, PI + 0.036)
   sideTable(-0.999, -5.01)
   sofa(-3.32, -6.23, PI / 2 + 0.042)
@@ -443,14 +444,8 @@ export function lounge(scene, block) {
   coffeeTable(3.62, 3.48, PI / 2)
   sofa(4.79, 3.42, -PI / 2 - 0.104)
 
-  // A dark phone, like the one on the narrow arm in the game-night photo.
-  const phone = add(phoneStand, new T.Group(), -0.021, tabletop, 0.135, 0.32)
-  const glass = standard(0x0c1019, 0.105, 0.3)
-  mesh(phone, new RoundedBoxGeometry(0.081, 0.011, 0.156, 2, 0.005), foot, 0, 0.0056, 0)
-  mesh(phone, new RoundedBoxGeometry(0.076, 0.004, 0.15, 1, 0.0019), glass, 0, 0.0097, 0)
-  box(phone, foot, 0.019, 0.0004, 0.004, 0, 0.0118, -0.069)
-  box(phone, nickel, 0.0015, 0.002, 0.016, 0.0404, 0.005, -0.027)
-  for (const z of [-0.038, -0.021]) box(phone, nickel, 0.0015, 0.002, 0.013, -0.0404, 0.005, z)
+  sofa(3.26, 7.682, PI - 0.069)
+  sideTable(4.218, 7.752, 0.068)
 
   // Turned stainless bottle, enamel body, exposed collar and ribbed screw cap.
   const flask = add(bottleStand, new T.Group(), 0.028, tabletop, -0.056, -0.22)
@@ -522,7 +517,8 @@ export function lounge(scene, block) {
 // A jigsaw in progress for the game-night cluster. All pieces cut from
 // a single continuous illustration, including the ones left in the tray.
 function puzzle(table, h, paper) {
-  const poster = art(960, 640, (c) => {
+  const poster = art(1440, 960, (c) => {
+    c.scale(1.5, 1.5)
     const grad = c.createLinearGradient(0, 0, 0, 640)
     grad.addColorStop(0, '#164266')
     grad.addColorStop(0.36, '#75c6ba')
@@ -532,8 +528,20 @@ function puzzle(table, h, paper) {
     c.fillRect(0, 0, 960, 640)
     c.fillStyle = '#fff3bb'
     c.beginPath()
-    c.arc(623, 250, 103, 0, 2 * PI)
+    c.arc(404, 169, 77, 0, 2 * PI)
     c.fill()
+    c.fillStyle = '#fff3bb93'
+    for (const [x, y, w] of [
+      [12, 132, 186],
+      [83, 118, 149],
+      [289, 183, 92],
+      [708, 101, 144],
+      [809, 111, 139],
+    ]) {
+      c.beginPath()
+      c.ellipse(x + w / 2, y, w / 2, 3, 0, 0, 2 * PI)
+      c.fill()
+    }
     function hills(color, pairs) {
       c.fillStyle = color
       c.beginPath()
@@ -581,6 +589,37 @@ function puzzle(table, h, paper) {
       [788, 331],
       [960, 367],
     ])
+    hills('#ed8b48', [
+      [0, 300],
+      [280, 420],
+      [479, 331],
+      [523, 272],
+      [534, 215],
+      [556, 214],
+      [567, 164],
+      [617, 160],
+      [581, 177],
+      [576, 231],
+      [545, 239],
+      [533, 300],
+      [485, 369],
+      [800, 440],
+      [960, 398],
+    ])
+    hills('#a4473c', [
+      [0, 361],
+      [397, 444],
+      [521, 378],
+      [573, 256],
+      [627, 207],
+      [587, 268],
+      [563, 354],
+      [604, 317],
+      [687, 285],
+      [610, 341],
+      [567, 390],
+      [960, 415],
+    ])
     hills('#fbac53', [
       [0, 236],
       [109, 251],
@@ -623,69 +662,247 @@ function puzzle(table, h, paper) {
     c.moveTo(104, 302)
     c.quadraticCurveTo(99, 397, 160, 386)
     c.stroke()
+    for (const [x, y, r] of [
+      [56, 465, 44],
+      [204, 487, 27],
+      [771, 487, 38],
+      [887, 471, 66],
+    ]) {
+      c.fillStyle = '#153046'
+      for (let i = -4; i <= 4; i++) {
+        c.beginPath()
+        c.moveTo(x - 6, y + 3)
+        c.lineTo(x + r * sin(i * 0.37), y - r * cos(i * 0.37))
+        c.lineTo(x + 6, y + 3)
+        c.fill()
+      }
+    }
+    c.strokeStyle = '#ffe59ca0'
+    c.lineWidth = 1.8
+    c.strokeRect(12, 12, 936, 616)
     c.font = 'bold 66px Georgia'
     c.textAlign = 'center'
     c.fillStyle = '#ffe59c'
     c.fillText('BIG BEND', 480, 582)
     c.font = 'bold 19px sans-serif'
-    c.fillText('T E X A S    •    N A T I O N A L    P A R K', 480, 617)
-  })
-  const color = new T.MeshStandardMaterial({ map: poster, roughness: 0.53 })
-  const board = add(table, new T.Group(), -0.085, h, -0.01, 0.053)
-  const green = standard(0x214654)
-  box(board, paper, 0.224, 0.006, 0.294, 0.413, 0.003, -0.046)
-  for (const s of sides) {
-    box(board, green, 0.224, 0.054, 0.005, 0.413, 0.027, -0.046 + s * 0.146)
-    box(board, green, 0.005, 0.054, 0.287, 0.413 + s * 0.11, 0.027, -0.046)
-  }
-  const rand = randomStream(502)
-  const joint = (i, j, k) => (sin(i * 437 + j * 217 + k) > 0 ? 1 : -1)
-  const loose = []
-  for (let i = 0; i < 7; i++) {
-    loose.push([-0.422 + rand() * 0.053, 0.0003, -0.255 + i * 0.084, rand() * PI])
-    loose.push([-0.27 + i * 0.083, 0.0003, 0.268 + (rand() - 0.5) * 0.066, rand() * PI])
-  }
-  for (let j = 0; j < 3; j++)
-    for (let i = 0; i < 2; i++) loose.push([0.372 + i * 0.083, 0.0063, -0.14 + j * 0.091, rand() * PI])
-  const step = 0.044
-  for (let i = 0; i < 12; i++)
-    for (let j = 0; j < 8; j++) {
-      const border = [
-        j === 0 ? 0 : joint(i, j, 0),
-        i === 11 ? 0 : joint(i + 1, j, 1),
-        j === 7 ? 0 : -joint(i, j + 1, 0),
-        i === 0 ? 0 : -joint(i, j, 1),
-      ]
-      const shape = new T.Shape()
-      for (let k = 0; k < 4; k++) {
-        const a = (k * PI) / 2
-        const xy = (x, z) => [
-          (x * cos(a) - z * sin(a)) * step * 0.984,
-          (x * sin(a) + z * cos(a)) * step * 0.984,
-        ]
-        if (k === 0) shape.moveTo(...xy(-0.5, -0.5))
-        if (border[k]) {
-          const z = (t) => -0.5 - border[k] * t
-          shape.lineTo(...xy(-0.09, -0.5))
-          shape.bezierCurveTo(...xy(-0.24, z(0.24)), ...xy(0.24, z(0.24)), ...xy(0.09, -0.5))
-        }
-        shape.lineTo(...xy(0.5, -0.5))
-      }
-      const g = new T.ExtrudeGeometry(shape, { depth: 0.0024, bevelEnabled: false, curveSegments: 6 })
-      g.clearGroups()
-      const pos = g.attributes.position
-      const x = (i - 5.5) * step,
-        z = (j - 3.5) * step
-      for (let k = 0; k < pos.count; k++)
-        g.attributes.uv.setXY(
-          k,
-          (x + pos.getX(k)) / (12 * step) + 0.5,
-          (z + pos.getY(k)) / (8 * step) + 0.5,
-        )
-      g.rotateX(-PI / 2)
-      const scattered = loose.length && i > 0 && i < 11 && j > 0 && j < 7 && (rand() < 0.36 || i >= 8)
-      mesh(board, g, color, ...(scattered ? loose.pop() : [x, 0.0003, -z]))
+    c.fillText('T E X A S    •    N A T I O N A L    P A R K', 480, 610)
+
+    const rand = randomStream(173)
+    const print = c.getImageData(0, 0, c.canvas.width, c.canvas.height)
+    for (let i = 0; i < print.data.length; i += 4) {
+      const grain = (rand() - 0.5) * 17
+      for (let j = 0; j < 3; j++) print.data[i + j] += grain
     }
+    c.putImageData(print, 0, 0)
+  })
+  poster.wrapS = poster.wrapT = T.ClampToEdgeWrapping
+  const ink = new T.MeshStandardMaterial({ map: poster, roughness: 0.58 })
+  const board = add(table, new T.Group(), -0.085, h, -0.01, 0.053)
+  const tray = add(board, new T.Group(), 0.422, 0, -0.045, -0.093)
+  const green = standard(0x214654)
+  mesh(tray, new RoundedBoxGeometry(0.22, 0.004, 0.29, 2, 0.002), paper, 0, 0.002, 0)
+
+  function rim(path, w, d, r) {
+    path.moveTo(-w + r, -d)
+    path.lineTo(w - r, -d)
+    path.quadraticCurveTo(w, -d, w, -d + r)
+    path.lineTo(w, d - r)
+    path.quadraticCurveTo(w, d, w - r, d)
+    path.lineTo(-w + r, d)
+    path.quadraticCurveTo(-w, d, -w, d - r)
+    path.lineTo(-w, -d + r)
+    path.quadraticCurveTo(-w, -d, -w + r, -d)
+    return path
+  }
+  const lip = rim(new T.Shape(), 0.112, 0.147, 0.008)
+  lip.holes.push(rim(new T.Path(), 0.109, 0.144, 0.005))
+  const shell = new T.ExtrudeGeometry(lip, {
+    depth: 0.041,
+    bevelSegments: 2,
+    bevelThickness: 0.0006,
+    bevelSize: 0.0006,
+    curveSegments: 5,
+  })
+  mesh(tray, shell.rotateX(-PI / 2), green, 0, 0.0006, 0)
+  const wrap = art(512, 88, (c) => {
+    c.fillStyle = '#163748'
+    c.fillRect(0, 0, 512, 88)
+    c.fillStyle = '#f5cb84'
+    c.fillRect(0, 0, 512, 3)
+    c.fillRect(0, 85, 512, 3)
+    c.drawImage(poster.image, 0, 90, 1440, 650, 9, 10, 112, 68)
+    c.font = 'bold 39px Georgia'
+    c.fillText('BIG BEND', 141, 56)
+    c.font = 'bold 26px sans-serif'
+    c.textAlign = 'center'
+    c.fillText('96', 444, 41)
+    c.font = 'bold 16px sans-serif'
+    c.fillText('P I E C E S', 444, 61)
+  })
+  const label = new T.MeshStandardMaterial({ map: wrap })
+  for (const s of sides) {
+    mesh(tray, new T.PlaneGeometry(0.183, 0.031), label, 0, 0.021, s * 0.1478, s > 0 ? 0 : PI)
+    mesh(tray, new T.PlaneGeometry(0.183, 0.031), label, s * 0.1128, 0.021, 0, (s * PI) / 2)
+  }
+  mesh(tray, new T.PlaneGeometry(0.125, 0.0833).rotateX(-PI / 2), ink, 0, 0.0042, 0, -0.087)
+
+  const columns = 12,
+    rows = 8,
+    step = 0.044
+  const loose = new Map()
+  function scatter(parent, places) {
+    for (const [i, j, x, z, yaw] of places) loose.set(j * columns + i, [parent, x, z, yaw])
+  }
+  scatter(board, [
+    [2, 1, -0.386, -0.22, 0.21],
+    [3, 1, -0.307, -0.242, -0.83],
+    [3, 2, -0.438, -0.147, -0.63],
+    [9, 2, -0.309, -0.041, -0.25],
+    [4, 3, -0.385, 0.102, 1.04],
+    [4, 4, -0.255, 0.245, 0.25],
+    [5, 4, -0.172, 0.288, -0.62],
+    [9, 4, -0.118, 0.233, 1.81],
+    [1, 5, 0.079, 0.259, -0.93],
+    [10, 5, 0.163, 0.231, 0.08],
+    [9, 5, 0.191, 0.299, -0.07],
+    [1, 0, 0.041, -0.255, -0.67],
+    [11, 3, 0.118, -0.246, -0.16],
+  ])
+  scatter(tray, [
+    [6, 1, -0.066, -0.089, 0.24],
+    [10, 1, 0.01, -0.103, -1.28],
+    [6, 5, 0.067, -0.075, 0.71],
+    [6, 3, -0.027, 0.09, -0.65],
+    [2, 6, 0.056, 0.073, 0.19],
+  ])
+
+  const rand = randomStream(502)
+  function cut(a, b, flat) {
+    if (flat) return [a, b]
+    const mid = 0.42 + 0.16 * rand(),
+      width = 0.8 + 0.29 * rand()
+    const depth = (0.81 + 0.26 * rand()) * (rand() < 0.5 ? -1 : 1)
+    const tilt = (rand() - 0.5) * 0.27
+    const p = (x, y) => [mid + width * x + tilt * y, depth * y]
+    const path = new T.Path()
+    path.moveTo(0, 0)
+    path.bezierCurveTo(0.17, rand() * 0.09 - 0.045, ...p(-0.078, -0.068), ...p(-0.078, 0.04))
+    path.bezierCurveTo(...p(-0.078, 0.076), ...p(-0.137, 0.09), ...p(-0.137, 0.15))
+    path.bezierCurveTo(...p(-0.137, 0.208), ...p(-0.084, 0.25), ...p(0, 0.25))
+    path.bezierCurveTo(...p(0.084, 0.25), ...p(0.137, 0.208), ...p(0.137, 0.15))
+    path.bezierCurveTo(...p(0.137, 0.09), ...p(0.078, 0.076), ...p(0.078, 0.04))
+    path.bezierCurveTo(...p(0.078, -0.068), 0.83, rand() * 0.09 - 0.045, 1, 0)
+    const dx = b.x - a.x,
+      dz = b.y - a.y
+    const points = path.getPoints(3)
+    points.splice(3, 0, path.curves[0].getPoint(0.88))
+    points.splice(-3, 0, path.curves.at(-1).getPoint(0.12))
+    return points.map(({ x, y }) => new T.Vector2(a.x + dx * x - dz * y, a.y + dz * x + dx * y))
+  }
+  const grid = (w, d, f) =>
+    Array.from({ length: d }, (_, j) => Array.from({ length: w }, (_, i) => f(i, j)))
+  const corners = grid(
+    columns + 1,
+    rows + 1,
+    (i, j) =>
+      new T.Vector2(
+        i + (i === 0 || i === columns ? 0 : (rand() - 0.5) * 0.085),
+        j + (j === 0 || j === rows ? 0 : (rand() - 0.5) * 0.085),
+      ),
+  )
+  const across = grid(columns, rows + 1, (i, j) => cut(corners[j][i], corners[j][i + 1], !j || j === rows))
+  const down = grid(columns + 1, rows, (i, j) => cut(corners[j][i], corners[j + 1][i], !i || i === columns))
+
+  const shadows = new Map([
+    [board, new Path2D()],
+    [tray, new Path2D()],
+  ])
+  const chipboard = standard(0x84684e, 0.93)
+  function piece(i, j) {
+    const [parent, x, z, yaw] = loose.get(j * columns + i) || [
+      board,
+      (i + 0.5 - columns / 2) * step,
+      (j + 0.5 - rows / 2) * step,
+      0,
+    ]
+    const path = [
+      ...across[j][i].slice(0, -1),
+      ...down[j][i + 1].slice(0, -1),
+      ...across[j + 1][i].slice(1).reverse(),
+      ...down[j][i].slice(1).reverse(),
+    ]
+    const n = path.length
+    const cap = [],
+      wall = [],
+      uv = [],
+      face = [],
+      strip = []
+    const center = new T.Vector2(i + 0.5, j + 0.5)
+    for (let k = 0; k < n; k++) {
+      const p = path[k],
+        next = (k + 1) % n
+      const a = p
+        .clone()
+        .sub(path[(k + n - 1) % n])
+        .normalize()
+      const b = path[next].clone().sub(p).normalize()
+      const inset = new T.Vector2(-a.y - b.y, a.x + b.x).divideScalar(1 + a.dot(b))
+      const base = p.clone().sub(center).multiplyScalar(step)
+      const front = base.clone().addScaledVector(inset, 0.00063)
+      const edge = base.addScaledVector(inset, 0.00013)
+      face.push(front)
+      cap.push(front.x, 0.0024, front.y, edge.x, 0.00195, edge.y)
+      wall.push(edge.x, 0.00195, edge.y, edge.x, 0, edge.y)
+      for (const q of [front, edge])
+        uv.push((center.x + q.x / step) / columns, 1 - (center.y + q.y / step) / rows)
+      const u = 2 * k,
+        v = 2 * next
+      strip.push(u, v, u + 1, v, v + 1, u + 1)
+    }
+    const indices = strip.slice()
+    for (const [a, b, c] of T.ShapeUtils.triangulateShape(face, [])) indices.push(2 * a, 2 * c, 2 * b)
+    const g = geometry(cap, uv, indices)
+    for (let k = 0; k < n; k++) g.attributes.normal.setXYZ(2 * k, 0, 1, 0)
+    const shape = new Path2D()
+    for (const p of face) shape.lineTo(p.x, p.y)
+    shape.closePath()
+    shadows.get(parent).addPath(shape, new DOMMatrix().translate(x, z).rotate((-yaw * 180) / PI))
+    const y = parent === tray ? 0.004 : 0
+    mesh(parent, g, ink, x, y, z, yaw)
+    mesh(parent, geometry(wall, new Float32Array(4 * n), strip), chipboard, x, y, z, yaw)
+  }
+  for (let j = 0; j < rows; j++) for (let i = 0; i < columns; i++) piece(i, j)
+
+  function contacts(parent, w, d, x, y) {
+    const map = art(w, d, (c) => {
+      c.translate(w / 2 - x * 1000, d / 2)
+      c.scale(1000, 1000)
+      c.fillStyle = c.shadowColor = '#180c05'
+      c.shadowBlur = 3.8
+      c.shadowOffsetX = 0.9
+      c.shadowOffsetY = 0.8
+      c.fill(shadows.get(parent))
+      if (parent === board) {
+        c.translate(tray.position.x, tray.position.z)
+        c.rotate(-tray.rotation.y)
+        c.shadowBlur = 9
+        c.shadowOffsetX = 2
+        c.shadowOffsetY = 2
+        c.fillRect(-0.111, -0.146, 0.222, 0.292)
+      }
+    })
+    const shade = new T.MeshStandardMaterial({
+      map,
+      transparent: true,
+      opacity: 0.45,
+      depthWrite: false,
+      roughness: 1,
+    })
+    const plane = new T.PlaneGeometry(w / 1000, d / 1000).rotateX(-PI / 2)
+    mesh(parent, plane, shade, x, y + 0.00011, 0)
+  }
+  contacts(board, 1100, 700, 0.05, 0)
+  contacts(tray, 218, 288, 0, 0.004)
 }
 
 function studyProps(study, books, h, paper, black, nickel) {

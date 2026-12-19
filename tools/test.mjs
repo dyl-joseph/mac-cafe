@@ -1,3 +1,4 @@
+import { floorHeight, isCarpet } from '../src/floor.js'
 import { travel } from '../src/walk.js'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -11,6 +12,34 @@ for (let i = 0; i < 1500; i++) travel(state, chair, 0.02, 0.02)
 assert(state.x === 10.67 && state.z === 10.58, 'positive bounds')
 for (let i = 0; i < 2000; i++) travel(state, chair, -0.02, -0.02)
 assert(state.x === -5.79 && state.z === -10.58, 'negative bounds')
-assert.equal(readFileSync('public/gi.bin').length, 1583812 * 3)
+for (const [x, z] of [
+  [-5, 4],
+  [6, 3],
+  [8, 4],
+  [9, 8],
+  [7, -7],
+])
+  assert.equal(floorHeight(x, z), 0)
+assert.equal(isCarpet(-5, 1), true)
+assert.equal(isCarpet(7, 1), false)
+assert.equal(isCarpet(0, 6), false)
+for (const path of [
+  [
+    [0, 5.45],
+    [0, 5.64],
+    [0, 6],
+  ],
+  [
+    [7, 8],
+    [6.21, 8],
+    [5.9, 8],
+  ],
+]) {
+  assert.deepEqual(
+    path.map(([x, z]) => floorHeight(x, z)),
+    [0, 0.135, 0.27],
+  )
+}
+assert.equal(readFileSync('public/gi.bin').length, 1716181 * 3)
 assert.equal(readFileSync('public/probe.bin').length, 1024 * 512 * 4)
-console.log('Collision, sliding, room boundaries and lighting data passed')
+console.log('Collision, sliding, room boundaries, steps, surfaces and lighting data passed')

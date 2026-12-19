@@ -1,11 +1,11 @@
 import * as T from 'three'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 
-import { transmittance } from './finishes.js'
+import { transmittance, bounceGain } from './finishes.js'
 // A lower cost mesh set for planar reflections and motion on software WebGL.
 // All vertices keep the original texture coordinates and irradiance samples.
 export async function motion(scene, room, sun) {
-  const bytes = await (await fetch(window.macAssets?.['/motion.bin'] || '/motion.bin?rev=4')).arrayBuffer()
+  const bytes = await (await fetch(window.macAssets?.['/motion.bin'] || '/motion.bin?rev=5')).arrayBuffer()
   await MeshoptDecoder.ready
   const data = new DataView(bytes)
   let start = 0
@@ -33,10 +33,11 @@ export async function motion(scene, room, sun) {
         albedo: { value: a.map || white },
         tint: { value: a.color },
         tiling: { value: a.map?.repeat || new T.Vector2(1, 1) },
+        sunColor: { value: sun.color.clone().multiplyScalar(sun.intensity / Math.PI) },
         lamp: { value: a.emissive.clone().multiplyScalar(a.emissiveIntensity) },
         shadowTex: depth,
         lightMatrix: { value: sun.shadow.matrix },
-        roughness: { value: a.roughnessMap ? 0.245 : a.roughness },
+        roughness: { value: a.roughnessMap ? a.roughness * 0.57 : a.roughness },
         metal: { value: a.metalness },
         roomProbe: { value: scene.environment },
       },
@@ -49,7 +50,7 @@ export async function motion(scene, room, sun) {
     uniform vec2 tiling;
     void main(){
      wn=normal;pt=position;st=uv*tiling;
-     ambient=indirect*indirect*2.38843*vec3(1.63,1.85,2.01);
+     ambient=indirect*indirect*2.38843*${bounceGain};
      sc=(lightMatrix*vec4(position+normal*.009,1.)).xyz;
      cosine=max(0.,dot(normal,normalize(vec3(-1.,.42,-.52))));
      gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
@@ -59,7 +60,7 @@ export async function motion(scene, room, sun) {
         `
     uniform sampler2D albedo,shadowTex,roomProbe;
     uniform float metal,roughness;
-    uniform vec3 tint,lamp;
+    uniform vec3 tint,lamp,sunColor;
     varying vec3 ambient,sc,pt,wn;
     varying vec2 st;
     varying float cosine;
@@ -72,7 +73,7 @@ export async function motion(scene, room, sun) {
          litFraction+=.25*step(sc.z-.00018,occ);
        }
      }
-     vec3 sun=vec3(8.25,4.78,2.29)*canopy(pt)*cosine*litFraction;
+     vec3 sun=sunColor*canopy(pt)*cosine*litFraction;
      vec3 sampleRGB=texture2D(albedo,st).rgb;
      vec3 normalW=normalize(wn);
      vec3 v=normalize(cameraPosition-pt);
@@ -114,7 +115,7 @@ export async function motion(scene, room, sun) {
   })
   const { reflected, mirrorProjection } = scene.userData.shared
   function reflect(renderer, camera) {
-    // Reflection in the stage and perimeter maple. Flip the y axis of the
+    // Reflection in the maple aisle. Flip the y axis of the
     // camera and reverse pitch/roll; the projection carries that flip to UV.
     mirror.copy(camera)
     mirror.layers.set(0)

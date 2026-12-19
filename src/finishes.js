@@ -14,6 +14,8 @@ export function finishes() {
   }
 }
 
+export const bounceGain = 'vec3(1.99,2.26,2.45)'
+
 export const transmittance = `
  uniform sampler2D leaves;
  float canopy(vec3 pt){
@@ -54,6 +56,19 @@ const surface = {
   float gloss=clamp(roughnessFactor*.65+.072+(wear-.48)*.42,.138,.57);
   roughnessFactor=gloss;
   diffuseColor.rgb*=.998+.22*(wear-.48);
+ `,
+  veneer: `
+  vec3 marks=texture2D(faults,wp.zy*vec2(.53,1.8)).rgb;
+  float handling=exp(-36.*(wp.y-.99)*(wp.y-.99));
+  float scuffs=(1.-smoothstep(.02,.33,wp.y))*smoothstep(.31,.72,marks.b);
+  diffuseColor.rgb*=.98-.14*scuffs-.09*handling*marks.g+.19*(marks.r-.85);
+  roughnessFactor=clamp(.52+.24*(marks.g-.5)-.12*handling+.11*scuffs,.29,.79);
+ `,
+  glazing: `
+  vec3 haze=texture2D(faults,wp.zy*vec2(.74,.47)).rgb;
+  float grazing=1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.);
+  roughnessFactor=.067+.105*haze.g;
+  diffuseColor.a=clamp(.19+.44*pow(grazing,3.)+.23*(haze.g-.5)+.3*max(0.,haze.b-.7),.11,.66);
  `,
   window: `
   vec2 windowUV=vec2(wp.z,wp.y)*.57;

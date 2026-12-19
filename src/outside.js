@@ -269,19 +269,19 @@ function quad(parent) {
     for (const x of [-4.6, -16, -27.5]) mesh(parent, g, hedge, x, 0.72, z)
   }
 }
-export function outside(scene, wallX = -6.1) {
-  const parent = group(scene, wallX, 0, 0)
+export function outside(scene, breeze) {
+  const parent = group(scene, -6.1, 0, 0)
   parent.name = 'Campus'
   sky(parent)
   lawn(parent)
   quad(parent)
   lighting(parent)
-  nearTrees(parent)
+  nearTrees(parent, breeze)
   return parent
 }
 // Real branches in front of the distant photographed canopy. Each spray
 // starts at a twig tip. The trunk, roots and crown are two draw calls per grove.
-function nearTrees(parent) {
+function nearTrees(parent, breeze) {
   const V = T.Vector3
   const v = (x, y, z) => new V(x, y, z)
   const sun = v(-1, 0.42, -0.52).normalize()
@@ -501,6 +501,7 @@ function nearTrees(parent) {
     )
   }
   const crown = batch(cards, leaves)
+  if (!breeze) return
   crown.onBeforeRender = () => {
     if (leaves.userData.time) leaves.userData.time.value = performance.now() * 0.001
   }

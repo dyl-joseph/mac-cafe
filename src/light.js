@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { finishes, applySurface } from './finishes.js'
+import { finishes, applySurface, bounceGain } from './finishes.js'
 const S = new T.Vector3(-1, 0.42, -0.52).normalize()
 
 // The bake stores diffuse irradiance / pi. Direct sun and the view-dependent
@@ -7,7 +7,7 @@ const S = new T.Vector3(-1, 0.42, -0.52).normalize()
 export async function light(renderer, scene, { room, count }, bake) {
   const shared = (scene.userData.shared = finishes())
   const packed = new Uint8Array(
-    await (await fetch(window.macAssets?.['/gi.bin'] || '/gi.bin?rev=4')).arrayBuffer(),
+    await (await fetch(window.macAssets?.['/gi.bin'] || '/gi.bin?rev=5')).arrayBuffer(),
   )
   if (packed.length !== 3 * count) throw Error('Rebake lighting for updated mesh')
   for (const o of room.children) {
@@ -35,7 +35,7 @@ export async function light(renderer, scene, { room, count }, bake) {
             '#include <lights_fragment_maps>',
             `
      #include <lights_fragment_maps>
-     irradiance += PI*bounce*vec3(1.63,1.85,2.01);
+     irradiance += PI*bounce*${bounceGain};
      iblIrradiance = vec3(0.);
      radiance *= smoothstep(0.,.19,bounce.g)*.76+.17;
     `,
@@ -56,24 +56,23 @@ export async function light(renderer, scene, { room, count }, bake) {
       applySurface(s, m, shared)
     }
   }
-  const sun = new T.DirectionalLight(new T.Color(1, 0.579, 0.278), Math.PI * 8.25)
+  const sun = new T.DirectionalLight(new T.Color(1, 0.579, 0.278), Math.PI * 6.3)
   sun.position.copy(S).multiplyScalar(29)
   sun.castShadow = true
   const shadow = sun.shadow
   shadow.mapSize.set(4096, 2048)
-  Object.assign(shadow.camera, { left: -15.6, right: 15.6, top: 10, bottom: -6, near: 9, far: 50 })
+  Object.assign(shadow.camera, { left: -6.55, right: 12.15, top: 2.92, bottom: -3.91, near: 9, far: 50 })
   shadow.camera.updateProjectionMatrix()
   shadow.bias = -0.000085
   shadow.normalBias = 0.006
-  shadow.radius = 2.18
   scene.add(sun)
   renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = T.PCFShadowMap
+  renderer.shadowMap.type = T.PCFSoftShadowMap
   renderer.shadowMap.autoUpdate = false
   renderer.shadowMap.needsUpdate = true
   scene.userData.sun = sun
   if (!bake) {
-    let res = await fetch(window.macAssets?.['/probe.bin'] || '/probe.bin?rev=4')
+    let res = await fetch(window.macAssets?.['/probe.bin'] || '/probe.bin?rev=5')
     if (res.ok) {
       const pixels = new Uint8Array(await res.arrayBuffer())
       const color = Uint16Array.from(pixels, (x) => T.DataUtils.toHalfFloat(16 * (x / 255) ** 4))

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { stage } from './floor.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 // The score is a single texture on a curved spread, including the shadow at the binding.
@@ -90,7 +91,7 @@ export function piano(scene, block) {
   // Local Z points toward the player. The back of the cabinet clears the baseboard.
   const group = new THREE.Group()
   group.name = 'Mac Café upright'
-  group.position.set(-5.98, 0, 8)
+  group.position.set(-5.98, stage.height, 8)
   group.rotation.y = Math.PI / 2
   scene.add(group)
   const mat = (color, roughness, metalness = 0) =>

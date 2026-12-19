@@ -39,6 +39,33 @@ export function mesh(p, g, m, x, y, z) {
 export function box(p, m, x, y, z, w, h, d, r = 0) {
   return mesh(p, r ? new RoundedBoxGeometry(w, h, d, 2, r) : new T.BoxGeometry(w, h, d), m, x, y, z)
 }
+export function easedBox(w, h, d, r) {
+  const size = [w, h, d]
+  const steps = size.map((side) => Math.ceil(side / 0.095) + 2)
+  const g = new T.BoxGeometry(...size, ...steps)
+  const { position, normal, uv } = g.attributes
+  const corner = new T.Vector3(),
+    point = new T.Vector3()
+  for (let i = 0; i < position.count; i++) {
+    point.fromBufferAttribute(position, i)
+    for (let a = 0; a < 3; a++) {
+      const n = steps[a]
+      const k = Math.round((point.getComponent(a) / size[a] + 0.5) * n)
+      corner.setComponent(a, k === 0 ? -1 : k === n ? 1 : 0)
+      point.setComponent(a, (T.MathUtils.clamp((k - 1) / (n - 2), 0, 1) - 0.5) * (size[a] - 2 * r))
+    }
+    corner.normalize()
+    point.addScaledVector(corner, r)
+    const nx = normal.getX(i),
+      ny = normal.getY(i)
+    const u = nx ? (-nx * point.z) / d : ((normal.getZ(i) || 1) * point.x) / w
+    const v = ny ? (-ny * point.z) / d : point.y / h
+    uv.setXY(i, 0.5 + u, 0.5 + v)
+    position.setXYZ(i, point.x, point.y, point.z)
+    normal.setXYZ(i, corner.x, corner.y, corner.z)
+  }
+  return g
+}
 export function cylinder(p, m, x, y, z, r, h, n = 16) {
   return mesh(p, new T.CylinderGeometry(r, r, h, n), m, x, y, z)
 }

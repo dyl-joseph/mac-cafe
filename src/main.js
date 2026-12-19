@@ -27,7 +27,8 @@ async function init() {
   const loaded = new Promise((r) => (T.DefaultLoadingManager.onLoad = r))
   const model = interior()
   scene.add(model.room)
-  outside(scene)
+  const breeze = !software && !test && !bake && !matchMedia('(prefers-reduced-motion: reduce)').matches
+  outside(scene, breeze)
   const controls = walk(camera, canvas, model.walls)
   await Promise.all([light(renderer, scene, model, bake), loaded])
   if (bake) {
@@ -35,7 +36,6 @@ async function init() {
     window.ready = true
     return
   }
-  const breeze = !software && !test && !matchMedia('(prefers-reduced-motion: reduce)').matches
   motes(scene, camera, breeze)
   const measure = meter(renderer)
   const samples = gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES)
