@@ -61,8 +61,8 @@ function diffuser(strip) {
   }
   const lens = texture(data, w, h)
   return material(0xbabac1, 0.42, 0, {
-    emissive: 0xfff3dd,
-    emissiveIntensity: 1.36,
+    emissive: 0xf8fbff,
+    emissiveIntensity: 2.1,
     emissiveMap: lens,
     map: lens,
     bumpMap: lens,

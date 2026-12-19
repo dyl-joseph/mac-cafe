@@ -14,7 +14,7 @@ export function finishes() {
   }
 }
 
-export const bounceGain = 'vec3(1.99,2.26,2.45)'
+export const bounceGain = 'vec3(1.65,1.87,2.08)'
 
 export const transmittance = `
  uniform sampler2D leaves;
@@ -34,6 +34,16 @@ export const transmittance = `
 // Applied in linear space before evaluating the BRDF. Paint scuffing follows the
 // baseboard and chair rail, foot traffic runs down the center of the carpet.
 const surface = {
+  shade: `
+  float through=abs(dot(normal,normalize(vViewPosition)));
+  vec2 weave=wp.zy*vec2(390.,512.);
+  vec2 attenuation=1.-smoothstep(vec2(.08),vec2(.46),fwidth(weave));
+  vec2 yarn=sin(weave*6.283185)*attenuation;
+  float mesh=1.+.21*yarn.x+.25*yarn.y;
+  diffuseColor.a=1.-.044*mesh*pow(through,1.48);
+  diffuseColor.rgb*=1.+.12*(yarn.x+yarn.y);
+  totalEmissiveRadiance+=vec3(.011,.014,.018)*mesh*through;
+ `,
   wall: `
   vec3 n=inverseTransformDirection(normal,viewMatrix);
   vec2 axis=vec2(abs(n.x)>.5?wp.z:wp.x,wp.y);
@@ -52,10 +62,17 @@ const surface = {
   roughnessFactor=clamp(.94-.078*wear+.18*(pile.g-.5),.74,.98);
  `,
   maple: `
-  float wear=texture2D(coat,wp.xz*.285).r;
-  float gloss=clamp(roughnessFactor*.65+.072+(wear-.48)*.42,.138,.57);
-  roughnessFactor=gloss;
-  diffuseColor.rgb*=.998+.22*(wear-.48);
+  float board=vMapUv.y*51.-.095;
+  float joint=fract(board+.5)-.5;
+  float width=.031+.6*fwidth(board);
+  float bevel=(1.-smoothstep(0.,width,abs(joint)))*(.031/width);
+  normal=normalize(mix(nonPerturbedNormal,normal,2.35)-viewMatrix[0].xyz*(.10*bevel*joint/width));
+  vec2 grain=mat2(.257,.117,-.117,.257)*wp.xz+.0037*wp.zx*wp.zx;
+  float scuff=texture2D(coat,grain).r-.48;
+  vec2 lanes=abs(wp.xx-vec2(7.04,9.64));
+  float traffic=1.-smoothstep(.18,1.15,min(min(lanes.x,lanes.y),abs(wp.z-6.54))+.6*scuff);
+  roughnessFactor=clamp(.86*roughnessFactor+.035-.053*traffic+(.45+.21*traffic)*scuff+.11*bevel,.16,.54);
+  diffuseColor.rgb*=vec3(1.085,1.1,1.16)*(1.+.23*scuff-.18*bevel-.024*traffic);
  `,
   veneer: `
   vec3 marks=texture2D(faults,wp.zy*vec2(.53,1.8)).rgb;
@@ -81,19 +98,21 @@ const surface = {
  `,
 }
 const finish = {
+  glazing: `
+  outgoingLight+=reflectedLight.indirectSpecular*(1./diffuseColor.a-1.);
+ `,
   maple: `
-  if(wp.y<.05 && cameraPosition.y>0.){
-    vec4 coord=mirrorProjection*vec4(wp,1.);
-    vec2 mirrorUV=coord.xy/max(coord.w,.0001)*.5+.5;
+  if(wp.y<.05 && cameraPosition.y>0. && textureSize(reflected,0).x>1){
     vec3 wn=inverseTransformDirection(normal,viewMatrix);
-    mirrorUV+=.047*wn.xz;
-    float grazing=clamp(1.-abs(dot(normal,normalize(vViewPosition))),0.,1.);
-    float blur=clamp(gloss*14.6-grazing*1.12+.55,1.45,5.35);
+    vec3 incident=wp-cameraPosition;
+    vec3 bend=reflect(incident,wn)-incident*vec3(1.,-1.,1.);
+    vec4 coord=mirrorProjection*vec4(wp+.42*bend,1.);
+    vec2 mirrorUV=coord.xy/max(coord.w,.0001)*.5+.5;
+    float grazing=1.-clamp(dot(normal,geometryViewDir),0.,1.);
+    float blur=clamp(roughnessFactor*14.+.26-.91*grazing,1.85,5.85);
     vec3 bounceImage=textureLod(reflected,mirrorUV,blur).rgb;
-    float fresnel=.054+.69*pow(grazing,5.);
-    float spec=clamp((.99-1.46*gloss)*fresnel,.012,.54);
-    outgoingLight-=reflectedLight.indirectSpecular*.94;
-    outgoingLight=mix(outgoingLight,bounceImage,spec);
+    float fresnel=min(.5,.048+(.92-roughnessFactor)*pow(grazing,5.));
+    outgoingLight=mix(totalDiffuse,bounceImage,fresnel)+reflectedLight.directSpecular;
   }
  `,
   pile: `

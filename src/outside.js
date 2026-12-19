@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { canvas, group, mesh } from './kit.js'
+import { canvas, fileTexture, group, mesh } from './kit.js'
 
 const trees = [
   // Depth into the lawn, position along the wall, crown height
@@ -13,11 +13,7 @@ const trees = [
 ]
 const poles = [-11.8, -3.95, 10.4]
 const right = Math.PI / 2
-const texture = (file, colorSpace = T.SRGBColorSpace) => {
-  const map = new T.TextureLoader().load('/outside/' + file)
-  map.colorSpace = colorSpace
-  return map
-}
+const texture = (file, colorSpace) => fileTexture('outside/' + file, colorSpace)
 const basic = (params) => new T.MeshBasicMaterial(params)
 
 // The environment is encoded in linear RGB with a fourth-root curve. Keep

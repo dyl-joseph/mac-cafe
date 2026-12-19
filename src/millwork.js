@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { shadeTop } from './shades.js'
 import { group, box, mat, cylinder, easedBox, mesh, wood, tex } from './kit.js'
 
 const lacquer = wood(0xd6975c),
@@ -9,7 +10,15 @@ const tarnished = mat(0xba9957, 0.32, 0.78),
   nickel = mat(0x9c9d94, 0.3, 0.72),
   gasket = mat(0x564f42, 0.83),
   putty = mat(0xbeb197, 0.75)
-const screen = mat(0x3c3631, 0.9, 0, { map: tex('weave.jpg', 2, 0.25) })
+const screen = mat(0x696665, 0.91, 0, {
+  map: tex('weave.jpg', 2.7, 1.26),
+  transparent: true,
+  opacity: 0.961,
+  depthWrite: false,
+})
+screen.userData.finish = 'shade'
+screen.userData.albedo = [0.063, 0.058, 0.055]
+nickel.userData.keepDetail = gasket.userData.keepDetail = true
 
 function worn(name, bumpScale, albedo) {
   const surface = tex(name + '-surface.webp', 1, 1, false)
@@ -215,8 +224,8 @@ export function trimWindow(p, w, b, t, index, drop) {
   box(p, returnWood, 0, b - 0.092, 0.046, w + 0.042, 0.012, 0.015)
 }
 export function shade(p, w, i, drop) {
-  box(p, screen, 0, 2.96 - drop / 2, 0.032, w + 0.034, drop, 0.018)
-  cylinder(p, gasket, 0, 2.962 - drop, 0.033, 0.014, w + 0.048, 18).rotation.z = Math.PI / 2
+  box(p, screen, 0, shadeTop - drop / 2, 0.032, w + 0.034, drop, 0.018)
+  cylinder(p, gasket, 0, shadeTop + 0.002 - drop, 0.033, 0.014, w + 0.048, 18).rotation.z = Math.PI / 2
   const x = -w / 2 - 0.077
   // Rolled vinyl hem and pull loop. A finer beaded chain catches the sidelight.
   for (let side of [-1, 1]) {

@@ -1,7 +1,8 @@
 import { floorHeight, isCarpet } from '../src/floor.js'
+import { compactPath, widths } from '../src/textureSizes.js'
 import { travel } from '../src/walk.js'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, statSync } from 'node:fs'
 const state = { x: 0, z: 0 }
 const chair = [[1, -1, 1.8, 1]]
 for (let i = 0; i < 500; i++) travel(state, chair, 0.02, 0)
@@ -40,6 +41,20 @@ for (const path of [
     [0, 0.135, 0.27],
   )
 }
-assert.equal(readFileSync('public/gi.bin').length, 1716181 * 3)
-assert.equal(readFileSync('public/probe.bin').length, 1024 * 512 * 4)
-console.log('Collision, sliding, room boundaries, steps, surfaces and lighting data passed')
+assert.equal(statSync('public/gi.bin').size, 1716777 * 3)
+assert.equal(statSync('public/probe.bin').size, 1024 * 512 * 4)
+const room = readFileSync('public/room.bin')
+const offset = 4 + room.readUInt32LE(0)
+const { imageSizes, meshes, textures } = JSON.parse(room.toString('utf8', 4, offset))
+const sizes = imageSizes.concat(meshes.flatMap((m) => m.sizes))
+assert.equal(
+  sizes.reduce((bytes, n) => bytes + n, offset),
+  room.length,
+  'packed room size',
+)
+for (const { name } of textures) {
+  if (typeof name === 'number') assert(imageSizes[name] > 0, 'missing embedded texture')
+  else assert(statSync('public/' + compactPath(name)).size > 0)
+}
+for (const name of Object.keys(widths)) assert(statSync('public/' + compactPath(name)).size > 0)
+console.log('Collisions, boundaries, steps, surfaces, lighting and packed assets passed')

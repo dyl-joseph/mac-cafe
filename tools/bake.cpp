@@ -112,7 +112,7 @@ int main(int argc,char** argv){
    if(clear(p,d*(1/r),r-.01f))power+=.25f*l.area*n.dot(d)*d.y/(r2*(r2+l.area*.22f));
    }
   }
-  dir[i]=V{1,.933,.837}*(power*1.22f);
+  dir[i]=V{.96f,.985f,1.f}*(power*1.02f);
  }
  fprintf(stderr,"lights %.2f\n",omp_get_wtime()-t0);
  for(int pass=0;pass<3;pass++){
@@ -145,11 +145,11 @@ int main(int argc,char** argv){
    work[i]=light*(1.f/samples);
   }
   // Local spatial filter restricted to connected surfaces, preserving normal discontinuities.
-  for(int k=0;k<4;k++){
+  for(int k=0;k<3;k++){
    fill(sum.begin(),sum.end(),V{});fill(weight.begin(),weight.end(),0);
    auto connect=[&](unsigned a,unsigned b){
     V d=v[a].p-v[b].p;
-    float w=clamp((v[a].n.dot(v[b].n)-.78f)*5,0.f,1.f)/(1+260*d.dot(d));
+    float w=clamp((v[a].n.dot(v[b].n)-.78f)*5,0.f,1.f)/(1+780*d.dot(d));
     sum[a]=sum[a]+work[b]*w;sum[b]=sum[b]+work[a]*w;
     weight[a]+=w;weight[b]+=w;
    };

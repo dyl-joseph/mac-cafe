@@ -10,20 +10,42 @@ try {
     r.fulfill({ contentType: 'text/html', body: '<title>Test</title>' }),
   )
   await page.goto('http://localhost:5174/walk-test')
-  const { walls, count, tri, floor, lamps, blockedLights } = await page.evaluate(async () => {
+  const { walls, count, tri, floor, packedWalls, lamps, blockedLights } = await page.evaluate(async () => {
     const { interior } = await import('/src/interior.js')
+    const { loadRoom } = await import('/src/room.js')
     const { Raycaster, Vector3 } = await import('/@id/three')
     const { walls, count, tri, room, lamps } = interior()
-    const ground = room.children.filter((m) => ['pile', 'maple'].includes(m.material.userData.finish))
-    const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0))
-    const floor = []
-    for (const x of [-5, 0.5, 5.93, 6.21, 6.55, 8.2, 10.3]) {
-      for (const z of [-7, -1.2, 3, 5.45, 5.64, 5.9, 8.3]) {
-        ray.ray.origin.set(x, 0.5, z)
-        const [hit] = ray.intersectObjects(ground, false)
-        floor.push({ x, z, y: hit?.point.y, carpet: hit?.object.material.userData.finish === 'pile' })
+    const packed = await loadRoom(false)
+    for (const { geometry, userData } of packed.room.children) {
+      const position = geometry.attributes.position
+      if (!position.array.every(Number.isFinite)) throw Error('Invalid packed vertex')
+      for (const indices of [geometry.index, userData.moving]) {
+        if (indices?.array.some((i) => i >= position.count)) throw Error('Missing packed vertex')
       }
     }
+    const isGround = (m) => ['pile', 'maple'].includes(m.material.userData.finish)
+    const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0))
+    const floor = []
+    function sample(ground, mode) {
+      for (const x of [-5, 0.5, 5.93, 6.21, 6.55, 8.2, 10.3]) {
+        for (const z of [-7, -1.2, 3, 5.45, 5.64, 5.9, 8.3]) {
+          ray.ray.origin.set(x, 0.5, z)
+          const [hit] = ray.intersectObjects(ground, false)
+          floor.push({
+            mode,
+            x,
+            z,
+            y: hit?.point.y,
+            carpet: hit?.object.material.userData.finish === 'pile',
+          })
+        }
+      }
+    }
+    sample(room.children.filter(isGround), 'source')
+    const compact = packed.room.children.filter(isGround)
+    sample(compact, 'default')
+    for (const o of compact) if (o.userData.moving) o.geometry.setIndex(o.userData.moving)
+    sample(compact, 'moving')
     const partitions = room.children.filter((m) => m.material.userData.finish === 'wall')
     const blockedLights = lamps.filter(([x, y, z, w, d]) => {
       ray.far = Math.hypot(w, d)
@@ -33,15 +55,16 @@ try {
         return ray.intersectObjects(partitions, false).length
       })
     })
-    return { walls, count, tri, floor, lamps, blockedLights }
+    return { walls, count, tri, floor, packedWalls: packed.walls, lamps, blockedLights }
   })
+  assert.deepEqual(packedWalls, walls, 'packed collisions must match the editable room')
   console.log({ count, tri, colliders: walls.length, lamps: lamps.length })
   assert(lamps.length > 0 && lamps.every((panel) => panel.every(Number.isFinite)))
   assert.deepEqual(blockedLights, [], 'a ceiling lamp straddles a wall')
   assert.equal(statSync('public/gi.bin').size, count * 3, 'lighting must match the current room')
-  for (const { x, y, z, carpet } of floor) {
-    assert(Math.abs(floorHeight(x, z) - y) < 1e-6, 'floor height at ' + [x, z])
-    assert.equal(isCarpet(x, z), carpet, 'footstep material at ' + [x, z])
+  for (const { mode, x, y, z, carpet } of floor) {
+    assert(Math.abs(floorHeight(x, z) - y) < 1e-6, mode + ' floor height at ' + [x, z])
+    assert.equal(isCarpet(x, z), carpet, mode + ' footstep material at ' + [x, z])
   }
   const [x, , z, a, , c] = spawn
   const v = { x, z }

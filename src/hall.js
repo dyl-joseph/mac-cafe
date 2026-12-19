@@ -25,6 +25,7 @@ import {
 } from './fixtures.js'
 import { aisleX, stage, tread } from './floor.js'
 import { aisle } from './aisle.js'
+import { shadeDrops } from './shades.js'
 
 const PI = Math.PI,
   H = 3.66,
@@ -93,10 +94,9 @@ function windowBay(p, i) {
     label(p, 1.21, 1.571, 0.077, 0.068, 0.02, '#bd2919', '#fff', ['FIRE'], 172)
   }
   plane(p, glass, 0, (b + t) / 2, -0.17, w, t - b)
-  const drop = [0.34, 0.38, 0.52, 0.32, 0.45, 0.6][i]
   board(p, 0, 3.063, 0.049, w + 0.18, 0.23, 0.13, 7 - i)
   box(p, tawny, 0, 2.944, 0.052, w + 0.18, 0.018, 0.137)
-  shade(p, w, i, drop)
+  shade(p, w, i, shadeDrops[i])
   if (i > 0) power(p, 1.378, 1.04, 0.041)
 }
 function speaker(parent, x, y, z, ry) {
@@ -325,7 +325,7 @@ function flooring(p) {
     const x = (end - 6.1) / 2,
       z = (front + L) / 2
     const y = height - tread.height / 2
-    box(p, rubber, x, y, front + 0.016, end + 6.1, tread.height, 0.032)
+    box(p, riser, x, y, front + 0.016, end + 6.1, tread.height, 0.032)
     box(p, riser, end - 0.016, y, z, 0.032, tread.height, L - front)
     box(p, tawny, x, height - 0.012, front, end + 6.1, 0.025, 0.024, 0.004)
     box(p, edge, end + 0.002, height - 0.012, z, 0.022, 0.025, L - front, 0.004)

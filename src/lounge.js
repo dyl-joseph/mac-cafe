@@ -42,63 +42,72 @@ function art(w, h, paint) {
   return tex
 }
 
-// The upholstery has a broken cream stripe on sage. The two contrasting
-// yarns in the warp and weft double as a close-range relief map.
-function weave() {
-  const rand = randomStream(149)
-  const map = art(1024, 1024, (ctx) => {
-    const image = ctx.createImageData(1024, 1024)
-    const cols = Array.from({ length: 512 }, () => (rand() - 0.5) * 17)
-    for (let row = 0; row < 64; row++) {
-      const bars = new Uint8Array(1024)
-      let start = rand() * 180 - 180
-      while (start < 1024) {
-        const end = start + 26 + rand() * 130
-        bars.fill(1, max(0, start), max(0, end))
-        start = end + 16 + rand() * 64
+function weave(type) {
+  const seat = type === 'seat'
+  const rand = randomStream(seat ? 891 : 149)
+  const size = seat ? 512 : 1024
+  const [r, g, b] = seat ? [107, 112, 124] : [121, 138, 108]
+  const map = art(size, size, (ctx) => {
+    const image = ctx.createImageData(size, size)
+    const warp = Float32Array.from({ length: size }, () => (rand() - 0.5) * 27)
+    const yarn = new Float32Array(size)
+    for (let row = 0; row < size; row += 16) {
+      yarn.fill(0)
+      if (!seat) {
+        let x = -Math.floor(126 * rand())
+        while (x < size) {
+          const end = x + 21 + Math.floor(108 * rand())
+          const tint = rand() < 0.13 ? -29 : 43 + rand() * 32
+          yarn.fill(tint, max(0, x), max(0, end))
+          x = end + 12 + Math.floor(53 * rand())
+        }
       }
-      const lift = (rand() - 0.5) * 10
-      for (let y = row * 16; y < row * 16 + 16; y++) {
-        const shade = (rand() - 0.5) * 18 + lift
-        for (let x = 0; x < 1024; x++) {
-          const band = (y % 16) + 0.8 * sin((x * PI) / 128 + row) + 0.48 * sin((x * PI) / 16)
-          const value = band > 5 && band < 8.7 ? 25 + 54 * bars[x] : band > 12 ? -7 : 0
-          const thread = x % 4 < 2 === y % 4 < 2 ? cols[x >> 1] : shade
-          const nap =
-            5 * sin(x * 0.021 + y * 0.009) * cos(y * 0.059 - x * 0.034) + 4 * cos(y * 0.136 + x * 0.002)
-          const l = thread + nap + value + (rand() - 0.5) * 61 + (x % 2 ? -6 : 6)
-          const i = (y * 1024 + x) * 4
-          image.data[i] = 120 + l
-          image.data[i + 1] = 140 + 0.84 * l
-          image.data[i + 2] = 101 + 0.86 * l
+      const lift = (rand() - 0.5) * (seat ? 3 : 11)
+      for (let y = row; y < row + 16; y++) {
+        const weft = (rand() - 0.5) * 16 + lift
+        const v = (y * 2 * PI) / size
+        const shed = y % 4 < 2
+        for (let x = 0; x < size; x++) {
+          const u = (x * 2 * PI) / size
+          const edge = max(0, 3.7 * abs(x / size - 0.52) - 0.72)
+          const fold = sin(11 * v + 3 * u) * cos(5 * v - u)
+          const band = y - row - 7 + sin(u * 3 + v) + 1.7 * edge * fold + 0.035 * warp[x]
+          const accent = yarn[x] * max(0, min(1, 1.97 - abs(band)))
+          const nap = 4 * sin(3 * u + 2 * v) * cos(5 * v - u) + 6 * fold * edge
+          const thread = x % 4 < 2 === shed ? warp[x] : weft
+          const l = thread + nap + accent + (rand() - 0.5) * 43 + (x % 2 ? -6 : 6)
+          const i = (y * size + x) * 4
+          image.data[i] = r + l
+          image.data[i + 1] = g + 0.86 * l
+          image.data[i + 2] = b + 0.88 * l
           image.data[i + 3] = 255
         }
       }
     }
     ctx.putImageData(image, 0, 0)
-    // Reserve a narrow repeat for welt tape. The two stitches straddle
-    // the binding cord. Adjacent broadcloth never samples this strip.
-    ctx.fillStyle = '#515b43'
+    ctx.scale(size / 1024, size / 1024)
+    ctx.fillStyle = seat ? '#43454f' : '#515b43'
     ctx.fillRect(0, 0, 24, 1024)
-    ctx.fillStyle = '#778360'
+    ctx.fillStyle = seat ? '#6c707b' : '#778360'
     ctx.fillRect(5, 0, 14, 1024)
     for (let y = 0; y < 1024; y += 6) {
-      ctx.fillStyle = rand() > 0.5 ? '#ccd0ad' : '#a7b68c'
+      ctx.fillStyle = seat ? '#989aa2' : rand() > 0.5 ? '#ccd0ad' : '#a7b68c'
       ctx.fillRect(4, y, 1.8, 4)
       ctx.fillRect(18, y, 1.8, 4)
-      ctx.fillStyle = '#929d76'
+      ctx.fillStyle = seat ? '#828693' : '#929d76'
       ctx.fillRect(10, y, 3, 5)
     }
   })
   return new T.MeshPhysicalMaterial({
     map,
-    roughness: 0.87,
+    roughness: seat ? 0.8 : 0.87,
     bumpMap: map,
-    bumpScale: 0.0008,
-    sheen: 0.47,
-    sheenColor: 0xadae8b,
-    sheenRoughness: 0.89,
-    specularIntensity: 0.46,
+    bumpScale: seat ? 0.00052 : 0.00084,
+    sheen: seat ? 0.51 : 0.42,
+    sheenColor: seat ? 0xaeaeb5 : 0xadae8b,
+    sheenRoughness: seat ? 0.78 : 0.86,
+    specularIntensity: 0.41,
+    userData: { albedo: seat ? [0.15, 0.165, 0.204] : [0.215, 0.275, 0.17] },
   })
 }
 
@@ -330,7 +339,8 @@ function top(w, d, offset) {
 }
 
 export function lounge(scene, block) {
-  const cloth = weave()
+  const cloth = weave('moss')
+  const cushion = weave('seat')
   const oak = wood(0xf7bd72)
   oak.roughness = 0.41
   const foot = standard(0x262429, 0.62)
@@ -366,7 +376,7 @@ export function lounge(scene, block) {
       mesh(
         base,
         bolster(w - 0.02, 0.186, 0.729, 0.068, 'seat', rand()),
-        cloth,
+        cushion,
         0,
         0.338,
         0.017,
@@ -818,6 +828,7 @@ function puzzle(table, h, paper) {
     [tray, new Path2D()],
   ])
   const chipboard = standard(0x84684e, 0.93)
+  ink.userData.keepDetail = chipboard.userData.keepDetail = true
   function piece(i, j) {
     const [parent, x, z, yaw] = loose.get(j * columns + i) || [
       board,

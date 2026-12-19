@@ -44,6 +44,7 @@ clear.userData.finish = 'glazing'
 const doorframe = wood(0x855738)
 const leaf = wood(0xe3aa73)
 leaf.userData.finish = 'veneer'
+leaf.userData.keepDetail = true
 
 function clock(p) {
   const a = group(p, 8.88, 2.59, 0.052)
@@ -127,14 +128,18 @@ function lobby(p) {
 function entryDoor(p, i) {
   const a = group(p, i * 0.96, 0, 0)
   const hinge = i === -1 ? -1 : 1
+  const grainStart = [0.31, 0.07, 0.64][i + 1]
   function veneer(x, y, w, h) {
     const g = new T.BoxGeometry(w, h, 0.056, Math.ceil(w / 0.074), Math.ceil(h / 0.074), 1)
     const { position, uv } = g.attributes
-    for (let j = 0; j < uv.count; j++)
-      uv.setXY(j, (position.getY(j) + y) * 0.398, (position.getX(j) + x + i * 0.96) * 0.345)
+    for (let j = 0; j < uv.count; j++) {
+      const along = (position.getY(j) + y) * (0.392 + 0.019 * i)
+      const across = (position.getX(j) + x) * 0.439 + i * 0.305
+      uv.setXY(j, grainStart + along, across)
+    }
     mesh(a, g, leaf, x, y, -0.006)
   }
-  veneer(0, 0.624, 0.936, 1.222)
+  veneer(0, 0.629, 0.936, 1.212)
   veneer(0, 1.965, 0.936, 0.3)
   for (const side of [-1, 1]) {
     veneer(side * 0.379, 1.525, 0.178, 0.58)
@@ -189,7 +194,7 @@ function entry(p) {
   const a = group(p, entrance, 0, 0)
   lobby(a)
   reveal(a, 0, -0.006, span - 0.012, 2.573, doorframe)
-  box(a, steel, 0, 0.005, -0.016, span, 0.012, 0.176)
+  box(a, steel, 0, 0.003, -0.016, span, 0.006, 0.125)
   box(a, doorframe, 0, 2.157, -0.025, span, 0.076, 0.116)
   for (const side of [-1, 1]) {
     box(a, doorframe, side * 0.48, 2.384, -0.026, 0.042, 0.392, 0.093)

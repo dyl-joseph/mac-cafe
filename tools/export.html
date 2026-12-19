@@ -10,10 +10,10 @@ let v=2,t=2+9*count
 for(const o of room.children){
  const {index,attributes:a}=o.geometry,m=o.material
  let albedo=m.userData.albedo||m.color.toArray().map(x=>x*(m.map?.78:1))
- if(m.map&&m.sheen>0)albedo=[.195,.237,.14]
+ if(m.map&&m.sheen>0&&!m.userData.albedo)albedo=[.195,.237,.14]
  if(m.map&&m.map.isDataTexture)albedo=m.color.toArray().map(x=>x*.81)
  if(m.metalness>.3)albedo=albedo.map(x=>x*.43)
- if(m.transparent)albedo=[-1,0,0]
+ if(!o.castShadow)albedo=[-1,0,0]
  for(let i=0;i<a.position.count;i++){
   f.set(a.position.array.subarray(3*i,3*i+3),v)
   f.set(a.normal.array.subarray(3*i,3*i+3),v+3)

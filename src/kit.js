@@ -1,21 +1,45 @@
 import * as T from 'three'
+import { compactPath } from './textureSizes.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-if (window.macAssets) T.DefaultLoadingManager.setURLModifier((url) => window.macAssets[url] || url)
+
+if (window.macAssets) T.DefaultLoadingManager.setURLModifier((url) => window.macAssets?.[url] || url)
+
+const query = new URLSearchParams(location.search)
+export const full = window.macAssets
+  ? '/gi.bin' in window.macAssets
+  : query.has('full') || query.has('probe')
+const loader = new T.TextureLoader()
 const files = new Map(),
   materials = new Map()
+
+export function fileTexture(name, colorSpace = T.SRGBColorSpace) {
+  if (!files.has(name)) files.set(name, loader.load('/' + (full ? name : compactPath(name))))
+  const view = files.get(name).clone()
+  view.name = name
+  view.colorSpace = colorSpace
+  if (colorSpace === T.NoColorSpace) {
+    if (['paint.jpg', 'oak.jpg', 'post-base.webp', 'carpet.jpg', 'transmission.png'].includes(name))
+      view.format = T.RedFormat
+    if (name.endsWith('-surface.webp') || name === 'varnish.jpg' || name === 'floor-r.jpg')
+      view.format = T.RGFormat
+  }
+  return view
+}
+
 export function tex(name, rx = 1, ry = 1, color = true) {
-  const key = [name, rx, ry, color].join(':')
-  if (files.has(key)) return files.get(key)
-  const t = new T.TextureLoader().load('/' + name)
-  if (color) t.colorSpace = T.SRGBColorSpace
+  const t = fileTexture(name, color ? T.SRGBColorSpace : T.NoColorSpace)
   t.wrapS = t.wrapT = T.RepeatWrapping
   t.repeat.set(rx, ry)
   t.anisotropy = 8
-  files.set(key, t)
   return t
 }
 export function mat(color, roughness = 0.63, metalness = 0, extra = {}) {
   return new T.MeshStandardMaterial({ color, roughness, metalness, ...extra })
+}
+export function roomMesh(geometry, material) {
+  const part = new T.Mesh(geometry, material)
+  part.castShadow = part.receiveShadow = !material.transparent || material.userData.finish === 'shade'
+  return part
 }
 export function wood(color = 0xf6b77a, rx = 1, ry = 1) {
   const key = [color, rx, ry].join(':')
