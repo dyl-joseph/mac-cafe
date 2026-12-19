@@ -4,3 +4,4 @@
 *.jpg binary
 *.png binary
 *.webp binary
+public/font/*.txt -text
