@@ -1,5 +1,6 @@
 import { readFileSync as read, writeFileSync as write, readdirSync, mkdirSync } from 'node:fs'
 import { extname, sep } from 'node:path'
+import { widths } from '../src/textureSizes.js'
 const type = {
   '.jpg': 'image/jpeg',
   '.png': 'image/png',
@@ -8,11 +9,18 @@ const type = {
   '.bin': 'application/octet-stream',
 }
 const data = (path) => 'data:' + type[extname(path)] + ';base64,' + read('dist' + path).toString('base64')
-const assetMap = {}
+const full = process.argv.includes('--full')
+const assets = []
 for (const entry of readdirSync('dist', { recursive: true })) {
   const name = entry.split(sep).join('/')
-  if (type[extname(name)] && !name.startsWith('font/') && name !== 'welcome.jpg')
-    assetMap['/' + name] = data('/' + name)
+  if (!type[extname(name)] || name.startsWith('font/') || name === 'welcome.jpg') continue
+  if (
+    full
+      ? name.startsWith('compact/') || name === 'room.bin'
+      : widths[name] || name === 'gi.bin' || name === 'motion.bin'
+  )
+    continue
+  assets.push(`<script type="application/octet-stream" data-asset="/${name}">${data('/' + name)}</script>`)
 }
 let code = ''
 let page = read('dist/index.html', 'utf8')
@@ -43,13 +51,18 @@ const license = [
 page = page.replace(
   '</body>',
   () =>
-    '<script type="module">window.macAssets=' +
-    JSON.stringify(assetMap) +
-    ';\n' +
+    assets.join('\n') +
+    `<script type="module">
+    window.macAssets = {}
+    for (const tag of document.querySelectorAll('script[data-asset]')) {
+      window.macAssets[tag.dataset.asset] = tag.textContent
+      tag.remove()
+    }
+    ` +
     code +
     '</script>\n<!--\n' +
     license +
     '\n-->\n</body>',
 )
 mkdirSync('release', { recursive: true })
-write('release/Mac-Cafe.html', page)
+write(full ? 'release/Mac-Cafe-Full.html' : 'release/Mac-Cafe.html', page)

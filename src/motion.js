@@ -1,31 +1,26 @@
 import * as T from 'three'
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 
 import { transmittance, bounceGain } from './finishes.js'
-// A lower cost mesh set for planar reflections and motion on software WebGL.
-// All vertices keep the original texture coordinates and irradiance samples.
-export async function motion(scene, room, sun) {
-  const bytes = await (await fetch(window.macAssets?.['/motion.bin'] || '/motion.bin?rev=5')).arrayBuffer()
-  await MeshoptDecoder.ready
-  const data = new DataView(bytes)
-  let start = 0
+import { aisleX } from './floor.js'
+
+export function motion(scene, room, yard, software) {
+  const { sun } = scene.userData
   const proxy = new T.Group()
+  const levels = []
   const white = new T.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1)
   white.needsUpdate = true
   const depth = { value: null }
   for (const o of room.children) {
-    const count = data.getUint32(start, true),
-      size = data.getUint32(start + 4, true)
-    const index = new Uint32Array(count)
-    MeshoptDecoder.decodeIndexBuffer(
-      new Uint8Array(index.buffer),
-      count,
-      4,
-      new Uint8Array(bytes, start + 8, size),
-    )
-    start += 8 + size
-    const a = o.material
-    if (a.transparent) continue
+    const a = o.material,
+      original = o.geometry
+    if (!o.castShadow) continue
+    let g = original
+    if (o.userData.moving) {
+      g = new T.BufferGeometry()
+      for (const [name, attr] of Object.entries(original.attributes)) g.setAttribute(name, attr)
+      g.setIndex(o.userData.moving)
+      levels.push({ mesh: o, original, coarse: g })
+    }
     const m = new T.ShaderMaterial({
       side: a.side,
       uniforms: {
@@ -68,7 +63,7 @@ export async function motion(scene, room, sun) {
      float litFraction=0.;
      if(cosine>0.){
        for(int i=0;i<4;i++){
-         vec2 tap=vec2(float(i%2)-.5,float(i/2)-.5)*2.25/vec2(4096.,2048.);
+         vec2 tap=vec2(float(i%2)-.5,float(i/2)-.5)*2.25/vec2(textureSize(shadowTex,0));
          float occ=dot(texture2D(shadowTex,sc.xy+tap),vec4(.99609375,.0038909912,.000015199,.0000000596));
          litFraction+=.25*step(sc.z-.00018,occ);
        }
@@ -91,22 +86,20 @@ export async function motion(scene, room, sun) {
      gl_FragColor=vec4(lit+(spec+sun*k)*glint*(1.-.82*roughness)+.002,1.);
     }`,
     })
-    const g = new T.BufferGeometry()
-    for (let name of ['position', 'uv', 'normal', 'indirect'])
-      g.setAttribute(name, o.geometry.attributes[name])
-    // Keep the light gradients on broad flat surfaces. Purely geometric
-    // simplification introduced visible diagonals on the end walls.
-    g.setIndex(a.userData.finish === 'wall' ? o.geometry.index : new T.BufferAttribute(index, 1))
     proxy.add(new T.Mesh(g, m))
   }
   proxy.visible = false
   scene.add(proxy)
-  const toggle = (active) => {
+  const useProxy = (active) => {
     if (active) depth.value = sun.shadow.map.texture
     room.visible = !active
     proxy.visible = active
   }
 
+  const frustum = new T.Frustum()
+  const projection = new T.Matrix4()
+  const windows = new T.Box3(new T.Vector3(-6.42, 0, -10.2), new T.Vector3(-6.04, 3, 10.2))
+  const floor = new T.Box3(new T.Vector3(aisleX, 0, -11), new T.Vector3(11, 0, 11))
   const mirror = new T.PerspectiveCamera()
   const target = new T.WebGLRenderTarget(560, 350, {
     type: T.HalfFloatType,
@@ -114,25 +107,53 @@ export async function motion(scene, room, sun) {
     minFilter: T.LinearMipmapLinearFilter,
   })
   const { reflected, mirrorProjection } = scene.userData.shared
-  function reflect(renderer, camera) {
+  let valid = false
+  const previous = new T.PerspectiveCamera()
+  function toggle(moving, fine = false) {
+    if (software) return useProxy(moving)
+    for (const { mesh, original, coarse } of levels) mesh.geometry = moving && !fine ? coarse : original
+  }
+  function prepare(renderer, camera, moving = false, saver = false) {
+    camera.updateMatrixWorld()
+    projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+    frustum.setFromProjectionMatrix(projection)
+    yard.visible = frustum.intersectsBox(windows)
+    reflected.value = null
+    if ((moving && (software || saver)) || !frustum.intersectsBox(floor)) return
+    if (
+      moving &&
+      valid &&
+      previous.aspect === camera.aspect &&
+      camera.position.distanceToSquared(previous.position) < 0.0081 &&
+      Math.abs(camera.quaternion.dot(previous.quaternion)) > 0.999
+    ) {
+      reflected.value = target.texture
+      return
+    }
+    previous.copy(camera)
     // Reflection in the maple aisle. Flip the y axis of the
     // camera and reverse pitch/roll; the projection carries that flip to UV.
     mirror.copy(camera)
     mirror.layers.set(0)
+    mirror.zoom = 0.86
+    mirror.updateProjectionMatrix()
     mirror.position.y *= -1
     mirror.quaternion.x *= -1
     mirror.quaternion.z *= -1
     mirror.updateMatrixWorld()
     mirrorProjection.value.multiplyMatrices(mirror.projectionMatrix, mirror.matrixWorldInverse)
+    const direct = yard.visible
+    yard.visible = frustum.setFromProjectionMatrix(mirrorProjection.value).intersectsBox(windows)
     // During the first pass Three builds the static shadow map from the full
     // meshes. Later frames can use the decimated meshes for this small image.
-    if (sun.shadow.map) toggle(true)
-    reflected.value = null
+    if (sun.shadow.map && !renderer.shadowMap.needsUpdate) useProxy(true)
     renderer.setRenderTarget(target)
     renderer.render(scene, mirror)
     renderer.setRenderTarget(null)
+    yard.visible = direct
     reflected.value = target.texture
-    toggle(false)
+    valid = true
+    useProxy(false)
   }
-  return { toggle, reflect }
+  return { toggle, prepare }
 }

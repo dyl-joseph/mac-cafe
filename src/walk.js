@@ -5,6 +5,19 @@ import { floorHeight, isCarpet } from './floor.js'
 const clamp = T.MathUtils.clamp,
   damp = T.MathUtils.damp
 const gravity = 9.81
+const pitchLimit = 1.42
+const movementKeys = new Set([
+  'KeyW',
+  'KeyA',
+  'KeyS',
+  'KeyD',
+  'ArrowLeft',
+  'ArrowRight',
+  'ArrowUp',
+  'ArrowDown',
+  'ShiftLeft',
+  'ShiftRight',
+])
 export const spawn = [0.35, 1.56, 1.12, -4.2, 1.01, -2.12]
 
 const $ = (id) => document.getElementById(id)
@@ -42,7 +55,7 @@ export function travel(state, walls, dx, dz) {
   state.z = z
 }
 
-export function walk(camera, canvas, walls) {
+export function walk(camera, canvas, walls, wake = () => {}) {
   const step = audio($('audio'))
   const pressed = new Set(),
     state = { x: 0, z: 0 }
@@ -66,8 +79,16 @@ export function walk(camera, canvas, walls) {
     locking = false
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   const locked = () => document.pointerLockElement === canvas
-  const show = () => document.body.classList.remove('moving')
-  function reset() {
+  const nav = document.querySelector('nav')
+  function setMoving(moving) {
+    document.body.classList.toggle('moving', moving)
+    nav.inert = moving
+  }
+  function hideOverlay(hidden = !$('hud').inert) {
+    document.body.classList.toggle('clean', hidden)
+    $('hud').inert = hidden
+  }
+  function placeAtSpawn() {
     const [x, y, z, a, b, c] = spawn
     Object.assign(state, { x, z })
     camera.position.set(x, y, z)
@@ -78,31 +99,44 @@ export function walk(camera, canvas, walls) {
     height = y
     velY = null
     lean = velX = velZ = stride = sway = 0
-    dirty = true
     active = false
-    if (!locked()) show()
+    if (!locked()) setMoving(false)
   }
-  reset()
+  placeAtSpawn()
+  function reset() {
+    placeAtSpawn()
+    dirty = true
+    wake()
+  }
   function jump() {
-    if (velY === null) velY = 2.75
+    if (velY !== null) return
+    velY = 2.75
+    wake()
   }
   function moveView(x, y, s) {
+    const next = clamp(tpitch - y * s, -pitchLimit, pitchLimit)
+    if (!x && next === tpitch) return
     tyaw -= x * s
-    tpitch = clamp(tpitch - y * s, -1.42, 1.42)
-    active = true
+    tpitch = next
+    wake()
   }
   function release() {
+    const moving = active || touch || pointer || pressed.size
     pressed.clear()
     mx = mz = 0
     touch = pointer = null
     locking = false
     $('stick').style.transform = ''
-    if (!locked()) show()
+    if (!locked()) {
+      active = false
+      setMoving(false)
+    }
+    if (moving) wake()
   }
   window.addEventListener('blur', release)
   document.addEventListener('pointerlockchange', () => {
     if (locked()) {
-      document.body.classList.add('moving')
+      setMoving(true)
       active = true
     } else release()
   })
@@ -126,10 +160,17 @@ export function walk(camera, canvas, walls) {
     if (locked() && Math.abs(e.movementX) + Math.abs(e.movementY) < 480)
       moveView(e.movementX, e.movementY, 0.00218)
   })
+  function stopLooking(e) {
+    if (e.pointerId !== pointer?.id) return
+    pointer = null
+    if (active) wake()
+  }
+  canvas.addEventListener('lostpointercapture', stopLooking)
+  canvas.addEventListener('pointercancel', stopLooking)
   canvas.addEventListener('pointerup', async (e) => {
     if (e.pointerId !== pointer?.id) return
     const click = pointer.dist < 5 && !pointer.touch
-    pointer = null
+    stopLooking(e)
     if (click && !locked() && canvas.requestPointerLock && !locking) {
       locking = true
       try {
@@ -139,14 +180,15 @@ export function walk(camera, canvas, walls) {
       }
     }
   })
-  canvas.addEventListener('pointercancel', release)
   function stick(e) {
-    let x = (e.clientX - touch.x) / 37,
+    const x = (e.clientX - touch.x) / 37,
       z = (e.clientY - touch.y) / 37
     const len = Math.max(1, Math.hypot(x, z))
+    if (mx === x / len && mz === -z / len) return
     mx = x / len
     mz = -z / len
     $('stick').style.transform = 'translate(' + mx * 34 + 'px,' + -mz * 34 + 'px)'
+    wake()
   }
   const pad = $('pad')
   pad.onpointerdown = (e) => {
@@ -158,12 +200,14 @@ export function walk(camera, canvas, walls) {
   pad.onpointermove = (e) => {
     if (touch?.id === e.pointerId) stick(e)
   }
-  pad.onlostpointercapture = () => {
+  pad.onlostpointercapture = (e) => {
+    if (e.pointerId !== touch?.id) return
     touch = null
     mx = mz = 0
     $('stick').style.transform = ''
+    wake()
   }
-  document.querySelector('nav').addEventListener('click', (e) => {
+  nav.addEventListener('click', (e) => {
     if (e.detail) e.target.closest('button')?.blur()
   })
   const jumpButton = $('jump')
@@ -182,7 +226,7 @@ export function walk(camera, canvas, walls) {
       if (document.fullscreenElement) await document.exitFullscreen()
       else await document.documentElement.requestFullscreen()
     } catch {
-      document.body.classList.toggle('clean')
+      hideOverlay()
     }
   }
   full.onclick = fullscreen
@@ -193,46 +237,62 @@ export function walk(camera, canvas, walls) {
   window.addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return
     const k = e.code
-    if (k === 'Space' || (k === 'Enter' && e.target === jumpButton)) {
-      if (!locked() && document.activeElement?.matches('nav button')) return
+    if (e.target === $('quality')) {
+      if (!['KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(k)) return
       e.preventDefault()
-      if (!e.repeat && !pressed.has(k)) jump()
     }
-    if (k.startsWith('Arrow')) e.preventDefault()
-    pressed.add(k)
-    if (!e.repeat) {
-      if (k === 'KeyR') reset()
-      if (k === 'KeyH') document.body.classList.toggle('clean')
-      if (k === 'KeyM') $('audio').click()
-      if (k === 'KeyF') fullscreen()
-      if (k === 'Escape') {
-        document.body.classList.remove('clean')
-        release()
-      }
+    const jumping = k === 'Space' || (k === 'Enter' && e.target === jumpButton)
+    if (jumping && !locked() && document.activeElement?.matches('nav button')) return
+    if (jumping || k.startsWith('Arrow')) e.preventDefault()
+    if (e.repeat || pressed.has(k)) return
+    if (jumping || movementKeys.has(k)) {
+      pressed.add(k)
+      if (jumping) jump()
+      else wake()
+    }
+    if (k === 'KeyR') reset()
+    if (k === 'KeyH') hideOverlay()
+    if (k === 'KeyM') $('audio').click()
+    if (k === 'KeyF') fullscreen()
+    if (k === 'Escape') {
+      hideOverlay(false)
+      release()
     }
   })
-  window.addEventListener('keyup', (e) => pressed.delete(e.code))
+  window.addEventListener('keyup', (e) => {
+    if (pressed.delete(e.code) && movementKeys.has(e.code)) wake()
+  })
   const key = (k) => +pressed.has(k)
   return {
     state,
-    invalidate() {
-      dirty = true
+    suspend() {
+      release()
+      tyaw = yaw
+      tpitch = pitch
+      velX = velZ = sway = lean = 0
+      if (velY === null) height = spawn[1] + floorHeight(state.x, state.z)
+      camera.position.set(state.x, height, state.z)
+      camera.rotation.set(pitch, yaw, 0, 'YXZ')
+      dirty = false
     },
-    update(dt, t) {
+    update(dt) {
       const lateral = key('KeyD') - key('KeyA') + mx
       const forward = key('KeyW') - key('KeyS') + mz
       const side = key('ArrowRight') - key('ArrowLeft'),
         tilt = key('ArrowDown') - key('ArrowUp')
       const running = key('ShiftLeft') || key('ShiftRight')
       const speed = (running ? 3.32 : 1.78) / Math.max(1, Math.hypot(lateral, forward))
-      const turning = side || tilt || Math.abs(tyaw - yaw) + Math.abs(tpitch - pitch) > 0.00005
+      const turning =
+        side !== 0 ||
+        (tilt !== 0 && tpitch !== -tilt * pitchLimit) ||
+        Math.abs(tyaw - yaw) + Math.abs(tpitch - pitch) > 0.00005
       const moving = lateral || forward || turning || velY !== null
-      if (moving) {
-        if (!active && document.activeElement?.matches('nav button')) document.activeElement.blur()
-        document.body.classList.add('moving')
+      if (moving && !active) {
+        if (document.activeElement?.matches('nav button, nav select')) document.activeElement.blur()
+        setMoving(true)
         active = true
-      } else if (!locked() && !pointer && active) {
-        show()
+      } else if (!moving && !locked() && !pointer && active) {
+        setMoving(false)
         active = false
       }
       if (
@@ -243,19 +303,22 @@ export function walk(camera, canvas, walls) {
         Math.abs(lean) < 0.0001
       )
         return false
+      let redraw = dirty || turning || velY !== null || dt === 0
       dirty = false
       let left = dt
       while (left > 0) {
         const d = Math.min(left, 0.012)
         left -= d
         tyaw -= side * d * 1.55
-        tpitch = clamp(tpitch - tilt * d * 1.3, -1.42, 1.42)
+        tpitch = clamp(tpitch - tilt * d * 1.3, -pitchLimit, pitchLimit)
         yaw = damp(yaw, tyaw, 26, d)
         pitch = damp(pitch, tpitch, 26, d)
         const cs = Math.cos(yaw),
           sn = Math.sin(yaw)
-        velX = damp(velX, (lateral * cs - forward * sn) * speed, 13, d)
-        velZ = damp(velZ, (-lateral * sn - forward * cs) * speed, 13, d)
+        const targetX = (lateral * cs - forward * sn) * speed
+        const targetZ = (-lateral * sn - forward * cs) * speed
+        velX = damp(velX, targetX, 13, d)
+        velZ = damp(velZ, targetZ, 13, d)
         const { x, z } = state
         travel(state, walls, velX * d, velZ * d)
         const dist = Math.hypot(state.x - x, state.z - z)
@@ -280,7 +343,13 @@ export function walk(camera, canvas, walls) {
         dirty = velY === null && height !== standing
         if (footfall) step(!isCarpet(state.x, state.z), !!running)
         sway = damp(sway, velY === null ? dist / d / 2.05 : 0, 11, d)
-        lean = damp(lean, clamp((tyaw - yaw) * 0.11 - lateral * 0.019, -0.055, 0.055), 9, d)
+        const targetLean = clamp((tyaw - yaw) * 0.11 - lateral * 0.019, -0.055, 0.055)
+        lean = damp(lean, targetLean, 9, d)
+        redraw ||=
+          dist > d * 0.001 ||
+          Math.abs(velX - targetX) + Math.abs(velZ - targetZ) >= 0.001 ||
+          sway >= 0.001 ||
+          Math.abs(lean - targetLean) >= 0.0001
       }
       const k = reduced ? 0 : sway,
         roll = reduced ? 0 : lean
@@ -296,7 +365,7 @@ export function walk(camera, canvas, walls) {
         roll + 0.013 * k * Math.sin(stride - 0.4),
         'YXZ',
       )
-      return true
+      return redraw || dirty
     },
   }
 }

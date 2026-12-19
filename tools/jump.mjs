@@ -28,7 +28,10 @@ try {
     const canvas = document.createElement('canvas')
     document.body.prepend(canvas)
     document.body.classList.remove('loading')
-    const controls = walk(camera, canvas, [[-0.5, -2, -0.3, 2]])
+    let drawing = true
+    const controls = walk(camera, canvas, [[-0.5, -2, -0.3, 2]], () => {
+      drawing = true
+    })
     const play = AudioBufferSourceNode.prototype.start
     let steps = 0
     AudioBufferSourceNode.prototype.start = function (...args) {
@@ -36,8 +39,7 @@ try {
       return play.apply(this, args)
     }
     window.draw = (frames) => {
-      let drawing
-      for (let i = 0; i < frames; i++) drawing = controls.update(1 / 60)
+      for (let i = 0; drawing && i < frames; i++) drawing = controls.update(1 / 60)
       const { x, y, z } = camera.position
       return { x, y, z, steps, drawing }
     }
@@ -48,6 +50,21 @@ try {
     for (const name of names) await keyboard[action](name)
   }
   const start = await draw()
+  assert.equal((await draw()).drawing, false, 'the controller sleeps at rest')
+  await keyboard.down('ArrowUp')
+  assert((await draw()).drawing, 'looking up wakes the controller')
+  assert.equal((await draw(120)).drawing, false, 'holding against the pitch limit lets it sleep')
+  await keyboard.up('ArrowUp')
+  await keys('down', 'Shift', 'w')
+  const corner = await draw(600)
+  assert.deepEqual([corner.x, corner.z, corner.drawing], [-5.79, -10.58, false], 'sleep at a solid corner')
+  await keys('down', 's')
+  await keyboard.up('w')
+  const reverse = await draw(30)
+  assert(reverse.x > corner.x && reverse.z > corner.z, 'reversing away from a wall wakes the controller')
+  await keys('up', 'Shift', 's')
+  await keyboard.press('r')
+  await draw(2)
   const audio = page.locator('#audio')
   await keyboard.press('Tab')
   assert(await audio.evaluate((button) => document.activeElement === button))
