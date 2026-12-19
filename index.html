@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#27251f">
+<title>Mac Café — McConnell Hall, UNT</title>
+<link rel="icon" href="data:,">
+<link rel="preload" as="image" href="/welcome.jpg">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body class="loading">
+<div id="still"></div>
+<main id="hud">
+ <header>
+  <div class="rec glass"><i></i>REC<span id="time">00:00:00</span></div>
+  <nav>
+   <button id="audio" class="glass" aria-pressed="false" title="Enable sound (M)" aria-label="Enable sound">
+    <svg viewBox="0 0 24 24"><path d="M11 4.8 5.8 9H2.5v6h3.3l5.2 4.2z"/><path class="muted" d="m16 9 6 6m0-6-6 6"/><path class="sound" d="M15 8.5q3 3.5 0 7M18 5q6 7 0 14"/></svg>
+   </button>
+   <button id="reset" class="glass" title="Reset view (R)" aria-label="Reset view">
+    <svg viewBox="0 0 24 24"><path d="M3.8 10a8.4 8.4 0 1 1 1.3 7M3.8 4.6V10h5.4"/></svg>
+   </button>
+   <button id="full" class="glass" title="Fullscreen (F)" aria-label="Fullscreen">
+    <svg viewBox="0 0 24 24"><path class="expand" d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/><path class="collapse" d="M9 4v5H4m11-5v5h5M4 15h5v5m6 0v-5h5"/></svg>
+   </button>
+  </nav>
+ </header>
+ <footer>
+  <div id="location">
+   <div class="eyebrow"><svg viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0z"/><circle cx="12" cy="10" r="2.9"/></svg>McConnell Hall <span>/</span> UNT</div>
+   <h1>Mac Café</h1>
+  </div>
+  <div class="instructions">
+    <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move</span>
+    <span><svg viewBox="0 0 24 24"><rect x="5" y="1.8" width="14" height="20.4" rx="7"/><path d="M12 6v3.7"/></svg> Look</span>
+    <span><kbd>Shift</kbd> Sprint</span>
+  </div>
+  <span class="touch-tip">Drag to look</span>
+  <div id="status"><i></i>Loading scene</div>
+ </footer>
+ <div id="pad"><div id="stick"></div></div>
+</main>
+<script>
+window.addEventListener('error',function(event){
+ if(!document.body.classList.contains('loading'))return;
+ document.getElementById('status').textContent='Scene unavailable. Reload in a browser with WebGL 2 enabled.'
+})
+</script>
+<script type="module" src="/src/main.js"></script></body></html>

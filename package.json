@@ -1,0 +1,26 @@
+{
+  "name": "mac-cafe",
+  "version": "1.0.0",
+  "description": "Photo-referenced WebGL walkthrough of Mac Caf\u00e9 in McConnell Hall, UNT",
+  "scripts": {
+    "test": "node tools/test.mjs",
+    "dev": "vite",
+    "build": "vite build",
+    "portable": "npm run build && node tools/portable.mjs",
+    "test:paths": "node tools/path.mjs",
+    "test:browser": "node tools/check.mjs",
+    "capture": "node tools/look.mjs",
+    "bake": "node tools/export.mjs && bash tools/bake.sh 192 && node tools/corners.mjs && node tools/lod.mjs && node tools/look.mjs probe"
+  },
+  "license": "UNLICENSED",
+  "type": "module",
+  "dependencies": {
+    "three": "^0.180.0",
+    "vite": "^6.4.6"
+  },
+  "devDependencies": {
+    "meshoptimizer": "^1.3.0",
+    "playwright-core": "^1.66.1",
+    "prettier": "^3.6.2"
+  }
+}

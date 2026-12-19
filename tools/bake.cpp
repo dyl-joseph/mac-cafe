@@ -1,0 +1,166 @@
+// Static diffuse light transport, indexed by the deterministic interior mesh.
+// Embree 4, g++ -O3 -march=native -fopenmp -Itools/usr/include
+#include <embree4/rtcore.h>
+#include <cstdio>
+#include <vector>
+#include <cmath>
+#include <algorithm>
+#include <omp.h>
+using namespace std;
+struct V{
+ float x,y,z;
+ V operator+(V b)const{return {x+b.x,y+b.y,z+b.z};}
+ V operator-(V b)const{return {x-b.x,y-b.y,z-b.z};}
+ V operator*(V b)const{return {x*b.x,y*b.y,z*b.z};}
+ V operator*(float t)const{return {x*t,y*t,z*t};}
+ float dot(V b)const{return x*b.x+y*b.y+z*b.z;}
+ V cross(V b)const{return {y*b.z-z*b.y,z*b.x-x*b.z,x*b.y-y*b.x};}
+ V unit()const{return *this*(1.f/sqrtf(max(1.e-16f,dot(*this))));}
+};
+struct Vert{V p,n,c;};
+struct Tri{unsigned a,b,c;};
+struct Lamp{V p;float area;};
+vector<Lamp> lamps;
+RTCScene scene;
+inline RTCRay ray(V p,V d,float len=64){
+ return {p.x,p.y,p.z,.00045f,d.x,d.y,d.z,0,len,~0u,0,0};
+}
+inline bool clear(V p,V d,float len=64){
+ auto r=ray(p,d,len);
+ rtcOccluded1(scene,&r);
+ return r.tfar>0;
+}
+const V sun=V{-1,.42,-.52}.unit(), beam={8.25,4.78,2.29};
+unsigned char leaves[512][3072];
+// A ray escaping through the shared edges of two walls, the floor or the
+// ceiling must never sample outdoor sky. Test it on the window plane.
+inline bool aperture(V p,V d){
+ if(d.x>=-.00001f)return false;
+ if(p.x<=-6.101f)return true;
+ const V h=p+d*((-6.10f-p.x)/d.x);
+ const int bay=int(floorf((h.z+10.98f)/3.66f));
+ if(bay<0||bay>=6)return false;
+ if(fabsf(h.z-(bay*3.66f-9.15f))>(bay?.944f:.984f))return false;
+ return h.y>=(bay?.675f:-.002f)&&h.y<=(bay?2.945f:2.765f);
+}
+inline V emittedFrom(V p,V n){
+ V o=p+n*.003f;
+ o.y=clamp(o.y,.001f,3.658f);
+ o.z=clamp(o.z,-10.978f,10.978f);
+ o.x=min(o.x,10.978f);
+ if(p.x>=-6.1001f)o.x=max(o.x,-6.098f);
+ return o;
+}
+// Foliage on the exterior glazing plane. Same projection as the material shaders.
+float transmission(V p){
+ int u=clamp(int((12+p.z-.52f*(p.x+6.1f))*128),0,3071);
+ int v=clamp(int((4-p.y-.42f*(p.x+6.1f))*128),0,511);
+ return leaves[v][u]*(1.f/255);
+}
+int main(int argc,char** argv){
+ int samples=argc>1?atoi(argv[1]):96;
+ FILE* mask=fopen("tools/transmission.raw","rb");
+ if(!mask||fread(leaves,1,sizeof(leaves),mask)!=sizeof(leaves))return 2;
+ fclose(mask);
+ FILE* in=fopen("tools/input.bin","rb");
+ unsigned N,M;
+ if (!in || fread(&N,4,1,in)!=1 || fread(&M,4,1,in)!=1 || N==0 || M==0) return 3;
+ fseek(in,0,SEEK_END);
+ if(ftell(in)!=8+N*sizeof(Vert)+M*sizeof(Tri)) {fprintf(stderr,"Incomplete geometry export. Run node tools/export.mjs again.\n");return 3;}
+ fseek(in,8,SEEK_SET);
+ vector<Vert> v(N);vector<Tri> f(M);
+ fread(v.data(),sizeof(Vert),N,in);fread(f.data(),sizeof(Tri),M,in);fclose(in);
+ auto dev=rtcNewDevice(nullptr);
+ scene=rtcNewScene(dev);auto geo=rtcNewGeometry(dev,RTC_GEOMETRY_TYPE_TRIANGLE);
+ for(Tri& t:f){
+   if(t.a>=N||t.b>=N||t.c>=N)return 4;
+   if(v[t.a].c.x<0)t.b=t.c=t.a;
+ }
+ rtcSetSharedGeometryBuffer(geo,RTC_BUFFER_TYPE_VERTEX,0,RTC_FORMAT_FLOAT3,v.data(),0,sizeof(Vert),N);
+ rtcSetSharedGeometryBuffer(geo,RTC_BUFFER_TYPE_INDEX,0,RTC_FORMAT_UINT3,f.data(),0,sizeof(Tri),M);
+ rtcCommitGeometry(geo);rtcAttachGeometry(scene,geo);rtcReleaseGeometry(geo);rtcCommitScene(scene);
+ for(int i=0;i<4;i++)for(int j=-3;j<=3;j++)lamps.push_back({{-4.575f+i*3.05f,3.53f,j*3.05f},.346f});
+ for(float x:{7.32f,9.76f})for(float z:{-8.54f,-5.185f,-1.83f,1.83f,5.185f,8.54f})lamps.push_back({{x,3.53f,z},.33f});
+ vector<V> energy(N),old(N),work(N),dir(N),sum(N);
+ vector<float> weight(N);
+ vector<V> seq(samples);
+ for(int i=0;i<samples;i++){
+  float ang=2.39996323f*i,r=sqrtf((i+.5f)/samples);
+  seq[i]={r*cosf(ang),r*sinf(ang),sqrtf(1-r*r)};
+ }
+ double t0=omp_get_wtime();
+ // Direct irradiance from the forty broad diffusers. Kept separate from sunlight.
+ #pragma omp parallel for schedule(dynamic,256)
+ for(int i=0;i<(int)N;i++){
+  auto [p,n,c]=v[i];p=emittedFrom(p,n); float power=0;
+  for(auto l:lamps){
+   // Integrate the rectangular area of each ceiling panel. A staggered grid
+   // suppresses the hard point-source shadows below the chair legs.
+   if(l.p.y<=p.y || (l.p-p).dot(l.p-p)>56) continue;
+   float width=l.p.x>6?1.17f:.575f,depth=l.p.x>6?.268f:.575f;
+   for(int j=0;j<4;j++){
+    V mid=l.p+V{width*(j*.25f-.375f),0,depth*((j*3+2)%4*.25f-.375f)};
+
+   V d=mid-p;float r2=d.dot(d);
+   if(d.y<=0||r2>48||n.dot(d)<=0)continue;
+   float r=sqrtf(r2);
+   if(clear(p,d*(1/r),r-.01f))power+=.25f*l.area*n.dot(d)*d.y/(r2*(r2+l.area*.22f));
+   }
+  }
+  dir[i]=V{1,.91,.795}*(power*.74f);
+ }
+ fprintf(stderr,"lights %.2f\n",omp_get_wtime()-t0);
+ for(int pass=0;pass<3;pass++){
+  #pragma omp parallel for schedule(dynamic,64)
+  for(int i=0;i<(int)N;i++){
+   auto [p,n,c]=v[i]; p=emittedFrom(p,n);
+   float angle=(i*0x97654321u)*1.462918e-9f;
+   V tx=n.cross(fabsf(n.z)<.8?V{0,0,1}:V{1,0,0}).unit();
+   V x=tx*cosf(angle)+n.cross(tx)*sinf(angle),y=n.cross(x);
+   V light={};
+   for(V q:seq){
+    V d=x*q.x+y*q.y+n*q.z;
+    RTCRayHit h;h.ray=ray(p,d);h.hit.geomID=RTC_INVALID_GEOMETRY_ID;
+    rtcIntersect1(scene,&h);
+    if(h.hit.geomID==RTC_INVALID_GEOMETRY_ID){
+     if(!pass && aperture(p,d))light=light+(d.y>0?V{1.74f,2.28f,3.16f}:V{.98f,1.01f,.78f});
+    }else{
+     auto t=f[h.hit.primID];
+     if(pass==0){
+      V normal=V{h.hit.Ng_x,h.hit.Ng_y,h.hit.Ng_z}.unit();
+      float k=normal.dot(sun);
+      if(k>0 && normal.dot(d)<0 && aperture(p+d*h.ray.tfar,sun) && clear(p+d*h.ray.tfar+normal*.002f,sun))
+        light=light+v[t.a].c*beam*(k*transmission(p+d*h.ray.tfar));
+     }else{
+      float a=h.hit.u,b=h.hit.v;
+      light=light+(old[t.a]*(1-a-b)+old[t.b]*a+old[t.c]*b)*v[t.a].c;
+     }
+    }
+   }
+   work[i]=light*(1.f/samples);
+  }
+  // Local spatial filter restricted to connected surfaces, preserving normal discontinuities.
+  for(int k=0;k<4;k++){
+   fill(sum.begin(),sum.end(),V{});fill(weight.begin(),weight.end(),0);
+   auto connect=[&](unsigned a,unsigned b){
+    V d=v[a].p-v[b].p;
+    float w=clamp((v[a].n.dot(v[b].n)-.78f)*5,0.f,1.f)/(1+260*d.dot(d));
+    sum[a]=sum[a]+work[b]*w;sum[b]=sum[b]+work[a]*w;
+    weight[a]+=w;weight[b]+=w;
+   };
+   for(auto t:f){connect(t.a,t.b);connect(t.b,t.c);connect(t.c,t.a);}
+   for(int i=0;i<(int)N;i++)work[i]=(work[i]*2+sum[i])*(1/(2+weight[i]));
+  }
+  for(int i=0;i<(int)N;i++){
+   old[i]=work[i]+(pass?V{}:dir[i]);
+   energy[i]=energy[i]+old[i];
+  }
+  fprintf(stderr,"pass %d %.2f\n",pass,omp_get_wtime()-t0);
+ }
+ auto out=fopen("tools/gi.bin","wb");
+ for(V c:energy){
+  c=c+V{.009,.008,.008};
+  for(float q:{c.x,c.y,c.z})fputc(clamp(int(sqrtf(q)*165+.5f),0,255),out);
+ }
+ fclose(out);
+}

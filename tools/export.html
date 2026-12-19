@@ -1,0 +1,29 @@
+<link rel="icon" href="data:,">
+<script type="module">
+import {interior} from '/src/interior.js'
+const {room,count,tri}=interior()
+await window.stats(room.children.map(o=>[o.userData.start,o.geometry.index.count,o.geometry.attributes.position.count]))
+const data=new ArrayBuffer(8+count*36+tri*12)
+const f=new Float32Array(data), u=new Uint32Array(data)
+u[0]=count;u[1]=tri
+let v=2,t=2+9*count
+for(const o of room.children){
+ const {index,attributes:a}=o.geometry,m=o.material
+ let albedo=m.userData.albedo||m.color.toArray().map(x=>x*(m.map?.78:1))
+ if(m.map&&m.sheen>0)albedo=[.195,.237,.14]
+ if(m.map&&m.map.isDataTexture)albedo=m.color.toArray().map(x=>x*.81)
+ if(m.metalness>.3)albedo=albedo.map(x=>x*.43)
+ if(m.transparent)albedo=[-1,0,0]
+ for(let i=0;i<a.position.count;i++){
+  f.set(a.position.array.subarray(3*i,3*i+3),v)
+  f.set(a.normal.array.subarray(3*i,3*i+3),v+3)
+  f.set(albedo,v+6);v+=9
+ }
+ for(let i of index.array)u[t++]=i+o.userData.start
+}
+for(let i=0;i<data.byteLength;i+=4*1024*1024){
+ const bytes=new Uint8Array(data,i,Math.min(4*1024*1024,data.byteLength-i))
+ await window.append(bytes.toBase64())
+}
+window.done=true
+</script>

@@ -1,0 +1,68 @@
+import fs from 'node:fs'
+const output = process.env.SHOTS || 'research'
+fs.mkdirSync(output, { recursive: true })
+import { launchBrowser } from './browser.mjs'
+const browser = await launchBrowser(['--enable-unsafe-swiftshader'])
+const page = await browser.newPage({ viewport: { width: 1120, height: 700 } })
+const start = Date.now()
+const ts = () => Date.now() - start
+const errors = []
+page.on('console', (msg) => {
+  console.log(ts(), msg.text().slice(0, 600))
+  if (msg.type() === 'error') errors.push(msg.text())
+})
+page.on('pageerror', (e) => {
+  console.log(e.stack)
+  errors.push(e.message)
+})
+async function shot(name) {
+  await page.screenshot({ path: output + '/' + name + '.jpg', quality: 90 })
+  console.log(name, ts())
+}
+try {
+  if (process.env.OFFLINE) {
+    await page.context().setOffline(true)
+    await page.setContent(fs.readFileSync('release/Mac-Cafe.html', 'utf8'), { timeout: 90000 })
+  } else await page.goto(process.env.URL || 'http://localhost:5174/')
+  await page.waitForFunction(() => window.ready, true, { timeout: 90000 })
+  console.log(ts(), 'ready')
+  await page.waitForTimeout(700)
+  await shot('desktop')
+  await page.getByRole('button', { name: /sound/i }).click()
+  console.log('audio', await page.locator('#audio').getAttribute('aria-pressed'))
+  await page.keyboard.down('w')
+  await page.waitForTimeout(1800)
+  await shot('moving')
+  await page.keyboard.up('w')
+  await page.waitForTimeout(1400)
+  await shot('move')
+  if (process.env.EXTENDED) {
+    for (const key of ['a', 's', 'd']) {
+      await page.keyboard.down(key)
+      await page.waitForTimeout(650)
+      await shot(key)
+      await page.keyboard.up(key)
+    }
+  }
+  await page.mouse.move(500, 350)
+  await page.mouse.down()
+  await page.mouse.move(200, 350, { steps: 4 })
+  await page.mouse.up()
+  await page.waitForTimeout(1800)
+  await shot('turn')
+  await page.keyboard.press('r')
+  await page.waitForTimeout(2200)
+  await shot('reset')
+  await page.mouse.click(500, 400)
+  await page.waitForTimeout(300)
+  console.log('pointerlock', await page.evaluate(() => !!document.pointerLockElement))
+  await page.keyboard.press('Escape')
+  await page.evaluate(() => document.exitPointerLock())
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.waitForTimeout(1900)
+  await shot('mobile')
+  console.log('errors', errors.length)
+  if (errors.length) process.exitCode = 1
+} finally {
+  await browser.close()
+}

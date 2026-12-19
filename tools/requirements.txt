@@ -1,0 +1,3 @@
+# Only needed for the optional image generators and the Linux lighting bake.
+numpy==2.3.5
+Pillow==13.0.0
