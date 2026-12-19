@@ -89,10 +89,13 @@ If the loading screen stays up, check the first console error and the network re
 
 Only do this when changing static geometry, material batching or baked lighting. The checked-in files reproduce the published version. A new bake overwrites `public/gi.bin`, `public/motion.bin` and `public/probe.bin`. Save any uncommitted changes first. Geometry order controls the lighting lookup, so moving furniture can require a new bake even if the vertex count stays the same.
 
-The optional native tools target Linux on x86-64. For Debian 13 or Debian 13 on WSL, install the following dependencies. Check for Embree **4** headers, since some older distributions package Embree 3 as `libembree-dev`. Set `EMBREE_ROOT` if you keep a separate Embree 4 installation with `include/` and `lib/` directories.
+On Apple silicon, use the Xcode Command Line Tools and install the native dependencies with `brew install embree libomp`. The bake script reads their Homebrew prefixes. You can also set `EMBREE_ROOT` and `LIBOMP_ROOT` to installations with `include/` and `lib/` directories.
+
+On Debian 13 or Debian 13 on WSL, run `sudo apt-get install g++ libembree-dev python3-venv chromium`. Check for Embree **4** headers. Some older distributions package Embree 3 as `libembree-dev`.
+
+Create the Python environment on either platform.
 
 ```sh
-sudo apt-get install g++ libembree-dev python3-venv chromium
 python3 -m venv .venv
 source .venv/bin/activate
 python3 -m pip install -r tools/requirements.txt
