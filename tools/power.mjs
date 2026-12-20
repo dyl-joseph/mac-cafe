@@ -11,7 +11,7 @@ try {
     if (!r.ok()) errors.push(r.status() + ' ' + r.url().slice(0, 80))
   })
   page.on('console', (msg) => {
-    if (msg.type() === 'error' || msg.text().startsWith('Unable to load'))
+    if (msg.type() === 'error' || /^(Unable to load|WebGL: INVALID_)/.test(msg.text()))
       errors.push(msg.text().slice(0, 250))
   })
   await page.addInitScript(() => {
@@ -164,8 +164,37 @@ try {
   await wait(() => !document.body.classList.contains('moving'))
   await page.waitForTimeout(450)
   await quiet('Landing')
+  await page.keyboard.down('ArrowLeft')
+  await wait(() => document.body.classList.contains('moving'))
+  const beforeLoss = await page.evaluate(() => {
+    const canvas = document.querySelector('canvas')
+    const context = canvas.getContext('webgl2').getExtension('WEBGL_lose_context')
+    canvas.addEventListener('webglcontextlost', () => setTimeout(() => context.restoreContext(), 100), {
+      once: true,
+    })
+    canvas.addEventListener(
+      'webglcontextrestored',
+      () => {
+        window.work.restored = true
+      },
+      { once: true },
+    )
+    context.loseContext()
+    return window.work.frames
+  })
+  await page.keyboard.up('ArrowLeft')
+  await wait(() => window.work.restored)
+  await page.waitForTimeout(1500)
+  assert((await read()).frames > beforeLoss, 'the room must redraw after context restoration')
+  await quiet('Restored graphics')
+  assert.equal(
+    await page.evaluate(() => document.querySelector('canvas').getContext('webgl2').getError()),
+    0,
+  )
   assert.deepEqual(errors, [])
-  console.log('No idle frames after loading, turning, hiding, returning, resizing or jumping')
+  console.log(
+    'Idle checks passed after loading, turning, hiding, returning, resizing, jumping and WebGL recovery',
+  )
 } finally {
   await browser.close()
 }

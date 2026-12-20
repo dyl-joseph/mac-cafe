@@ -83,7 +83,7 @@ async function init() {
   function release() {
     post.release()
     if (!last) low?.release()
-    gl.flush()
+    if (!gl.isContextLost()) gl.flush()
   }
   function still() {
     if (document.hidden || gl.isContextLost()) return
@@ -107,7 +107,7 @@ async function init() {
     clearTimeout(cleanup)
     cancelAnimationFrame(pending)
     pending = last = next = 0
-    if (!gl.isContextLost()) release()
+    release()
   }
   function resume() {
     still()
