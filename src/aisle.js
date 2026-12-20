@@ -1,3 +1,4 @@
+import { font } from './font.js'
 import * as T from 'three'
 import { tex, mat, wood, easedBox, box, mesh, cylinder, group, plane, canvas } from './kit.js'
 import {
@@ -59,7 +60,7 @@ function clock(p) {
     c.fillRect(0, 0, 384, 384)
     c.translate(192, 192)
     c.fillStyle = '#18201f'
-    c.font = 'bold 33px sans-serif'
+    c.font = font(33, 'bold')
     c.textAlign = 'center'
     c.textBaseline = 'middle'
     for (let i = 1; i <= 60; i++) {
@@ -303,7 +304,7 @@ function recycling(p) {
   const logo = canvas(384, 288, (c) => {
     c.fillStyle = '#eeeef3'
     c.textAlign = 'center'
-    c.font = 'bold 46px sans-serif'
+    c.font = font(46, 'bold')
     c.fillText('RECYCLE', 192, 267)
     c.translate(192, 116)
     for (let i = 0; i < 3; i++) {
@@ -386,7 +387,7 @@ function yearbookPoster(p) {
     c.fillRect(0, 0, w, h)
     c.fillStyle = '#204561'
     c.fillRect(0, 406, w, 170)
-    c.font = 'bold 60px Georgia'
+    c.font = font(60, 'bold')
     c.fillText('Our stories, told in', 48, 96)
     c.fillText('the yearbook.', 48, 166)
     c.translate(480, 390)
@@ -414,7 +415,7 @@ function yearbookPoster(p) {
       }
       c.restore()
     }
-    c.font = 'bold 24px Arial'
+    c.font = font(24, 'bold')
     c.fillStyle = '#ffffff'
     c.fillText('TAMS', -434, 142)
   })

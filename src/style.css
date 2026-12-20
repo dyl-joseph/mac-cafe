@@ -1,11 +1,3 @@
-@font-face {
-  font-family: DM;
-  src: url(/font/dmsans.ttf);
-}
-@font-face {
-  font-family: Source;
-  src: url(/font/sourceserif4.ttf);
-}
 * {
   box-sizing: border-box;
   margin: 0;
@@ -15,7 +7,7 @@
 :root {
   --pad: clamp(20px, 3.1vw, 64px);
   color: #fff;
-  font-family: DM, Arial, sans-serif;
+  font-family: 'Instrument Sans', sans-serif;
 }
 body {
   background: #211f1b;
@@ -65,16 +57,17 @@ canvas:active {
 header,
 footer {
   position: absolute;
-  left: var(--pad);
-  right: var(--pad);
+  left: max(var(--pad), env(safe-area-inset-left));
+  right: max(var(--pad), env(safe-area-inset-right));
   display: flex;
   align-items: center;
-  justify-content: space-between;
 }
 header {
+  justify-content: flex-end;
   top: max(24px, env(safe-area-inset-top), min(3.8vh, 52px));
 }
 footer {
+  justify-content: space-between;
   bottom: max(var(--pad), env(safe-area-inset-bottom));
   align-items: end;
   text-shadow: 0 1px 7px #0007;
@@ -93,30 +86,6 @@ footer {
   backdrop-filter: none;
   background-color: #14151499;
 }
-.rec {
-  font:
-    bold 12px ui-monospace,
-    Consolas,
-    monospace;
-  letter-spacing: 1.25px;
-  padding: 10px 14px;
-  line-height: 1;
-}
-.rec i {
-  background: #ff5044;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  box-shadow: 0 0 9px #ff574388;
-  margin-right: 8px;
-}
-.rec span {
-  font-weight: 400;
-  letter-spacing: 0.9px;
-  margin-left: 11px;
-  padding-left: 11px;
-  border-left: 1px solid #fff6;
-}
 nav,
 .instructions,
 .instructions span,
@@ -129,6 +98,11 @@ nav,
 nav {
   gap: 9px;
   pointer-events: auto;
+}
+button,
+select,
+kbd {
+  font-family: inherit;
 }
 button,
 .quality {
@@ -182,10 +156,9 @@ svg {
   display: block;
 }
 h1 {
-  font:
-    normal clamp(46px, 4.7vw, 84px) / 1 Source,
-    Georgia,
-    serif;
+  font-size: clamp(46px, 4.7vw, 84px);
+  font-weight: 500;
+  line-height: 1;
   letter-spacing: -0.045em;
   margin: 10px 0 -4px -2px;
 }
@@ -220,7 +193,7 @@ h1 {
   width: 22px;
 }
 kbd {
-  font: 13px DM;
+  font-size: 13px;
   min-width: 26px;
   height: 27px;
   padding: 4px 6px;
@@ -234,11 +207,16 @@ kbd {
 #status,
 .touch-tip,
 .loading .instructions,
+.loading #pad,
 .loading #jump,
 .clean #jump,
 #jump,
 #pad {
   display: none;
+}
+.loading footer {
+  flex-wrap: wrap;
+  gap: 16px;
 }
 .loading #status {
   display: flex;
@@ -311,12 +289,8 @@ body.clean #hud {
   }
   button,
   .quality {
-    width: 36px;
-    height: 36px;
-  }
-  .rec {
-    font-size: 10px;
-    padding: 9px 10px;
+    width: 44px;
+    height: 44px;
   }
   nav {
     gap: 6px;
@@ -342,7 +316,7 @@ body.clean #hud {
     height: 56px;
   }
   #pad {
-    left: 22px;
+    left: max(22px, env(safe-area-inset-left));
     border-radius: 50%;
     justify-content: center;
     width: 94px;
@@ -364,17 +338,12 @@ body.clean #hud {
     font-size: 12px;
   }
 }
-@media (max-width: 340px) {
-  .rec span {
-    display: none;
-  }
-}
 @media (max-height: 480px) {
   #pad,
   #jump {
-    bottom: 86px;
+    bottom: calc(86px + env(safe-area-inset-bottom));
   }
   footer {
-    bottom: 12px;
+    bottom: max(12px, env(safe-area-inset-bottom));
   }
 }

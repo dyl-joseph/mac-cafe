@@ -1,6 +1,8 @@
 <link rel="icon" href="data:,">
 <script type="module">
-import {interior} from '/src/interior.js'
+import {interior} from '/interior.js'
+import {loadFonts} from '/font.js'
+await loadFonts(true)
 const {room,count,tri,lamps}=interior()
 await window.stats(room.children.map(o=>[o.userData.start,o.geometry.index.count,o.geometry.attributes.position.count]))
 const data=new ArrayBuffer(8+count*36+tri*12+4+lamps.length*24)

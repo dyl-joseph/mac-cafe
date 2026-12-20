@@ -98,13 +98,11 @@ try {
       ...window.work,
       pixels: document.querySelector('canvas').width * document.querySelector('canvas').height,
       time: performance.now(),
-      clock: document.querySelector('#time').textContent,
     }))
   async function quiet(label) {
     const a = await read()
     await page.waitForTimeout(750)
     const b = await read()
-    assert.equal(b.clock, a.clock, label + ' kept the timer ticking')
     assert.equal(b.draws, a.draws, label + ' issued GPU draws')
     assert.equal(b.callbacks, a.callbacks, label + ' kept requesting animation frames')
   }

@@ -1,3 +1,4 @@
+import { loadFonts } from './font.js'
 import * as T from 'three'
 import { MeshoptDecoder } from 'meshoptimizer/decoder'
 import { fileTexture, full, roomMesh } from './kit.js'
@@ -28,11 +29,14 @@ async function sourceRoom() {
 }
 
 export async function loadRoom(canvas) {
-  await MeshoptDecoder.ready
-  if (full) return sourceRoom()
-  const response = await fetch(window.macAssets?.['/room.bin'] || '/room.bin?rev=8')
+  const fonts = loadFonts(full).catch((error) => console.warn('Unable to load scene font', error))
+  if (full) {
+    await fonts
+    return sourceRoom()
+  }
+  const response = await fetch(window.macAssets?.['/room.bin'] || '/room.bin?rev=9')
   if (!response.ok) throw Error('Unable to load the room')
-  const data = await response.arrayBuffer()
+  const [data] = await Promise.all([response.arrayBuffer(), MeshoptDecoder.ready, fonts])
   let at = 4
   function read(n) {
     const bytes = new Uint8Array(data, at, n)

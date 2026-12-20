@@ -1,3 +1,4 @@
+import { font } from './font.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { canvas, fileTexture, group, mesh } from './kit.js'
@@ -148,9 +149,9 @@ function lighting(parent) {
     }
     ctx.fillStyle = '#fff7da'
     ctx.textAlign = 'center'
-    ctx.font = 'bold 100px Georgia,serif'
+    ctx.font = font(100, 'bold')
     ctx.fillText('UNT', 128, 132)
-    ctx.font = 'bold 24px Arial,sans-serif'
+    ctx.font = font(24, 'bold')
     ctx.fillText('NORTH TEXAS', 128, 450)
   })
   const banners = basic({ map: banner, color: new T.Color(1.33, 1.05, 0.85) })

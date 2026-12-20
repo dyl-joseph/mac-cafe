@@ -1,3 +1,4 @@
+import { font } from './font.js'
 import * as T from 'three'
 import { box, canvas, cylinder, group, mat, mesh, plane, tex } from './kit.js'
 import {
@@ -160,11 +161,11 @@ function door(p, radio) {
     if (!radio) return
     c.fillStyle = '#eeeedd'
     c.textAlign = 'center'
-    c.font = 'bold 79px Georgia'
+    c.font = font(79, 'bold')
     c.fillText('Amateur Radio', 256, 331, 457)
-    c.font = 'bold 45px Arial'
+    c.font = font(45, 'bold')
     c.fillText('STATION', 256, 390)
-    c.font = 'italic bold 196px Georgia'
+    c.font = font(196, 'italic bold')
     c.fillText('W5UNT', 256, 564, 459)
   })
   const glass = mat(0xffffff, 0.16, 0.27, { map, roughnessMap: tex('varnish.jpg', 0.24, 0.79, false) })
@@ -237,10 +238,10 @@ function extinguisher(p) {
     c.fillStyle = '#b24028'
     c.fillRect(0, 0, 256, 53)
     c.fillStyle = '#fff'
-    c.font = 'bold 22px Arial'
+    c.font = font(22, 'bold')
     c.fillText('DRY CHEMICAL', 18, 35)
     c.fillStyle = '#231f1d'
-    c.font = 'bold 25px Arial'
+    c.font = font(25, 'bold')
     c.fillText('A  B  C', 74, 90)
     for (let i = 0; i < 4; i++) {
       c.fillRect(17, 116 + i * 59, 39, 39)
@@ -260,9 +261,9 @@ function extinguisher(p) {
     c.fillRect(0, 0, 192, 550)
     c.fillStyle = '#fdf5e1'
     c.textAlign = 'center'
-    c.font = 'bold 61px Arial'
+    c.font = font(61, 'bold')
     c.fillText('FIRE', 96, 69)
-    c.font = 'bold 19px Arial'
+    c.font = font(19, 'bold')
     c.fillText('EXTINGUISHER', 96, 104)
     c.fillRect(64, 129, 64, 282)
     c.beginPath()

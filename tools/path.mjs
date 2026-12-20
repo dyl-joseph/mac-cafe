@@ -11,8 +11,8 @@ try {
   )
   await page.goto('http://localhost:5174/walk-test')
   const { walls, count, tri, floor, packedWalls, lamps, blockedLights } = await page.evaluate(async () => {
-    const { interior } = await import('/src/interior.js')
-    const { loadRoom } = await import('/src/room.js')
+    const { interior } = await import('/interior.js')
+    const { loadRoom } = await import('/room.js')
     const { Raycaster, Vector3 } = await import('/@id/three')
     const { walls, count, tri, room, lamps, support, patches } = interior()
     const packed = await loadRoom()

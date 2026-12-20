@@ -1,3 +1,4 @@
+import { font } from './font.js'
 import { footprint } from './contact.js'
 import * as T from 'three'
 import { floorHeight } from './floor.js'
@@ -715,11 +716,11 @@ function puzzle(table, h, paper) {
     c.strokeStyle = '#ffe59ca0'
     c.lineWidth = 1.8
     c.strokeRect(12, 12, 936, 616)
-    c.font = 'bold 66px Georgia'
+    c.font = font(66, 'bold')
     c.textAlign = 'center'
     c.fillStyle = '#ffe59c'
     c.fillText('BIG BEND', 480, 582)
-    c.font = 'bold 19px sans-serif'
+    c.font = font(19, 'bold')
     c.fillText('T E X A S    •    N A T I O N A L    P A R K', 480, 610)
 
     const rand = randomStream(173)
@@ -766,12 +767,12 @@ function puzzle(table, h, paper) {
     c.fillRect(0, 0, 512, 3)
     c.fillRect(0, 85, 512, 3)
     c.drawImage(poster.image, 0, 90, 1440, 650, 9, 10, 112, 68)
-    c.font = 'bold 39px Georgia'
+    c.font = font(39, 'bold')
     c.fillText('BIG BEND', 141, 56)
-    c.font = 'bold 26px sans-serif'
+    c.font = font(26, 'bold')
     c.textAlign = 'center'
     c.fillText('96', 444, 41)
-    c.font = 'bold 16px sans-serif'
+    c.font = font(16, 'bold')
     c.fillText('P I E C E S', 444, 61)
   })
   const label = new T.MeshStandardMaterial({ map: wrap })
@@ -951,9 +952,9 @@ function studyProps(study, books, h, paper, black, nickel) {
       c.fillStyle = inks[i]
       c.fillRect(0, 0, 512, 640)
       c.fillStyle = '#fff'
-      c.font = 'bold 81px Georgia'
+      c.font = font(81, 'bold')
       c.fillText(titles[i], 53, 140)
-      c.font = 'bold 18px sans-serif'
+      c.font = font(18, 'bold')
       c.fillText(i ? 'OPTICS AND WAVES' : 'VOLUME ONE', 56, 181)
       c.strokeStyle = i ? '#fed58a' : '#90d7b2'
       c.lineWidth = 2
@@ -975,9 +976,9 @@ function studyProps(study, books, h, paper, black, nickel) {
     c.fillStyle = '#a9c8dc'
     for (let y = 72; y < 640; y += 22) c.fillRect(0, y, 512, 1)
     c.fillStyle = '#25476d'
-    c.font = 'italic 24px Georgia'
+    c.font = font(24, 'italic')
     c.fillText('3.2    Wave equation', 66, 62)
-    c.font = 'italic 18px Georgia'
+    c.font = font(18, 'italic')
     for (const [i, line] of [
       'v = f λ       f = 1/T',
       'y(x,t) = A sin(k x − ω t + φ)',

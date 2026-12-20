@@ -1,3 +1,4 @@
+import { font } from './font.js'
 import { footprint } from './contact.js'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -427,7 +428,7 @@ function deskObjects(materials) {
   const labels = canvas(1024, 360, (c) => {
     c.fillStyle = '#17191d'
     c.fillRect(0, 0, 1024, 360)
-    c.font = '18px sans-serif'
+    c.font = font(18)
     c.textBaseline = 'middle'
     c.textAlign = 'center'
     rows.forEach((text, j) => {
@@ -481,7 +482,7 @@ function deskObjects(materials) {
     c.fillStyle = '#395e76'
     c.fillRect(0, 577, 1024, 19)
     c.fillStyle = '#cad6e2'
-    c.font = '13px monospace'
+    c.font = font(13)
     c.fillText(
       '   File   Edit   View   Run   Terminal                                     analysis.py',
       5,
@@ -562,7 +563,7 @@ function deskObjects(materials) {
       c.stroke()
       c.textAlign = 'center'
       c.fillStyle = '#ffffff'
-      c.font = 'bold 49px Georgia,serif'
+      c.font = font(49, 'bold')
       c.fillText('UNT', x, 127)
     }
   })
@@ -583,9 +584,9 @@ function deskObjects(materials) {
     c.fillStyle = '#104d4c'
     c.fillRect(0, 0, 512, 660)
     c.fillStyle = '#f2f1d9'
-    c.font = 'bold 76px Georgia,serif'
+    c.font = font(76, 'bold')
     c.fillText('Calculus', 46, 128)
-    c.font = '19px sans-serif'
+    c.font = font(19)
     c.fillText('EARLY TRANSCENDENTALS', 50, 176)
     for (let i = 0; i < 64; i++) {
       c.strokeStyle = i % 2 ? '#7cbca9' : '#c1c07c'
@@ -689,7 +690,7 @@ function deskObjects(materials) {
     ])
       c.lineTo(x, y)
     c.fill()
-    c.font = 'bold 41px sans-serif'
+    c.font = font(41, 'bold')
     c.textAlign = 'center'
     c.fillText('TAMS', 160, 242)
   })
@@ -708,9 +709,9 @@ function deskObjects(materials) {
       c.fillStyle = '#98b3c8'
       for (let i = 0; i < 27; i++) c.fillRect(x + 38, 94 + i * 32, 648, 1)
       c.fillStyle = '#243850'
-      c.font = 'italic 35px Georgia,serif'
+      c.font = font(35, 'italic')
       c.fillText(page ? 'Harmonic motion' : 'Physics Lab  /  Waveforms', x + 69, 82)
-      c.font = 'italic 23px Georgia,serif'
+      c.font = font(23, 'italic')
       const left = [
         'Standing waves in a string',
         'f = v / λ       T = 1 / f',

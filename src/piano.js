@@ -1,3 +1,4 @@
+import { font } from './font.js'
 import * as THREE from 'three'
 import { stage } from './floor.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -23,10 +24,10 @@ function music() {
   c.fillStyle = fold
   c.fillRect(0, 0, paper.width, paper.height)
   c.fillStyle = c.strokeStyle = '#231e1a'
-  c.font = '38px Georgia, serif'
+  c.font = font(38)
   c.textAlign = 'center'
   c.fillText('Nocturne', 384, 65)
-  c.font = 'italic 18px Georgia, serif'
+  c.font = font(18, 'italic')
   c.fillText('Andante con moto', 126, 123)
   c.fillText('2', 1152, 60)
 
@@ -58,7 +59,7 @@ function music() {
     dot(12, 89, 4)
     dot(30, 84, 2)
     dot(30, 93, 2)
-    c.font = 'bold italic 21px Georgia, serif'
+    c.font = font(21, 'bold italic')
     c.fillText(['p', 'mf', 'f', 'pp'][i % 4], 60, 66)
     c.restore()
     for (let j = 0; j < 32; j++) {

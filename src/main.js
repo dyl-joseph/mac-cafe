@@ -1,3 +1,4 @@
+import { inject } from '@vercel/analytics'
 import * as T from 'three'
 import { full } from './kit.js'
 import { motes } from './motes.js'
@@ -11,6 +12,8 @@ import { reflections } from './motion.js'
 import { walk } from './walk.js'
 import { display } from './display.js'
 import { quality } from './quality.js'
+
+if (import.meta.env.MODE === 'vercel') inject()
 
 async function init() {
   const search = new URLSearchParams(location.search)
@@ -60,10 +63,7 @@ async function init() {
   const post = lens(renderer, camera, meter(renderer), software)
   const mirrors = reflections(scene, model.room, yard, renderer)
   const output = !test && !software ? display(gl, still) : null
-  const clock = document.getElementById('time')
-  let elapsed = 0,
-    settings,
-    cleanup
+  let settings, cleanup
   let firstFrame = true
   const fit = quality(software, full, test, resize)
   let viewWidth, viewHeight, density, resolution, resizing
@@ -166,10 +166,6 @@ async function init() {
     }
     if (!last) clearTimeout(cleanup)
     draw(t)
-    const seconds = Math.floor(elapsed)
-    elapsed += dt
-    if (Math.floor(elapsed) !== seconds)
-      clock.textContent = new Date(elapsed * 1000).toISOString().slice(11, 19)
     last = t
     next = (t - next >= settings.interval ? t : next) + settings.interval
     wake()

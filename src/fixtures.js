@@ -1,3 +1,4 @@
+import { font } from './font.js'
 import * as T from 'three'
 import { tex, mat, wood, box, mesh, cylinder, plane, canvas } from './kit.js'
 import { cap } from './millwork.js'
@@ -27,7 +28,7 @@ function label(p, x, y, z, w, h, bg, fg, lines, size = 90) {
     c.fillStyle = bg
     c.fillRect(0, 0, W, H)
     c.fillStyle = fg
-    c.font = 'bold ' + size + 'px Arial'
+    c.font = font(size, 'bold')
     c.textAlign = 'center'
     c.textBaseline = 'middle'
     lines.forEach((s, i) =>

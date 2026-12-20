@@ -5,13 +5,12 @@
 <title>Mac Café — McConnell Hall, UNT</title>
 <link rel="icon" href="data:,">
 <link rel="preload" as="image" href="/welcome.jpg">
-<link rel="stylesheet" href="/src/style.css">
+<link rel="stylesheet" href="/style.css">
 </head>
 <body class="loading">
 <div id="still"></div>
 <main id="hud">
  <header>
-  <div class="rec glass"><i></i>REC<span id="time">00:00:00</span></div>
   <nav>
    <button id="audio" class="glass" aria-pressed="false" title="Enable sound (M)" aria-label="Enable sound">
     <svg viewBox="0 0 24 24"><path d="M11 4.8 5.8 9H2.5v6h3.3l5.2 4.2z"/><path class="muted" d="m16 9 6 6m0-6-6 6"/><path class="sound" d="M15 8.5q3 3.5 0 7M18 5q6 7 0 14"/></svg>
@@ -53,4 +52,4 @@ window.addEventListener('error',function(event){
  document.getElementById('status').textContent='Scene unavailable. Reload in a browser with WebGL 2 enabled.'
 })
 </script>
-<script type="module" src="/src/main.js"></script></body></html>
+<script type="module" src="/main.js"></script></body></html>

@@ -31,6 +31,13 @@ try {
   await page.waitForFunction(() => window.ready, true, { timeout: 90000 })
   console.log(ts(), 'ready')
   await page.waitForTimeout(700)
+  assert.doesNotMatch(await page.locator('body').innerText(), /\bREC\b/)
+  assert.match(await page.locator('h1').evaluate((el) => getComputedStyle(el).fontFamily), /Instrument Sans/)
+  assert(
+    await page.evaluate(() =>
+      [...document.fonts].some((face) => face.family.includes('Instrument Sans') && face.status === 'loaded'),
+    ),
+  )
   await shot('desktop')
   await page.getByRole('button', { name: /sound/i }).click()
   assert.equal(await page.locator('#audio').getAttribute('aria-pressed'), 'true')
@@ -76,6 +83,31 @@ try {
   await page.getByRole('button', { name: 'Jump' }).click()
   await page.waitForFunction(() => document.body.classList.contains('moving'))
   await page.waitForFunction(() => !document.body.classList.contains('moving'))
+  const touch = await browser.newPage({
+    viewport: { width: 820, height: 1180 },
+    hasTouch: true,
+    isMobile: true,
+  })
+  if (process.env.OFFLINE) await touch.context().setOffline(true)
+  await touch.goto(page.url())
+  await touch.waitForFunction(() => window.ready, null, { timeout: 90000 })
+  for (const [width, height] of [
+    [820, 1180],
+    [1180, 820],
+    [568, 320],
+  ]) {
+    await touch.setViewportSize({ width, height })
+    for (const selector of ['nav', '#pad', '#jump', '#location', '.touch-tip']) {
+      const box = await touch.locator(selector).boundingBox()
+      assert(
+        box && box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height,
+        `${selector} must fit at ${width} × ${height}`,
+      )
+    }
+    await touch.getByRole('button', { name: 'Jump' }).tap()
+    await touch.waitForFunction(() => document.body.classList.contains('moving'))
+    await touch.waitForFunction(() => !document.body.classList.contains('moving'))
+  }
   console.log('errors', errors.length)
   if (errors.length) process.exitCode = 1
 } finally {

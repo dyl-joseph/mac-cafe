@@ -33,7 +33,20 @@ Open [localhost:5174](http://localhost:5174/). Keep that terminal running. Click
 | `npm run portable -- --full` | Builds `release/Mac-Cafe-Full.html` for inspecting the original meshes and unscaled texture sources offline. |
 | `npm test` | Checks collisions, floor heights, footstep surfaces and baked file sizes. |
 
-The development `index.html` needs Vite. Use the portable build to open the walkthrough from disk. Generated folders are ignored by Git. Pushing changes to this repository does not redeploy the separate ChatGPT Site.
+The development `src/index.html` needs Vite. Use the portable build to open the walkthrough from disk. Generated folders are ignored by Git. Pushing changes to this repository does not redeploy the separate ChatGPT Site.
+
+## Deploy on Vercel
+
+Use the repository root as the Vercel project root. [vercel.json](vercel.json) defines two public services.
+
+- `app` builds the Vite walkthrough from `src/index.html` and serves `/` and the bundled JavaScript and CSS.
+- `scene` serves the files in `public/` at their existing paths, including `/room.bin`, `/compact/`, and `/font/`.
+
+The browser requests those files directly. Neither service needs a binding. The Python scripts generate assets offline.
+
+Run `npx vercel dev --local` after `npm ci` to test both services without a linked project. Open the URL the CLI prints. For a linked project, use `npx vercel dev`.
+
+Enable [Web Analytics](https://vercel.com/docs/analytics/quickstart) in the project before deployment. Visit the deployed site and check **Analytics** for a page view. Only the Vercel build loads analytics. Local development and portable builds send no page views.
 
 ## Controls
 
@@ -51,7 +64,7 @@ The development `index.html` needs Vite. Use the portable build to open the walk
 | F | Toggle fullscreen if supported |
 | Touch | Steer with the left thumbstick, drag to look and tap the up arrow on the right to jump |
 
-REC counts time spent moving and looking around. The walkthrough captures no audio or video. The system’s reduced-motion setting turns off walking sway, leaf motion and the opening fade. Press Space near an object and steer over its top. The jump adjusts for nearby height and the camera ducks under low ceilings. You can land on seats, desk tops, props, the piano and the ice machine. Step off to drop back down. Reset cancels a jump. Walls and posts stay solid. Doors and equipment have no open or use action.
+The system’s reduced-motion setting turns off walking sway, leaf motion and the opening fade. Press Space near an object and steer over its top. The jump adjusts for nearby height and the camera ducks under low ceilings. You can land on seats, desk tops, props, the piano and the ice machine. Step off to drop back down. Reset cancels a jump. Walls and posts stay solid. Doors and equipment have no open or use action.
 
 ## Display quality
 
@@ -197,4 +210,4 @@ The split between offline lighting and moving-camera effects follows the approac
 
 ## Assets
 
-The reference photographs are linked for comparison. All room geometry is modeled for this project. The oak and floor textures derive from Poly Haven's CC0 [Oak Veneer 01](https://polyhaven.com/a/oak_veneer_01) and [Laminate Floor](https://polyhaven.com/a/laminate_floor). Additional CC0 asset credits and exterior references are in [public/outside/SOURCES.md](public/outside/SOURCES.md). DM Sans and Source Serif 4 are provided under the SIL Open Font License in public/font. Three.js and meshoptimizer licenses are in public.
+The reference photographs are linked for comparison. All room geometry is modeled for this project. The oak and floor textures derive from Poly Haven's CC0 [Oak Veneer 01](https://polyhaven.com/a/oak_veneer_01) and [Laminate Floor](https://polyhaven.com/a/laminate_floor). Additional CC0 asset credits and exterior references are in [public/outside/SOURCES.md](public/outside/SOURCES.md). Instrument Sans is bundled under the [SIL Open Font License](public/font/instrumentsans.txt). Three.js and meshoptimizer licenses are in public.

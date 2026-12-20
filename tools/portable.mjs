@@ -42,8 +42,7 @@ let page = read('dist/index.html', 'utf8')
 const license = [
   'node_modules/three/LICENSE',
   'node_modules/meshoptimizer/LICENSE.md',
-  'public/font/dmsans.txt',
-  'public/font/sourceserif4.txt',
+  'public/font/instrumentsans.txt',
   'public/outside/SOURCES.md',
 ]
   .map((p) => read(p, 'utf8'))

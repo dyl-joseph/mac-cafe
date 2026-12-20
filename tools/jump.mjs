@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { floorHeight } from '../src/floor.js'
 import { launchBrowser } from './browser.mjs'
 
-const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8').replace(
+const html = readFileSync(new URL('../src/index.html', import.meta.url), 'utf8').replace(
   /<script type="module".*?<\/script>/,
   '<script type="importmap">{"imports":{"three":"/three.module.js"}}</script>',
 )
@@ -16,14 +16,14 @@ try {
     if (path === '/') return route.fulfill({ contentType: 'text/html', body: html })
     if (path.startsWith('/three.'))
       return route.fulfill({ path: fileURLToPath(new URL('.' + path, import.meta.resolve('three'))) })
-    if (path.startsWith('/src/'))
-      return route.fulfill({ path: fileURLToPath(new URL('..' + path, import.meta.url)) })
+    if (path.endsWith('.js') || path === '/style.css')
+      return route.fulfill({ path: fileURLToPath(new URL('../src' + path, import.meta.url)) })
     return route.fulfill({ status: 204 })
   })
   await page.goto('http://walk.localhost')
   await page.evaluate(async () => {
     const { PerspectiveCamera } = await import('three')
-    const { walk } = await import('/src/walk.js')
+    const { walk } = await import('/walk.js')
     const camera = new PerspectiveCamera()
     const canvas = document.createElement('canvas')
     document.body.prepend(canvas)
@@ -183,7 +183,7 @@ try {
   await page.evaluate(
     async ({ walls, support }) => {
       const { PerspectiveCamera } = await import('three')
-      const { walk, spawn } = await import('/src/walk.js')
+      const { walk, spawn } = await import('/walk.js')
       const camera = new PerspectiveCamera()
       const canvas = document.createElement('canvas')
       document.body.prepend(canvas)

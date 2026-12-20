@@ -1,5 +1,6 @@
+import { loadFonts } from '../font.js'
 import { MeshoptEncoder as encoder, MeshoptSimplifier as simplifier } from 'meshoptimizer'
-import { interior } from '../src/interior.js'
+import { interior } from '../interior.js'
 
 async function chart(image) {
   const canvas = document.createElement('canvas')
@@ -119,7 +120,12 @@ function simplify({ geometry, material, userData }, gi) {
   return { streams, count, indices: high.length }
 }
 
-const [response] = await Promise.all([fetch('/gi.bin'), encoder.ready, simplifier.ready])
+const [response] = await Promise.all([
+  fetch('/gi.bin'),
+  encoder.ready,
+  simplifier.ready,
+  loadFonts(true),
+])
 const gi = new Uint8Array(await response.arrayBuffer())
 const { room, count, walls, support, patches } = interior()
 if (gi.length !== count * 3) throw Error('Rebake lighting before packing the room')

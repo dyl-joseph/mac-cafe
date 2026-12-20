@@ -1,3 +1,4 @@
+import { font } from './font.js'
 import * as T from 'three'
 import { box, canvas, cylinder, easedBox, mat, mesh, plane } from './kit.js'
 
@@ -50,7 +51,7 @@ function decals(parent) {
       c.fillRect(x, y, w, h)
     }
     const text = (line, x, y, size, color = '#202122') => {
-      c.font = 'bold ' + size + 'px Arial'
+      c.font = font(size, 'bold')
       c.fillStyle = color
       c.textAlign = 'center'
       c.textBaseline = 'middle'
