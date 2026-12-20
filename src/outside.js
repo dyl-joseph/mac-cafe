@@ -64,6 +64,7 @@ function lawn(parent) {
   map.anisotropy = 8
   const ground = basic({ map, color: new T.Color(2.55, 2.55, 2.75), fog: false })
   const shade = texture('canopy.webp', T.NoColorSpace)
+  shade.format = T.RGFormat
   shade.flipY = false
   shade.anisotropy = 4
   const turfDetail = texture('grass.webp')

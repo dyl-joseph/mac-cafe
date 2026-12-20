@@ -1,38 +1,54 @@
 # Mac Café browser measurements
 
-On the test Mac, the browser used **59% less memory** after a turn in Balanced mode. Median memory fell from 2,138 MiB to 877 MiB. Power saver used 824 MiB. Both modes stopped drawing when the camera came to rest.
+Balanced held **3840 × 2160** while turning on the test Mac. The previous release drew 1818 × 1022 during a turn and sharpened the image after stopping. Median throughput rose from 30.4 to 60.3 frames per second. The 95th percentile gap between frame submissions fell from 46.5 to 17.8 ms.
 
-## Results
+Full-resolution motion costs memory. In the 4K test the browser used 1,356 MiB at the end of a turn in Balanced, up from 1,088 MiB. [Power saver](https://mac-cafe-tams.dyl-joseph.chatgpt.site/?quality=saver) used 985 MiB and held 30.3 fps at the lower resolution. It skips the two floor mirrors, light shafts and multisampling. All three configurations stopped drawing and requesting animation callbacks at rest.
 
-Values are medians across five runs per mode. Parentheses show the minimum and maximum. [All 15 measurements](Measurements.csv) include the observation durations, frame counts, CPU time and file sizes.
+The tables give the median of five runs, with the minimum and maximum in parentheses. [All 30 runs](Measurements.csv) include durations, frame counts, CPU time and file sizes.
 
-| Measure | Earlier build | Balanced | Power saver |
+## 4K desktop at 3840 × 2160
+
+| Measure | Prior Balanced | Balanced | Power saver |
 | --- | ---: | ---: | ---: |
-| Memory after resting, MiB | 2,138 (2,131–2,147) | 877 (865–881) | 824 (819–853) |
-| Memory at the end of the turn, MiB | 2,124 (2,115–2,135) | 1,072 (1,058–1,094) | 997 (991–1,027) |
-| Highest sampled memory, MiB | 2,155 (2,148–2,174) | 1,247 (1,235–1,251) | 1,055 (1,053–1,084) |
-| Time to scene ready, ms | 1,594 (1,578–1,614) | 920 (916–928) | 951 (941–962) |
-| Draw calls during 2.1 seconds at the opening view | 2,196 | 0 | 0 |
-| Animation callbacks during 1.4 seconds at rest after turning | 84 | 0 | 0 |
-| Frames per second during a turn | 59.74 (59.23–59.76) | 30.36 (30.35–30.37) | 24.18 (24.18–24.19) |
-| Millions of triangles submitted per second during a turn | 142.63 (141.38–142.68) | 28.74 (28.73–28.74) | 16.37 |
-| Process CPU seconds per second during a turn | 0.5309 (0.4810–0.5417) | 0.3728 (0.3615–0.3741) | 0.3117 (0.2954–0.3137) |
-| Local files requested, decimal MB | 22.10 | 26.86 | 26.86 |
+| Opening and resting resolution | 2822 × 1587 | 3840 × 2160 | 1848 × 1039 |
+| Turning resolution | 1818 × 1022 | 3840 × 2160 | 1848 × 1039 |
+| Frames per second while turning | 30.37 (30.36–30.39) | 60.26 (60.21–60.29) | 30.34 (30.32–30.38) |
+| 95th percentile frame interval, ms | 46.5 (41.6–48.5) | 17.8 (17.5–18.0) | 34.1 (34.0–34.4) |
+| Longest frame interval, ms | 63.3 (56.1–65.7) | 19.4 (18.3–20.2) | 34.7 (34.6–35.0) |
+| From pre-input sample to first frame, ms | 42.2 (27.3–46.4) | 8.5 (8.1–9.5) | 8.7 (8.6–9.1) |
+| Process CPU seconds per second | 0.303 (0.260–0.350) | 0.468 (0.429–0.521) | 0.281 (0.234–0.281) |
+| Millions of triangles per second | 28.8 | 141.4 (141.3–141.4) | 37.7 (37.6–37.7) |
+| Memory at the end of the turn, MiB | 1,088 (1,078–1,121) | 1,356 (1,337–1,375) | 985 (982–987) |
+| Memory after resting, MiB | 891 (885–913) | 966 (947–985) | 797 (796–799) |
+| Highest sampled memory, MiB | 1,290 (1,259–1,318) | 1,397 (1,378–1,416) | 1,026 (1,025–1,028) |
+| Time to scene ready, ms | 949 (911–995) | 1,047 (1,004–1,064) | 1,053 (1,033–1,096) |
 
-## What changed
+## Laptop at 2880 × 1800
 
-The original window view kept animating the courtyard. Looking the other way stopped those draws but kept scheduling callbacks. The current renderer sleeps between inputs and drops its temporary image buffers after 1.25 seconds. The packed room shares vertex data between two levels of detail. The browser also shares texture sources and uses fewer channels for maps such as height and roughness.
+| Measure | Prior Balanced | Balanced | Power saver |
+| --- | ---: | ---: | ---: |
+| Opening and resting resolution | 2677 × 1673 | 2880 × 1800 | 1753 × 1095 |
+| Turning resolution | 1725 × 1078 | 2880 × 1800 | 1753 × 1095 |
+| Frames per second while turning | 30.37 (30.35–30.39) | 60.26 (60.24–60.65) | 30.35 (30.35–30.40) |
+| 95th percentile frame interval, ms | 44.0 (40.4–47.1) | 17.6 (17.5–18.0) | 34.1 (34.0–34.8) |
+| Longest frame interval, ms | 52.2 (50.3–53.1) | 18.5 (18.1–19.8) | 35.1 (34.5–35.2) |
+| From pre-input sample to first frame, ms | 45.2 (38.6–46.7) | 8.1 (7.2–9.3) | 8.8 (3.8–9.3) |
+| Process CPU seconds per second | 0.319 (0.306–0.367) | 0.405 (0.386–0.530) | 0.268 (0.210–0.277) |
+| Millions of triangles per second | 28.7 (28.7–28.8) | 140.7 (140.6–142.1) | 37.6 (37.6–37.7) |
+| Memory at the end of the turn, MiB | 1,070 (1,052–1,092) | 1,211 (1,195–1,226) | 974 (973–977) |
+| Memory after resting, MiB | 873 (860–881) | 887 (871–902) | 777 (776–781) |
+| Highest sampled memory, MiB | 1,248 (1,229–1,287) | 1,242 (1,227–1,266) | 1,010 (1,005–1,012) |
+| Time to scene ready, ms | 946 (919–1,021) | 1,034 (1,017–1,046) | 1,052 (1,011–1,069) |
 
-The default frame target fell from display refresh to 30 fps. Power saver targets 24 fps. Turning is less fluid on a fast GPU, and both modes sharpen when movement stops. The opening view on the test display used 2,677 × 1,673 pixels in Balanced and 1,752 × 1,095 in Power saver. During a turn those sizes fell to 1,725 × 1,078 and 1,200 × 750 respectively. The frame counts include the first frame on input.
 
-Packing the geometry adds about 4.76 MB to the files requested. Loading from local files was faster in this test. A slow connection could reverse that result. High detail is optional and uses more resources.
+## What the measurements cover
 
-## How to interpret the measurements
+- Compared the [prior production build](https://github.com/dyl-joseph/mac-cafe/commit/7bc01d9fd648e978585c558ae5beaa6bb4b2ad8d) with the [new renderer](https://github.com/dyl-joseph/mac-cafe/commit/57421558cfe3b70b22c6c2b306b058f4caa637b7) at its default setting and at `?quality=saver`. Used one fresh, focused Chrome for Testing 159.0.8154.6 process tree at a time on Apple M5 Pro, macOS 27.2.1 and ANGLE Metal. Used 1920 × 1080 and 1440 × 900 CSS viewports at device scale factor 2. The browser reported standard dynamic range. These tests do not include the cost of presenting HDR through WebGPU.
+- Rotated the order of builds and viewports across five rounds. Loaded the normal entry point with local asset responses. The previous release requested 26.86 MB and this build requested 23.74 MB before HTTP compression. The ready time includes local loading and scene setup. Network speed can change the result.
+- Waited 1.95 seconds after the scene reported ready. Counted idle work for 2.1 seconds, held the right arrow for 2.1 seconds, allowed 2.35 seconds to settle, then measured 1.4 seconds at rest. Left sound and overlay at their defaults. All runs retained focus and finished without asset or browser errors.
+- Timed the last WebGL draw for each frame. The first interval starts at the sample just before dispatching the key. Interval percentiles use gaps between successive frame submissions during the turn. They exclude the first interval. The frame count includes the first frame on input, so a short sample can slightly exceed the configured rate. These timings do not measure when pixels reach the panel.
+- Summed process CPU time over the turn. Counted submitted triangles across all passes, including floor reflections. The GPU can clip or hide those triangles. The renderer uses the same scene geometry while moving and at rest and prepares the room textures and shaders on the first frame.
+- Sampled macOS physical footprints across the browser and its child processes about every 75 ms. Turn and rest values average the last four samples of their respective phases before forced garbage collection. These values include the GPU process and browser overhead. Brief peaks can fall between samples. Temporary render targets are released after 1.25 seconds at rest.
+- This is one computer. The measurements do not establish wattage, temperature, battery life or fan speed. A separate check with CPU-only SwiftShader at 1043 × 652 achieved about 8 fps while turning and occupied about 12 CPU cores. Use a hardware-accelerated browser. The [older comparison](https://github.com/dyl-joseph/mac-cafe/blob/7bc01d9fd648e978585c558ae5beaa6bb4b2ad8d/docs/Performance.md) used a different baseline.
 
-- Compared production builds of the [earlier room](https://github.com/dyl-joseph/mac-cafe/commit/3ae5ba2056e6785c9059148e1f965a24935ff5b9) and [revised renderer](https://github.com/dyl-joseph/mac-cafe/commit/fbc78fbc22c41c1accd47814220dc9e977dfc4ce). The earlier room already includes the new layout and jump controls.
-- Used one fresh, focused Chrome for Testing 159.0.8154.6 process tree at a time on Apple M5 Pro, macOS 27.2.1, with ANGLE Metal, a 1,440 × 900 viewport and scale factor 2. Repeated earlier build, Balanced, Power saver in that order five times. Each run loaded the normal entry point with local asset responses. No asset or browser errors occurred.
-- Waited 1.95 seconds after the scene reported ready. Counted idle work for 2.1 seconds, held the right arrow for 2.1 seconds, allowed 2.35 seconds for settling, then measured 1.4 seconds at rest. The sound and overlay used their defaults.
-- Sampled macOS physical footprints for the browser and child processes about every 75 ms. Each resting value averages the four most recent samples at the end of the rest period, before forced garbage collection. This includes browser overhead and the GPU process. Short peaks can fall between samples.
-- Counted animation callbacks and WebGL submissions across all passes, including reflections. A submitted triangle may be hidden or clipped. Summed process CPU time over the turn. Measured requested file lengths before HTTP compression. The measurements do not establish wattage, temperature, battery life or fan speed on another laptop.
-
-Run `npm run test:power` with the [development server](../README.md#run-locally) active to check the resolution limits, wake-up behavior, idle rendering and recovery from a forced graphics reset. Run `OFFLINE=1 npm run test:power` after building the portable file to check the same behavior offline. These checks need no macOS-specific memory sampler.
+Run `npm run test:power` with the [development server](../README.md#run-locally) active to check frame limits, drawing resolution, mesh stability, idle behavior and recovery. Run `OFFLINE=1 npm run test:power` after building the portable file to check the same behavior offline. The [browser checks](../README.md#browser-checks) also cover fractional display scaling and HDR output.

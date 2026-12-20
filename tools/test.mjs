@@ -1,4 +1,6 @@
+import { gunzipSync } from 'node:zlib'
 import { floorHeight, isCarpet } from '../src/floor.js'
+import { terrain } from '../src/support.js'
 import { compactPath, widths } from '../src/textureSizes.js'
 import { travel } from '../src/walk.js'
 import assert from 'node:assert/strict'
@@ -41,11 +43,34 @@ for (const path of [
     [0, 0.135, 0.27],
   )
 }
-assert.equal(statSync('public/gi.bin').size, 1716777 * 3)
-assert.equal(statSync('public/probe.bin').size, 1024 * 512 * 4)
+const probe = gunzipSync(readFileSync('public/probe.bin'))
+assert.equal(probe.length, 768 * 1024 * 4)
+let highlights = 0
+for (let i = 0; i < probe.length; i += 4) {
+  const rgb = probe.readUInt32LE(i)
+  const exponent = Math.max((rgb >>> 6) & 31, (rgb >>> 17) & 31, rgb >>> 27)
+  assert(exponent < 31, 'non-finite room reflection')
+  if (exponent > 15) highlights++
+}
+assert(highlights, 'room reflections lost their HDR highlights')
 const room = readFileSync('public/room.bin')
 const offset = 4 + room.readUInt32LE(0)
-const { imageSizes, meshes, textures } = JSON.parse(room.toString('utf8', 4, offset))
+const { sourceVertices, imageSizes, meshes, textures, support } = JSON.parse(
+  room.toString('utf8', 4, offset),
+)
+const surfaces = terrain(support)
+for (const [name, x, z, height] of [
+  ['carpet', 0.35, 1.12, 0],
+  ['chair', -4.3, 1.35, 0.445],
+  ['desk', -4.91, 1.35, 0.75],
+  ['backpack', -0.685, -2.481, 0.487],
+  ['ice machine', 10.48, -0.49, 2.1],
+]) {
+  const { ground, roof } = surfaces.contact(x, z, height, true)
+  assert(Math.abs(ground - height) < 0.01, name + ' landing')
+  assert(roof - ground >= 1.32, name + ' clearance')
+}
+assert.equal(statSync('public/gi.bin').size, sourceVertices * 3)
 const sizes = imageSizes.concat(meshes.flatMap((m) => m.sizes))
 assert.equal(
   sizes.reduce((bytes, n) => bytes + n, offset),

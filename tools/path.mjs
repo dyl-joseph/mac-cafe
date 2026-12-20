@@ -14,14 +14,16 @@ try {
     const { interior } = await import('/src/interior.js')
     const { loadRoom } = await import('/src/room.js')
     const { Raycaster, Vector3 } = await import('/@id/three')
-    const { walls, count, tri, room, lamps } = interior()
-    const packed = await loadRoom(false)
-    for (const { geometry, userData } of packed.room.children) {
+    const { walls, count, tri, room, lamps, support, patches } = interior()
+    const packed = await loadRoom()
+    if (JSON.stringify(patches) !== JSON.stringify(packed.patches))
+      throw Error('Contact shadows differ between builds')
+    if (JSON.stringify(support) !== JSON.stringify(packed.support))
+      throw Error('Landing surfaces differ between builds')
+    for (const { geometry } of packed.room.children) {
       const position = geometry.attributes.position
       if (!position.array.every(Number.isFinite)) throw Error('Invalid packed vertex')
-      for (const indices of [geometry.index, userData.moving]) {
-        if (indices?.array.some((i) => i >= position.count)) throw Error('Missing packed vertex')
-      }
+      if (geometry.index.array.some((i) => i >= position.count)) throw Error('Missing packed vertex')
     }
     const isGround = (m) => ['pile', 'maple'].includes(m.material.userData.finish)
     const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0))
@@ -44,8 +46,6 @@ try {
     sample(room.children.filter(isGround), 'source')
     const compact = packed.room.children.filter(isGround)
     sample(compact, 'default')
-    for (const o of compact) if (o.userData.moving) o.geometry.setIndex(o.userData.moving)
-    sample(compact, 'moving')
     const partitions = room.children.filter((m) => m.material.userData.finish === 'wall')
     const blockedLights = lamps.filter(([x, y, z, w, d]) => {
       ray.far = Math.hypot(w, d)
@@ -103,12 +103,13 @@ try {
     ['front', -10, 81],
     ['back', 2, -85],
     ['entrance aisle', 75, 0],
-    ['lobby', 104, 65],
+    ['lobby', 91, 104],
+    ['side door', 104, 98],
     ['emergency exit', -55, -91],
     ['ice machine mat', 96, -5],
     ['AV booth window', 53, -99],
     ['AV door', 71, -80],
-    ['radio room', 99, -80],
+    ['radio room', 99, -73],
     ['rear cross aisle', 61, -66],
     ['side of stage', 61, 66],
     ['piano', -43, 79],
@@ -118,7 +119,8 @@ try {
   for (const [name, x, z] of [
     ['ice machine', 10.47, -0.49],
     ['towel dispenser', 10.67, -2.72],
-    ['entrance hardware', 10.67, 6.54],
+    ['entrance hardware', 9.15, 10.7],
+    ['side door hardware', 10.67, 9.84],
     ['speaker cables', 5.585, -8.411],
     ['booth', 6.0, -9.81],
     ['chair cart', 7.9, -8.1],

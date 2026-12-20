@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 
 // Adapt using the log average of the rendered HDR image. A 1x1 ping-pong
 // pair keeps the metering history on GPU, including during resolution changes.
@@ -12,10 +13,8 @@ export function meter(renderer) {
   let prev = new T.WebGLRenderTarget(1, 1, settings),
     next = prev.clone(),
     last = -1
-  const cam = new T.Camera()
   const uniforms = { frame: { value: null }, history: { value: null }, dt: { value: 0 } }
-  const pass = new T.Mesh(
-    new T.PlaneGeometry(2, 2),
+  const pass = new FullScreenQuad(
     new T.ShaderMaterial({
       uniforms,
       vertexShader: 'void main(){gl_Position=vec4(position,1.);}',
@@ -46,7 +45,7 @@ export function meter(renderer) {
     uniforms.frame.value = frame
     uniforms.history.value = prev.texture
     renderer.setRenderTarget(next)
-    renderer.render(pass, cam)
+    pass.render(renderer)
     last = t
     ;[prev, next] = [next, prev]
     return prev.texture

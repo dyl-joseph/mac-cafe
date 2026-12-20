@@ -45,7 +45,7 @@ inline bool aperture(V p,V d){
 inline V emittedFrom(V p,V n){
  V o=p+n*.003f;
  o.y=clamp(o.y,.001f,3.658f);
- o.z=clamp(o.z,-10.978f,10.978f);
+ if(p.z<=10.9801f)o.z=clamp(o.z,-10.978f,10.978f);
  if(p.x<=10.9801f)o.x=min(o.x,10.978f);
  if(p.x>=-6.1001f)o.x=max(o.x,-6.098f);
  return o;

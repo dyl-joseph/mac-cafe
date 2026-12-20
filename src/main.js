@@ -1,13 +1,15 @@
 import * as T from 'three'
 import { full } from './kit.js'
 import { motes } from './motes.js'
+import { contactShadows } from './contact.js'
 import { meter } from './meter.js'
 import { loadRoom } from './room.js'
 import { light, shootProbe } from './light.js'
 import { outside } from './outside.js'
 import { lens } from './lens.js'
-import { motion } from './motion.js'
+import { reflections } from './motion.js'
 import { walk } from './walk.js'
+import { display } from './display.js'
 import { quality } from './quality.js'
 
 async function init() {
@@ -23,15 +25,17 @@ async function init() {
   const gl = renderer.getContext(),
     info = gl.getExtension('WEBGL_debug_renderer_info')
   const software =
-    !full && !!info && /swiftshader|llvmpipe|software/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))
+    !full &&
+    !!info &&
+    /swiftshader|llvmpipe|software/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))
   document.body.prepend(canvas)
   const scene = new T.Scene(),
-    camera = new T.PerspectiveCamera(66, 1, 0.091, 82)
+    camera = new T.PerspectiveCamera(66, 1, 0.065, 82)
   T.DefaultLoadingManager.onError = (path) =>
     console.warn('Unable to load scene texture', path.slice(0, 100))
   const loaded = new Promise((r) => (T.DefaultLoadingManager.onLoad = r))
   T.DefaultLoadingManager.itemStart('room')
-  const model = await loadRoom(bake)
+  const model = await loadRoom(canvas)
   scene.add(model.room)
   const breeze = !software && !test && !bake && !matchMedia('(prefers-reduced-motion: reduce)').matches
   const yard = outside(scene, breeze)
@@ -39,7 +43,7 @@ async function init() {
     pending = 0,
     last = 0,
     next = 0
-  const controls = walk(camera, canvas, model.walls, wake)
+  const controls = walk(camera, canvas, model.walls, wake, model.support)
   const lighting = light(renderer, scene, model, bake)
   T.DefaultLoadingManager.itemEnd('room')
   await Promise.all([lighting, loaded])
@@ -50,48 +54,84 @@ async function init() {
     return
   }
 
-  motes(scene, camera, breeze)
-  const measure = meter(renderer)
-  const post = lens(renderer, camera, measure)
-  const low = test ? null : lens(renderer, camera, measure, true, software)
-  const proxy = motion(scene, model.room, yard, software)
+  camera.layers.enable(1)
+  scene.add(contactShadows(model.patches))
+  motes(scene, breeze)
+  const post = lens(renderer, camera, meter(renderer), software)
+  const mirrors = reflections(scene, model.room, yard, renderer)
+  const output = !test && !software ? display(gl, still) : null
   const clock = document.getElementById('time')
   let elapsed = 0,
     settings,
     cleanup
+  let firstFrame = true
   const fit = quality(software, full, test, resize)
-  let viewWidth, viewHeight, density
+  let viewWidth, viewHeight, density, resolution, resizing
 
-  function resolution(moving) {
-    const { width, height } = moving ? settings.walk : settings.rest
-    if (width !== canvas.width || height !== canvas.height) renderer.setSize(width, height, false)
-    const pass = moving ? low : post
-    pass.resize(width, height, !settings.saver && !(moving && software))
-    proxy.toggle(moving, settings.fine)
+  function scheduleResize() {
+    clearTimeout(resizing)
+    if (innerWidth !== viewWidth || innerHeight !== viewHeight || devicePixelRatio !== density)
+      resizing = setTimeout(resize, 110)
   }
-  function resize() {
+
+  function sizeView() {
+    clearTimeout(resizing)
     viewWidth = Math.max(innerWidth, 1)
     viewHeight = Math.max(innerHeight, 1)
-    density = devicePixelRatio
+    if (density !== devicePixelRatio) {
+      resolution?.removeEventListener('change', scheduleResize)
+      density = devicePixelRatio
+      resolution = matchMedia(`(resolution: ${density}dppx)`)
+      resolution.addEventListener('change', scheduleResize)
+    }
+    // At fractional scaling the compositor can expose a strip of the page
+    // background even if the drawing buffer itself covers the last pixel.
+    const cover = (pixels) => Math.max(1, Math.round(pixels) / pixels)
+    const sx = cover(viewWidth * density)
+    const sy = cover(viewHeight * density)
+    document.documentElement.style.setProperty('--coverage', `scale(${sx},${sy})`)
     settings = fit(viewWidth, viewHeight)
     camera.aspect = viewWidth / viewHeight
     camera.fov = Math.min(85, Math.max(60, 65 * Math.sqrt(1.66 / camera.aspect)))
     camera.updateProjectionMatrix()
-    if (last) resolution(true)
-    else still()
+    const { width, height, saver, fine } = settings
+    if (width !== canvas.width || height !== canvas.height) {
+      renderer.setSize(width, height, false)
+      output?.resize()
+    }
+    post.resize(width, height, saver ? 0 : fine ? 4 : 2)
+  }
+  function resize() {
+    sizeView()
+    still()
   }
   function release() {
     post.release()
-    if (!last) low?.release()
+    mirrors.release()
     if (!gl.isContextLost()) gl.flush()
+  }
+  function draw(t) {
+    // A display switch can change only the pixel ratio without a resize event.
+    if (density !== devicePixelRatio) sizeView()
+    mirrors.prepare(renderer, camera, settings.saver)
+    // Submit off-camera batches once so the first turn never has to compile
+    // their materials or upload their textures.
+    if (firstFrame) for (const mesh of model.room.children) mesh.frustumCulled = false
+    post.render(scene, t, output?.extended)
+    if (firstFrame) {
+      for (const mesh of model.room.children) mesh.frustumCulled = true
+      firstFrame = false
+    }
+    output?.present()
+  }
+  function idle() {
+    clearTimeout(cleanup)
+    if (!test) cleanup = setTimeout(release, 1250)
   }
   function still() {
     if (document.hidden || gl.isContextLost()) return
-    resolution(false)
-    proxy.prepare(renderer, camera)
-    post.render(scene, 0)
-    clearTimeout(cleanup)
-    if (!test) cleanup = setTimeout(release, 1250)
+    draw(0)
+    if (!last) idle()
   }
   function pose(x, y, z, tx, ty, tz) {
     camera.position.set(x, y, z)
@@ -100,7 +140,8 @@ async function init() {
   }
 
   function wake() {
-    if (ready && !pending && !document.hidden && !gl.isContextLost()) pending = requestAnimationFrame(frame)
+    if (ready && !pending && !document.hidden && !gl.isContextLost())
+      pending = requestAnimationFrame(frame)
   }
   function pause() {
     if (!test) controls.suspend()
@@ -119,13 +160,12 @@ async function init() {
     if (t < next - 1) return wake()
     const dt = last ? Math.min((t - last) * 0.001, 0.21) : 1 / 60
     if (!controls.update(dt)) {
-      if (last) still()
+      if (last) idle()
       last = next = 0
       return
     }
-    if (!last) resolution(true)
-    proxy.prepare(renderer, camera, true, settings.saver)
-    low.render(scene, t)
+    if (!last) clearTimeout(cleanup)
+    draw(t)
     const seconds = Math.floor(elapsed)
     elapsed += dt
     if (Math.floor(elapsed) !== seconds)
@@ -136,17 +176,13 @@ async function init() {
   }
   controls.update(0)
   resize()
-  let resizing
-  window.addEventListener('resize', () => {
-    clearTimeout(resizing)
-    if (innerWidth !== viewWidth || innerHeight !== viewHeight || devicePixelRatio !== density)
-      resizing = setTimeout(resize, 110)
-  })
+  window.addEventListener('resize', scheduleResize)
+  window.addEventListener('focus', scheduleResize)
   document.addEventListener('freeze', pause)
   document.addEventListener('resume', resume)
   canvas.addEventListener('webglcontextlost', pause)
   canvas.addEventListener('webglcontextrestored', () => {
-    renderer.shadowMap.needsUpdate = true
+    firstFrame = true
     resume()
   })
   document.addEventListener('visibilitychange', () => {
@@ -167,5 +203,6 @@ async function init() {
 }
 init().catch((error) => {
   console.error(error)
-  document.getElementById('status').textContent = 'Unable to start the scene. Refresh with WebGL 2 enabled.'
+  document.getElementById('status').textContent =
+    'Unable to start the scene. Refresh with WebGL 2 enabled.'
 })

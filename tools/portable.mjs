@@ -17,7 +17,7 @@ for (const entry of readdirSync('dist', { recursive: true })) {
   if (
     full
       ? name.startsWith('compact/') || name === 'room.bin'
-      : widths[name] || name === 'gi.bin' || name === 'motion.bin'
+      : widths[name] || name === 'gi.bin'
   )
     continue
   assets.push(`<script type="application/octet-stream" data-asset="/${name}">${data('/' + name)}</script>`)

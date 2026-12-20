@@ -1,3 +1,5 @@
+import { buildSupport } from './support.js'
+import { contacts } from './contact.js'
 import { bag } from './bag.js'
 import { roomMesh } from './kit.js'
 import * as T from 'three'
@@ -11,8 +13,8 @@ import { ceiling } from './ceiling.js'
 export function interior() {
   const model = new T.Group(),
     walls = []
-  function block(x, z, w, d) {
-    walls.push([x - w / 2, z - d / 2, x + w / 2, z + d / 2])
+  function block(x, z, w, d, permanent = false) {
+    walls.push([x - w / 2, z - d / 2, x + w / 2, z + d / 2, permanent])
   }
   for (let make of [hall, lounge, bag, tables, piano, ceiling]) make(model, block)
   model.updateMatrixWorld()
@@ -97,5 +99,5 @@ export function interior() {
     }
   })
   console.log('interior', count, tri, batches.size)
-  return { room, count, tri, walls, lamps }
+  return { room, count, tri, walls, lamps, support: buildSupport(room), patches: contacts(model) }
 }

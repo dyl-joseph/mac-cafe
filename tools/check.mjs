@@ -27,7 +27,7 @@ try {
       if (/^https?:/.test(request.url())) errors.push('Unexpected network request ' + request.url())
     })
     await page.goto(new URL('../release/Mac-Cafe.html', import.meta.url).href, { timeout: 90000 })
-  } else await page.goto(process.env.URL || 'http://localhost:5174/')
+  } else await page.goto(process.env.URL || 'http://localhost:5174/', { timeout: 90000 })
   await page.waitForFunction(() => window.ready, true, { timeout: 90000 })
   console.log(ts(), 'ready')
   await page.waitForTimeout(700)

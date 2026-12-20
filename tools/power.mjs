@@ -8,14 +8,27 @@ try {
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('requestfailed', (r) => errors.push('Request failed ' + r.url().slice(0, 80)))
   page.on('response', (r) => {
-    if (!r.ok()) errors.push(r.status() + ' ' + r.url().slice(0, 80))
+    if (!r.ok() && (r.status() < 300 || r.status() >= 400))
+      errors.push(r.status() + ' ' + r.url().slice(0, 80))
   })
   page.on('console', (msg) => {
     if (msg.type() === 'error' || /^(Unable to load|WebGL: INVALID_)/.test(msg.text()))
       errors.push(msg.text().slice(0, 250))
   })
   await page.addInitScript(() => {
-    const stats = (window.work = { frames: 0, draws: 0, triangles: 0, callbacks: 0, scenePixels: 0 })
+    const stats = (window.work = {
+      frames: 0,
+      draws: 0,
+      triangles: 0,
+      callbacks: 0,
+      programs: 0,
+      uploads: 0,
+      scenePixels: 0,
+      smallestScene: Infinity,
+      largestScene: 0,
+      primary: 0,
+      changedMeshes: 0,
+    })
     const raf = window.requestAnimationFrame.bind(window)
     window.requestAnimationFrame = (f) =>
       raf((t) => {
@@ -23,6 +36,23 @@ try {
         f(t)
       })
     const gl = WebGL2RenderingContext.prototype
+    const link = gl.linkProgram
+    gl.linkProgram = function (program) {
+      stats.programs++
+      return link.call(this, program)
+    }
+    const upload = gl.texSubImage2D
+    gl.texSubImage2D = function (...args) {
+      stats.uploads++
+      return upload.apply(this, args)
+    }
+    const triangleCounts = new WeakMap()
+    const bindArray = gl.bindVertexArray
+    let vertexArray
+    gl.bindVertexArray = function (array) {
+      vertexArray = array
+      return bindArray.call(this, array)
+    }
     const setViewport = gl.viewport
     let pixels = 0
     gl.viewport = function (x, y, w, h) {
@@ -39,9 +69,21 @@ try {
       const draw = gl[name]
       gl[name] = function (...args) {
         stats.draws++
-        if (screen) stats.frames++
-        else stats.scenePixels = Math.max(stats.scenePixels, pixels)
-        if (args[0] === this.TRIANGLES) stats.triangles += args[name === 'drawElements' ? 1 : 2] / 3
+        const triangles = args[0] === this.TRIANGLES ? args[name === 'drawElements' ? 1 : 2] / 3 : 0
+        stats.triangles += triangles
+        if (screen) {
+          stats.frames++
+          stats.smallestScene = Math.min(stats.smallestScene, stats.primary)
+          stats.largestScene = Math.max(stats.largestScene, stats.primary)
+          stats.primary = 0
+        } else if (pixels === this.drawingBufferWidth * this.drawingBufferHeight) {
+          if (vertexArray && name === 'drawElements') {
+            if (!triangleCounts.has(vertexArray)) triangleCounts.set(vertexArray, triangles)
+            else if (triangleCounts.get(vertexArray) !== triangles) stats.changedMeshes++
+          }
+          stats.primary += triangles
+          stats.scenePixels = pixels
+        }
         return draw.apply(this, args)
       }
     }
@@ -49,7 +91,7 @@ try {
   if (process.env.OFFLINE) {
     await page.context().setOffline(true)
     await page.goto(new URL('../release/Mac-Cafe.html', import.meta.url).href)
-  } else await page.goto(process.env.URL || 'http://localhost:5174/')
+  } else await page.goto(process.env.URL || 'http://localhost:5174/', { timeout: 90000 })
   const wait = (fn) => page.waitForFunction(fn, null, { polling: 70, timeout: 90000 })
   const read = () =>
     page.evaluate(() => ({
@@ -72,7 +114,8 @@ try {
     const gl = document.querySelector('canvas').getContext('webgl2')
     const ext = gl.getExtension('WEBGL_debug_renderer_info')
     return {
-      software: ext && /swiftshader|llvmpipe|software/i.test(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)),
+      software:
+        ext && /swiftshader|llvmpipe|software/i.test(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)),
       compact: matchMedia('(pointer: coarse)').matches || navigator.deviceMemory <= 4,
     }
   })
@@ -96,18 +139,27 @@ try {
   await quality.focus()
   assert(await quality.evaluate((el) => document.activeElement === el), 'quality menu must be reachable')
   await quality.blur()
-  for (const [mode, still, moving, rate] of [
-    ['saver', 1920000, 900000, 24],
-    ['fine', 8400000, 3960000, 30],
-    ['balanced', 4480000, 1860000, 30],
+  for (const [mode, rate] of [
+    ['saver', 30],
+    ['fine', 60],
+    ['balanced', 60],
   ]) {
     if (mode !== (await quality.inputValue())) await quality.selectOption(mode)
     const start = await read()
-    const limit = mode !== 'fine' && compact
-    const expected = Math.min(limit ? still * 0.65 : still, 1280 * 800 * 4)
+    const expected = software
+      ? 680000
+      : mode === 'saver'
+        ? compact
+          ? 1280000
+          : 1920000
+        : compact && mode === 'balanced'
+          ? 3200000
+          : 1280 * 800 * 4
     assert(Math.abs(start.pixels - expected) < 6000, mode + ' resting resolution')
     await page.evaluate(() => {
       window.work.scenePixels = 0
+      window.work.largestScene = 0
+      window.work.smallestScene = Infinity
     })
     await page.keyboard.down('ArrowRight')
     await page.waitForTimeout(1500)
@@ -115,24 +167,27 @@ try {
     await page.keyboard.up('ArrowRight')
     const frames = turn.frames - start.frames
     const seconds = (turn.time - start.time) * 0.001
-    const budget = software ? 390000 : limit ? moving * 0.66 : moving
     const triangles = Math.round((turn.triangles - start.triangles) / frames)
     assert(
       frames >= 2 && frames <= Math.ceil(seconds * (software ? 24 : rate)) + 1,
       mode + ' must wake and obey the frame budget',
     )
-    assert(Math.abs(turn.scenePixels - budget) < 6000, mode + ' moving resolution ' + turn.scenePixels)
-    assert.equal(turn.pixels, turn.scenePixels, 'full-screen effects must share the motion budget')
-    if (software || mode === 'saver') assert(triangles > 500000 && triangles < 850000)
-    else if (mode === 'fine') assert(triangles > 1200000 && triangles < 2250000)
-    else assert(triangles > 650000 && triangles < 1480000)
+    assert.equal(turn.scenePixels, start.pixels, mode + ' must keep native scene pixels through a turn')
+    assert.equal(turn.pixels, start.pixels, mode + ' must not resize while turning')
+    assert.equal(turn.programs, start.programs, mode + ' linked new programs while turning')
+    assert.equal(turn.uploads, start.uploads, mode + ' uploaded new textures while turning')
+    assert(turn.smallestScene > 0, mode + ' omitted the room during a turn')
+    assert.equal(turn.changedMeshes, 0, mode + ' changed mesh detail while turning')
     await wait(() => !document.body.classList.contains('moving'))
     await page.waitForTimeout(650)
-    assert.equal((await read()).pixels, start.pixels, 'restore full resolution')
+    const stopped = await read()
+    assert.equal(stopped.pixels, start.pixels, 'hold resolution after stopping')
+    assert.equal(stopped.changedMeshes, 0, mode + ' changed mesh detail after stopping')
     await quiet(mode)
     console.log(mode, {
       stillPixels: start.pixels,
       scenePixels: turn.scenePixels,
+      foreground: [turn.smallestScene, turn.largestScene],
       frames,
       seconds,
       triangles,

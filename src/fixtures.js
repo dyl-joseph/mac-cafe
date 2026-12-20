@@ -62,9 +62,9 @@ function stud(p, m, x, y, z, r, h, n = 12) {
   stud.rotation.x = PI / 2
   return stud
 }
-function tube(p, m, points, r) {
+function tube(p, m, points, r, sides = 8) {
   const curve = new T.CatmullRomCurve3(points.map((pt) => new T.Vector3(...pt)))
-  mesh(p, new T.TubeGeometry(curve, points.length * 3, r, 8), m, 0, 0, 0)
+  mesh(p, new T.TubeGeometry(curve, points.length * 3, r, sides), m, 0, 0, 0)
 }
 
 function louver(p, x, y, z, w, h) {

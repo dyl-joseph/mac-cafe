@@ -38,6 +38,7 @@ function brushedSteel() {
     }
   })
   finish.colorSpace = T.NoColorSpace
+  finish.format = T.RGFormat
   for (const t of [grain, finish]) t.wrapS = t.wrapT = T.RepeatWrapping
   return mat(0xe5edf2, 0.36, 0.65, { map: grain, bumpMap: grain, bumpScale: 0.0003, roughnessMap: finish })
 }
