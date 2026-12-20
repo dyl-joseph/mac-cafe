@@ -1,5 +1,6 @@
 import { launchBrowser } from './browser.mjs'
 import fs from 'node:fs'
+import { gzipSync } from 'node:zlib'
 fs.mkdirSync('research', { recursive: true })
 const destination = process.env.SHOTS || 'research'
 fs.mkdirSync(destination, { recursive: true })
@@ -12,10 +13,15 @@ try {
   p.on('console', (msg) => console.log(Date.now() - start, msg.text().slice(0, 1500)))
   p.on('pageerror', (e) => console.log(e.stack))
   const probe = process.argv[2] === 'probe'
-  await p.goto('http://localhost:5174/?test' + (process.env.FULL ? '&full' : '') + (probe ? '&probe' : ''))
+  await p.goto(
+    'http://localhost:5174/?test' + (process.env.FULL ? '&full' : '') + (probe ? '&probe' : ''),
+  )
   await p.waitForFunction(() => window.ready, true, { timeout: 180000 })
   if (probe)
-    fs.writeFileSync('public/probe.bin', Buffer.from(await p.evaluate(() => window.probe), 'base64'))
+    fs.writeFileSync(
+      'public/probe.bin',
+      gzipSync(Buffer.from(await p.evaluate(() => window.probe), 'base64'), { level: 9 }),
+    )
   const capture = async (i) => {
     const url = await p.evaluate(() => document.querySelector('canvas').toDataURL('image/jpeg', 0.96))
     fs.writeFileSync(destination + '/view' + i + '.jpg', Buffer.from(url.split(',')[1], 'base64'))

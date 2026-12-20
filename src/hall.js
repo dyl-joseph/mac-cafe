@@ -24,7 +24,7 @@ import {
   louver,
 } from './fixtures.js'
 import { aisleX, stage, tread } from './floor.js'
-import { aisle } from './aisle.js'
+import { aisle, entranceWall } from './aisle.js'
 import { shadeDrops } from './shades.js'
 
 const PI = Math.PI,
@@ -69,19 +69,22 @@ function windowBay(p, i) {
       box(p, steel, cx, 1, 0.025, 0.77, 0.058, 0.05, 0.012)
       box(p, bronze, cx, 1, -0.013, 0.84, 0.093, 0.067)
       box(p, steel, cx + j * 0.22, 2.239, -0.004, 0.234, 0.06, 0.064)
-      label(
-        p,
-        cx,
-        1.53,
-        -0.115,
-        0.249,
-        0.198,
-        '#f3f1e9',
-        '#a42c19',
-        ['EMERGENCY EXIT', 'ONLY', 'ALARM WILL SOUND'],
-        70,
-      )
     }
+    const warning = label(
+      p,
+      -w / 4,
+      1.53,
+      -0.115,
+      0.249,
+      0.198,
+      '#f3f1e9',
+      '#a42c19',
+      ['EMERGENCY EXIT', 'ONLY', 'ALARM WILL SOUND'],
+      70,
+    )
+    const other = warning.clone()
+    other.position.x = w / 4
+    p.add(other)
     box(p, steel, 0, 0.009, 0, w, 0.018, 0.2)
     const exit = label(p, 0, 3.235, 0.148, 0.318, 0.133, '#541510', '#ffbfaa', ['EXIT'], 305)
     exit.material.emissive.set(0xff3d16)
@@ -186,7 +189,8 @@ function whiteboard(front) {
     box(front, tawny, 2.617, 1.415 + j * 1.184, 0.131, 6.158, 0.029, 0.014)
     box(front, oak, 2.617 + j * 3.048, 1.415, 0.133, 0.024, 2.345, 0.012)
     for (let k of [-1, 1])
-      cylinder(front, steel, 2.617 + j * 3.048, 1.415 + k * 1.132, 0.142, 0.005, 0.005).rotation.x = PI / 2
+      cylinder(front, steel, 2.617 + j * 3.048, 1.415 + k * 1.132, 0.142, 0.005, 0.005).rotation.x =
+        PI / 2
   }
   // Whiteboard markers, end plugs and felt eraser.
   for (let j = 0; j < 3; j++) {
@@ -377,11 +381,12 @@ export function hall(p, block) {
   windows(p, block)
   const front = group(p, 0, 0, L, PI),
     back = group(p, 0, 0, -L)
+  entranceWall(front, block)
+  box(back, ivory, 2.44, H / 2, -0.1, 17.21, H, 0.2)
   for (const [a, x, finish] of [
     [front, -2.44, butter],
     [back, 2.44, ivory],
   ]) {
-    box(a, finish, x, H / 2, -0.1, 17.21, H, 0.2)
     box(a, finish, x, 3.537, 0.083, 17.21, 0.246, 0.17)
     profile(
       a,
@@ -400,9 +405,8 @@ export function hall(p, block) {
       finish,
     )
   }
-  wainscot(front, -2.44, 0, 17.08)
   wainscot(back, -0.12, 0, 11.96)
-  for (const x of [-9.11, -4.14, -0.13, 4.47]) power(front, x, 1.035, 0.04)
+  for (const x of [-4.14, -0.13, 4.47]) power(front, x, 1.035, 0.04)
   whiteboard(group(front, 0, stage.height - 0.086, 0))
   lectern(p, block)
   screens(back)

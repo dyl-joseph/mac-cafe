@@ -1,0 +1,120 @@
+import { strict as assert } from 'node:assert'
+import { launchBrowser } from './browser.mjs'
+
+const browser = await launchBrowser()
+try {
+  const page = await browser.newPage({ viewport: { width: 1152, height: 720 } })
+  const errors = []
+  page.on('pageerror', (err) => errors.push(err.message))
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') errors.push(msg.text())
+  })
+  await page.addInitScript(() => {
+    const native = window.matchMedia.bind(window)
+    const range = Object.assign(new EventTarget(), { matches: true })
+    window.matchMedia = (query) => (query.includes('dynamic-range') ? range : native(query))
+    window.setHDR = (value) => {
+      range.matches = value
+      range.dispatchEvent(new Event('change'))
+    }
+    if (!navigator.gpu) throw Error('Use Chromium with hardware WebGPU and a secure origin')
+    const configure = GPUCanvasContext.prototype.configure
+    GPUCanvasContext.prototype.configure = function (options) {
+      window.testDevice = options.device
+      return configure.call(this, { ...options, usage: options.usage | GPUTextureUsage.COPY_SRC })
+    }
+
+    const copy = GPUQueue.prototype.copyExternalImageToTexture
+    window.readNext = true
+    window.highlights = []
+    GPUQueue.prototype.copyExternalImageToTexture = function (source, dest, size) {
+      copy.call(this, source, dest, size)
+      if (!window.readNext) return
+      window.readNext = false
+      const device = window.testDevice
+      const { width, height } = dest.texture
+      const bytesPerRow = Math.ceil((width * 8) / 256) * 256
+      const buffer = device.createBuffer({
+        size: bytesPerRow * height,
+        usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
+      })
+      const encoder = device.createCommandEncoder()
+      encoder.copyTextureToBuffer({ texture: dest.texture }, { buffer, bytesPerRow }, size)
+      this.submit([encoder.finish()])
+      buffer.mapAsync(GPUMapMode.READ).then(() => {
+        const data = new Float16Array(buffer.getMappedRange())
+        let peak = 0
+        for (let y = 0; y < height; y++) {
+          for (let x = 0, i = (y * bytesPerRow) / 2; x < width; x++, i += 4) {
+            peak = Math.max(peak, data[i], data[i + 1], data[i + 2])
+            if (data[i + 3] !== 1) throw Error('Transparent output pixel')
+          }
+        }
+        buffer.unmap()
+        buffer.destroy()
+        window.highlights.push({ width, height, peak })
+      })
+    }
+  })
+  const wait = (fn) => page.waitForFunction(fn, null, { polling: 100, timeout: 30000 })
+  const checkSDR = async () => {
+    await wait(() => document.querySelectorAll('canvas').length === 1)
+    assert.equal(
+      await page.evaluate(() => {
+        const gl = document.querySelector('canvas').getContext('webgl2')
+        return gl.getParameter(gl.RED_BITS)
+      }),
+      8,
+    )
+  }
+  if (process.env.OFFLINE) {
+    await page.context().setOffline(true)
+    await page.goto(new URL('../release/Mac-Cafe.html', import.meta.url).href, { timeout: 90000 })
+  } else await page.goto(process.env.URL || 'http://localhost:5174/', { timeout: 90000 })
+  await page.waitForFunction(() => window.ready, null, { timeout: 90000 })
+  assert.deepEqual(errors, [])
+  await wait(() => window.highlights.length === 1)
+  await page.evaluate(() => {
+    window.readNext = true
+  })
+  await page.setViewportSize({ width: 1320, height: 848 })
+  await wait(() => window.highlights.length === 2)
+  await page.evaluate(() => {
+    const canvas = document.querySelector('canvas')
+    const ext = canvas.getContext('webgl2').getExtension('WEBGL_lose_context')
+    canvas.addEventListener(
+      'webglcontextlost',
+      () => {
+        window.readNext = true
+        setTimeout(() => ext.restoreContext(), 100)
+      },
+      { once: true },
+    )
+    ext.loseContext()
+  })
+  await wait(() => window.highlights.length === 3)
+  await page.evaluate(() => window.setHDR(false))
+  await checkSDR()
+  await page.evaluate(() => {
+    window.readNext = true
+    window.setHDR(true)
+  })
+  await wait(() => window.highlights.length === 4)
+  const samples = await page.evaluate(() => window.highlights)
+  for (const { peak } of samples) assert(Number.isFinite(peak) && peak > 1, 'expected HDR whites')
+  assert.deepEqual(
+    samples.map(({ width, height }) => [width, height]),
+    [
+      [1152, 720],
+      [1320, 848],
+      [1320, 848],
+      [1320, 848],
+    ],
+  )
+  await page.evaluate(() => window.testDevice.destroy())
+  await checkSDR()
+  assert.deepEqual(errors, [])
+  console.log('HDR output with emulated display capability, resize and device recovery passed', samples)
+} finally {
+  await browser.close()
+}

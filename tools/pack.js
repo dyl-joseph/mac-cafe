@@ -33,7 +33,7 @@ function palette(room) {
         sources.set(t.source, t.name || images.length)
         if (!t.name) images.push(chart(t.image))
       }
-      const { wrapS, wrapT, repeat, flipY, colorSpace, anisotropy } = t
+      const { wrapS, wrapT, repeat, flipY, colorSpace, anisotropy, format } = t
       meta.textures[t.uuid] = { uuid: String(textures.length) }
       textures.push({
         name: sources.get(t.source),
@@ -43,6 +43,7 @@ function palette(room) {
         flipY,
         colorSpace,
         anisotropy,
+        format,
       })
     }
     const { metadata, uuid, ...json } = material.toJSON(meta)
@@ -65,25 +66,23 @@ function simplify({ geometry, material, userData }, gi) {
     attributes[6 * i + 5] = gi[offset + 3 * i + 1] / 165
   }
 
-  function reduce(source, ratio, error, flags) {
-    const target = 3 * Math.floor((indices.length * ratio) / 3)
-    if (fixed || source.length <= target) return source
-    const [out] = simplifier.simplifyWithAttributes(
-      source,
-      position.array,
-      3,
-      attributes,
-      6,
-      [0.011, 0.011, 0.011, 0.009, 0.009, 0.095],
-      null,
-      target,
-      error,
-      flags,
-    )
-    return out.length ? out : source
-  }
-  const high = reduce(indices, ground || wall ? 0.4 : 0.66, 0.00058, ['ErrorAbsolute'])
-  const low = wall ? high : reduce(high, ground ? 0.2 : 0.28, 0.00215, ['ErrorAbsolute', 'Permissive'])
+  const ratio = ground || wall ? 0.4 : 0.66
+  const target = 3 * Math.floor((indices.length * ratio) / 3)
+  const [reduced] = fixed
+    ? [indices]
+    : simplifier.simplifyWithAttributes(
+        indices,
+        position.array,
+        3,
+        attributes,
+        6,
+        [0.011, 0.011, 0.011, 0.009, 0.009, 0.095],
+        null,
+        target,
+        0.00058,
+        ['ErrorAbsolute'],
+      )
+  const high = reduced.length ? reduced : indices
   const [remap, count] = encoder.reorderMesh(high, true, true)
   const positions = new Float32Array(count * 3),
     coords = new Float32Array(count * 2)
@@ -99,32 +98,30 @@ function simplify({ geometry, material, userData }, gi) {
       bounce[4 * dst + c] = gi[offset + 3 * i + c]
     }
   }
+  const mapped = Object.values(material).some((t) => t?.isTexture)
   const streams = [
     encoder.encodeVertexBuffer(
       encoder.encodeFilterExp(positions, count, 12, 20, 'SharedComponent'),
       count,
       12,
     ),
-    encoder.encodeVertexBuffer(encoder.encodeFilterExp(coords, count, 8, 16, 'SharedComponent'), count, 8),
+    mapped
+      ? encoder.encodeVertexBuffer(
+          encoder.encodeFilterExp(coords, count, 8, 16, 'SharedComponent'),
+          count,
+          8,
+        )
+      : new Uint8Array(),
     encoder.encodeVertexBuffer(new Uint8Array(normals.buffer), count, 4),
     encoder.encodeVertexBuffer(bounce, count, 4),
     encoder.encodeIndexBuffer(high, high.length, 4),
   ]
-  const moving = low.length < high.length * 0.86 ? low.length : 0
-  if (moving)
-    streams.push(
-      encoder.encodeIndexBuffer(
-        low.map((i) => remap[i]),
-        moving,
-        4,
-      ),
-    )
-  return { streams, count, indices: high.length, moving }
+  return { streams, count, indices: high.length }
 }
 
 const [response] = await Promise.all([fetch('/gi.bin'), encoder.ready, simplifier.ready])
 const gi = new Uint8Array(await response.arrayBuffer())
-const { room, count, walls } = interior()
+const { room, count, walls, support, patches } = interior()
 if (gi.length !== count * 3) throw Error('Rebake lighting before packing the room')
 const { materials, textures, images } = palette(room)
 const parts = await Promise.all(images)
@@ -134,7 +131,9 @@ const meshes = room.children.map((o, i) => {
   parts.push(...streams)
   return { ...header, material: materials[i], sizes: streams.map((bytes) => bytes.length) }
 })
-const header = new TextEncoder().encode(JSON.stringify({ walls, textures, imageSizes, meshes }))
+const header = new TextEncoder().encode(
+  JSON.stringify({ sourceVertices: count, walls, support, patches, textures, imageSizes, meshes }),
+)
 const length = new DataView(new ArrayBuffer(4))
 length.setUint32(0, header.length, true)
 const bytes = new Uint8Array(await new Blob([length, header, ...parts]).arrayBuffer())

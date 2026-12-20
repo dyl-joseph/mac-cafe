@@ -32,6 +32,8 @@ canvas,
   height: 100%;
 }
 canvas {
+  transform-origin: 0 0;
+  transform: var(--coverage, none);
   cursor: grab;
   touch-action: none;
 }

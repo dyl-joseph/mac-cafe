@@ -1,3 +1,4 @@
+import { footprint } from './contact.js'
 import * as T from 'three'
 import { floorHeight } from './floor.js'
 import { wood } from './kit.js'
@@ -107,7 +108,7 @@ function weave(type) {
     sheenColor: seat ? 0xaeaeb5 : 0xadae8b,
     sheenRoughness: seat ? 0.78 : 0.86,
     specularIntensity: 0.41,
-    userData: { albedo: seat ? [0.15, 0.165, 0.204] : [0.215, 0.275, 0.17] },
+    userData: { finish: 'fabric', albedo: seat ? [0.15, 0.165, 0.204] : [0.215, 0.275, 0.17] },
   })
 }
 
@@ -277,7 +278,8 @@ function bolster(w, h, d, r, type, offset) {
   for (const sign of sides) {
     const ring = profile(r)
     const start = p.length / 3
-    const scales = soft ? [1, 0.63, 0.28] : [1, 0.52]
+    const edge = sign < 0 ? 0 : (cuts.length - 1) * (count + 1)
+    const scales = soft ? [0.63, 0.28] : [0.52]
     for (const scale of scales) {
       for (const [y, z] of ring) {
         point(hx * sign, y * scale, z * scale)
@@ -289,16 +291,36 @@ function bolster(w, h, d, r, type, offset) {
     uv.push(0.52, offset)
     const face = (a, b, c) => (sign > 0 ? idx.push(a, c, b) : idx.push(a, b, c))
     for (let i = 0; i < count; i++) {
-      let a = start + i,
-        b = start + ((i + 1) % count)
-      for (let j = 0; j < scales.length - 1; j++, a += count, b += count) {
-        face(a, b, a + count)
-        face(a + count, b, b + count)
+      const next = (i + 1) % count
+      const inward = Math.hypot(...ring[i]) < Math.hypot(...ring[next])
+      let a = edge + i,
+        b = a + 1
+      for (let j = 0; j < scales.length; j++) {
+        const c = start + j * count + i,
+          d = start + j * count + next
+        if (inward) {
+          face(a, b, d)
+          face(a, d, c)
+        } else {
+          face(a, b, c)
+          face(c, b, d)
+        }
+        a = c
+        b = d
       }
       face(a, b, center)
     }
   }
-  return geometry(p, uv, idx)
+  const g = geometry(p, uv, idx)
+  const n = g.attributes.normal
+  const sum = new T.Vector3(),
+    end = new T.Vector3()
+  for (let i = 0; i < cuts.length * (count + 1); i += count + 1) {
+    sum.fromBufferAttribute(n, i).add(end.fromBufferAttribute(n, i + count)).normalize()
+    n.setXYZ(i, sum.x, sum.y, sum.z)
+    n.setXYZ(i + count, sum.x, sum.y, sum.z)
+  }
+  return g
 }
 
 // A hardwood edge band and a slightly eased edge on the laminated top.
@@ -342,12 +364,13 @@ export function lounge(scene, block) {
   const cloth = weave('moss')
   const cushion = weave('seat')
   const oak = wood(0xf7bd72)
+  oak.userData.finish = 'lacquer'
   oak.roughness = 0.41
   const foot = standard(0x262429, 0.62)
   const nickel = standard(0x8d8984, 0.36, 0.57)
   const rand = randomStream(724)
-  const ring = new T.CylinderGeometry(0.033, 0.033, 0.038, 10)
-  const pad = new T.CylinderGeometry(0.036, 0.032, 0.024, 10)
+  const ring = new T.CylinderGeometry(0.033, 0.033, 0.038, 20)
+  const pad = new T.CylinderGeometry(0.036, 0.032, 0.024, 20)
   const tabletop = 0.431
   const loungeChair = (x, z, a, tableWidth = 0, d = 0.78) => {
     const w = tableWidth || 0.745
@@ -396,6 +419,7 @@ export function lounge(scene, block) {
       for (const end of sides) {
         const u = side * (w / 2 - 0.08),
           v = end * (d / 2 - 0.08)
+        footprint(base, u, 0, v, 0.065)
         mesh(base, pad, foot, u, 0.012, v)
         mesh(base, ring, nickel, u, 0.043, v)
       }
@@ -459,6 +483,7 @@ export function lounge(scene, block) {
 
   // Turned stainless bottle, enamel body, exposed collar and ribbed screw cap.
   const flask = add(bottleStand, new T.Group(), 0.028, tabletop, -0.056, -0.22)
+  footprint(flask, 0, 0, 0, 0.074)
   const enamel = standard(0x295154, 0.39, 0.22)
   function turned(material, profile) {
     mesh(
@@ -973,6 +998,7 @@ function studyProps(study, books, h, paper, black, nickel) {
   const navy = standard(0x163847)
   function volume(parent, i, x, y, z, angle) {
     const group = add(parent, new T.Group(), x, y, z, angle)
+    if (y === h) footprint(group, 0, 0, 0, 0.215, 0.274, 0.003)
     const thick = i === 2 ? 0.007 : 0.046
     box(group, paper, 0.21, thick - 0.002, 0.268, 0, thick / 2, 0)
     box(group, navy, 0.215, 0.002, 0.274, 0, 0.001, 0)
@@ -984,6 +1010,7 @@ function studyProps(study, books, h, paper, black, nickel) {
   }
   function pencil(parent, x, z, angle) {
     const holder = add(parent, new T.Group(), x, h + 0.004, z, angle)
+    footprint(holder, 0, -0.004, 0.006, 0.008, 0.155, 0.004)
     const segment = (color, r1, r2, y, l) => {
       const bar = mesh(holder, new T.CylinderGeometry(r1, r2, l, 8), color, 0, 0, y)
       bar.rotation.x = PI / 2

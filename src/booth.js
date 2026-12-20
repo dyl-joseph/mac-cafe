@@ -23,6 +23,7 @@ import {
 const trim = mat(0x876849, 0.49, 0.26)
 const tape = mat(0xf4c74c, 0.61)
 const metal = mat(0x87847d, 0.38, 0.42)
+export const radioFace = -7.79
 
 function windowWall(p) {
   plaster(p, butter, -1.04, 1.125, [[-0.413, 1.307, 0.413, 1.903]])
@@ -273,28 +274,37 @@ function extinguisher(p) {
   plane(p, mat(0xffffff, 0.58, 0, { map: marker }), 0, 1.804, 0.007, 0.115, 0.331)
 }
 
+function boothWall(p, left, right, center, radio) {
+  const start = center - 0.457,
+    end = center + 0.457
+  plaster(p, butter, left, right, [[start, 0, end, 2.054]])
+  for (const [a, b] of [
+    [left, start],
+    [end, right],
+  ]) {
+    box(p, rubber, (a + b) / 2, 0.052, 0.006, b - a, 0.104, 0.012)
+  }
+  door(group(p, center, 0, 0), radio)
+}
+
 export function booth(p, block) {
   const z = -8.55
   windowWall(group(p, 5.835, 0, -9.94, -Math.PI / 2))
   speakerCables(group(p, 5.835, 0, z, -Math.PI / 2))
-  block(5.76, z, 0.15, 0.42)
+  block(5.76, z, 0.15, 0.42, true)
   const wall = group(p, 0, 0, z)
-  plaster(wall, butter, 6.1, 10.98, [
-    [6.603, 0, 7.517, 2.054],
-    [9.403, 0, 10.317, 2.054],
-  ])
-  for (let [left, right] of [
-    [6.1, 6.603],
-    [7.517, 9.403],
-    [10.317, 10.98],
-  ]) {
-    box(wall, rubber, (left + right) / 2, 0.052, 0.006, right - left, 0.104, 0.012)
-  }
-  door(group(wall, 7.06, 0, 0), false)
-  door(group(wall, 9.86, 0, 0), true)
-  extinguisher(group(wall, 9.211, 0, 0))
-  block(8.38, -9.75, 5.2, 2.46)
-  block(9.211, z + 0.094, 0.221, 0.188)
+  const corner = 8.91,
+    projection = radioFace - z
+  const radio = group(p, 0, 0, radioFace)
+  const side = group(p, corner, 0, z, -Math.PI / 2)
+  boothWall(wall, 6.1, corner, 7.06, false)
+  plaster(side, butter, 0, projection, [])
+  box(side, rubber, projection / 2 + 0.006, 0.052, 0.006, projection + 0.012, 0.104, 0.012)
+  boothWall(radio, corner, 10.98, 9.86, true)
+  extinguisher(group(radio, 9.211, 0, 0))
+  block(8.38, -9.75, 5.2, 2.46, true)
+  block((corner + 10.98) / 2, (z + radioFace) / 2, 10.98 - corner, projection + 0.06, true)
+  block(9.211, radioFace + 0.099, 0.221, 0.198)
   for (const [x, loaded] of [
     [7.9, false],
     [8.518, true],

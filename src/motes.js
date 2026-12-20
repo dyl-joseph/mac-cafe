@@ -3,7 +3,7 @@ import * as T from 'three'
 // Micrometre-scale dust is only visible when it scatters light toward the lens.
 // Distribute particles in the shafts, retaining their identities as the camera
 // moves. The drifting positions are reprojected onto the exterior light mask.
-export function motes(scene, camera, breeze) {
+export function motes(scene, breeze) {
   let seed = 18891
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   const coords = []
@@ -62,6 +62,5 @@ export function motes(scene, camera, breeze) {
   }
   // Keep faint particles out of the floor and lighting captures.
   dust.layers.set(1)
-  camera.layers.enable(1)
   scene.add(dust)
 }

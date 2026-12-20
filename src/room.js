@@ -2,17 +2,21 @@ import * as T from 'three'
 import { MeshoptDecoder } from 'meshoptimizer/decoder'
 import { fileTexture, full, roomMesh } from './kit.js'
 
+function discard() {
+  this.array = null
+}
+
 function indices(bytes, count, vertices) {
   const array = vertices <= 65535 ? new Uint16Array(count) : new Uint32Array(count)
   MeshoptDecoder.decodeIndexBuffer(new Uint8Array(array.buffer), count, array.BYTES_PER_ELEMENT, bytes)
   return new T.BufferAttribute(array, 1)
 }
 
-async function sourceRoom(bake) {
+async function sourceRoom() {
   const { interior } = await import('./interior.js')
   const model = interior()
   const gi = new Uint8Array(
-    await (await fetch(window.macAssets?.['/gi.bin'] || '/gi.bin?rev=6')).arrayBuffer(),
+    await (await fetch(window.macAssets?.['/gi.bin'] || '/gi.bin?rev=8')).arrayBuffer(),
   )
   if (gi.length !== 3 * model.count) throw Error('Rebake lighting for updated mesh')
   for (const o of model.room.children) {
@@ -20,30 +24,13 @@ async function sourceRoom(bake) {
     const rgb = gi.subarray(start, start + 3 * o.geometry.attributes.position.count)
     o.geometry.setAttribute('indirect', new T.BufferAttribute(rgb, 3, true))
   }
-  if (bake) return model
-  const bytes = await (await fetch(window.macAssets?.['/motion.bin'] || '/motion.bin?rev=6')).arrayBuffer()
-  const data = new DataView(bytes)
-  let start = 0
-  for (const o of model.room.children) {
-    const count = data.getUint32(start, true),
-      size = data.getUint32(start + 4, true)
-    const { geometry: g, material: m } = o
-    if (!m.transparent && !m.userData.keepDetail && m.userData.finish !== 'wall' && count < g.index.count) {
-      o.userData.moving = indices(
-        new Uint8Array(bytes, start + 8, size),
-        count,
-        g.attributes.position.count,
-      )
-    }
-    start += 8 + size
-  }
   return model
 }
 
-export async function loadRoom(bake) {
+export async function loadRoom(canvas) {
   await MeshoptDecoder.ready
-  if (full) return sourceRoom(bake)
-  const response = await fetch(window.macAssets?.['/room.bin'] || '/room.bin')
+  if (full) return sourceRoom()
+  const response = await fetch(window.macAssets?.['/room.bin'] || '/room.bin?rev=8')
   if (!response.ok) throw Error('Unable to load the room')
   const data = await response.arrayBuffer()
   let at = 4
@@ -53,7 +40,9 @@ export async function loadRoom(bake) {
     return bytes
   }
   const header = read(new DataView(data).getUint32(0, true))
-  const { walls, textures, imageSizes, meshes } = JSON.parse(new TextDecoder().decode(header))
+  const { walls, support, patches, textures, imageSizes, meshes } = JSON.parse(
+    new TextDecoder().decode(header),
+  )
   const loader = new T.TextureLoader()
   const images = imageSizes.map((n) => {
     const url = URL.createObjectURL(new Blob([read(n)], { type: 'image/webp' }))
@@ -71,31 +60,42 @@ export async function loadRoom(bake) {
   const room = new T.Group()
   let vertices = 0,
     tri = 0
-  for (const { count, material, indices: detail, moving, sizes } of meshes) {
-    const g = new T.BufferGeometry()
-    function unpack(name, Type, stride, i) {
-      const bytes = new Uint8Array(count * stride * Type.BYTES_PER_ELEMENT)
-      const packed = Type === Float32Array
-      MeshoptDecoder.decodeVertexBuffer(
-        bytes,
-        count,
-        stride * Type.BYTES_PER_ELEMENT,
-        read(sizes[i]),
-        packed ? 'EXPONENTIAL' : 'NONE',
-      )
-      g.setAttribute(name, new T.BufferAttribute(new Type(bytes.buffer), stride, !packed))
-    }
-    unpack('position', Float32Array, 3, 0)
-    unpack('uv', Float32Array, 2, 1)
-    unpack('normal', Int8Array, 4, 2)
-    unpack('indirect', Uint8Array, 4, 3)
-    g.setIndex(indices(read(sizes[4]), detail, count))
-    const o = roomMesh(g, materials.parse(material))
-    if (moving) o.userData.moving = indices(read(sizes[5]), moving, count)
+  for (const { count, material, indices } of meshes) {
+    room.add(roomMesh(new T.BufferGeometry(), materials.parse(material)))
     vertices += count
-    tri += detail / 3
-    room.add(o)
+    tri += indices / 3
   }
+
+  const start = at
+  function populate() {
+    at = start
+    for (const [i, { count, indices: detail, sizes }] of meshes.entries()) {
+      const g = room.children[i].geometry
+      function unpack(name, Type, stride, slot) {
+        const bytes = new Uint8Array(count * stride * Type.BYTES_PER_ELEMENT)
+        const packed = Type === Float32Array
+        MeshoptDecoder.decodeVertexBuffer(
+          bytes,
+          count,
+          stride * Type.BYTES_PER_ELEMENT,
+          read(sizes[slot]),
+          packed ? 'EXPONENTIAL' : 'NONE',
+        )
+        g.setAttribute(
+          name,
+          new T.BufferAttribute(new Type(bytes.buffer), stride, !packed).onUpload(discard),
+        )
+      }
+      unpack('position', Float32Array, 3, 0)
+      if (sizes[1]) unpack('uv', Float32Array, 2, 1)
+      unpack('normal', Int8Array, 4, 2)
+      unpack('indirect', Uint8Array, 4, 3)
+      g.setIndex(indices(read(sizes[4]), detail, count).onUpload(discard))
+      if (!g.boundingSphere) g.computeBoundingSphere()
+    }
+  }
+  populate()
+  canvas?.addEventListener('webglcontextrestored', populate)
   console.log('interior', vertices, tri, meshes.length)
-  return { room, count: vertices, tri, walls }
+  return { room, count: vertices, tri, walls, support, patches }
 }

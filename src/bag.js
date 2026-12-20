@@ -1,3 +1,4 @@
+import { footprint } from './contact.js'
 import * as T from 'three'
 import { box, canvas, group, mat, mesh } from './kit.js'
 
@@ -72,6 +73,7 @@ function strap(p, m, width, thick, pts, axis) {
 
 function bottle(scene) {
   const flask = group(scene, -1.685, 0.431, -1.435, -0.55)
+  footprint(flask, 0, 0, 0, 0.078)
   const steel = mat(0xbabec0, 0.25, 0.78),
     lid = mat(0x29282a, 0.37),
     seal = mat(0x15161a, 0.65)
@@ -170,10 +172,11 @@ function bottle(scene) {
 // Local +Z is the face of the pack. Its body shears backward against the seat.
 export function bag(scene, block) {
   const p = group(scene, -0.685, 0, -2.481, 2.92)
+  footprint(p, 0, 0, 0.01, 0.253, 0.159, 0.064)
   block(-0.685, -2.481, 0.373, 0.337)
   bottle(scene)
   const map = cloth()
-  const fabric = (color) => mat(color, 0.89, 0, { map, bumpMap: map, bumpScale: 0.00052 })
+  const fabric = (color) => mat(color, 0.89, 0, { map, bumpMap: map, bumpScale: 0.00052, userData: { finish: 'fabric' } })
   const indigo = fabric(0x355171),
     blue = fabric(0x486480),
     binding = fabric(0x19283d)

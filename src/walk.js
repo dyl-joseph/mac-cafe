@@ -1,10 +1,12 @@
 import * as T from 'three'
 import { audio } from './audio.js'
 import { floorHeight, isCarpet } from './floor.js'
+import { bounds, ceilingHeight, minHeight, terrain } from './support.js'
 
 const clamp = T.MathUtils.clamp,
   damp = T.MathUtils.damp
 const gravity = 9.81
+const headroom = 0.16
 const pitchLimit = 1.42
 const movementKeys = new Set([
   'KeyW',
@@ -24,38 +26,50 @@ const $ = (id) => document.getElementById(id)
 
 // Sliding circle versus static floor plan. Small fixed substeps keep thin
 // obstacles solid even if a browser throttles requestAnimationFrame.
-export function travel(state, walls, dx, dz) {
+export function travel(state, walls, dx, dz, field, headY) {
   let x = state.x + dx,
     z = state.z + dz
   const radius = 0.222
+  const marginSquared = radius * radius - 1e-10
+  const onFloor = !field || state.feet <= floorHeight(state.x, state.z)
   for (let pass = 0; pass < 14; pass++) {
     let adjusted = false
-    for (const [x0, z0, x1, z1] of walls) {
+    for (const [x0, z0, x1, z1, permanent] of walls) {
+      if (!permanent && !onFloor) continue
       const u = x - clamp(x, x0, x1),
         v = z - clamp(z, z0, z1)
       const dist = u * u + v * v
-      if (dist === 0) return
-      if (dist < radius * radius - 1e-10) {
+      if (dist < marginSquared) {
+        if (field && !permanent) {
+          const du = state.x - clamp(state.x, x0, x1),
+            dv = state.z - clamp(state.z, z0, z1)
+          const alreadyInsideMargin = du * du + dv * dv < marginSquared
+          if (alreadyInsideMargin) continue
+        }
+        if (dist === 0) return
         adjusted = true
         const scale = radius / Math.sqrt(dist) - 1
         x += scale * u
         z += scale * v
       }
     }
-    const nx = clamp(x, -5.79, 10.67)
-    const nz = clamp(z, -10.58, 10.58)
-    if (!adjusted && x === nx && z === nz) break
-    x = nx
-    z = nz
-    // Avoid creeping between two close pieces of furniture when the
-    // overlapping collision circles have no viable sliding destination.
-    if (pass === 13) return
+    const nx = clamp(x, bounds.left, bounds.right)
+    const nz = clamp(z, bounds.back, bounds.front)
+    const contact = field?.contact(nx, nz, state.feet, state.vy === null, headY)
+    if (contact === null) break
+    if (!adjusted && x === nx && z === nz && !contact?.dx && !contact?.dz) {
+      state.x = nx
+      state.z = nz
+      return contact
+    }
+    x = nx + (contact?.dx ?? 0)
+    z = nz + (contact?.dz ?? 0)
   }
-  state.x = x
-  state.z = z
+  return field?.contact(state.x, state.z, state.feet, state.vy === null, headY)
 }
 
-export function walk(camera, canvas, walls, wake = () => {}) {
+export function walk(camera, canvas, walls, wake = () => {}, support) {
+  const field = support && terrain(support)
   const step = audio($('audio'))
   const pressed = new Set(),
     state = { x: 0, z: 0 }
@@ -63,10 +77,10 @@ export function walk(camera, canvas, walls, wake = () => {}) {
     pitch,
     tyaw,
     tpitch,
-    height,
+    offset,
+    roof,
     lean,
     velX,
-    velY,
     velZ,
     stride,
     sway,
@@ -90,27 +104,34 @@ export function walk(camera, canvas, walls, wake = () => {}) {
   }
   function placeAtSpawn() {
     const [x, y, z, a, b, c] = spawn
-    Object.assign(state, { x, z })
-    camera.position.set(x, y, z)
+    Object.assign(state, { x, z, feet: floorHeight(x, z), vy: null })
+    camera.position.set(x, y + state.feet, z)
     camera.lookAt(a, b, c)
     camera.rotation.reorder('YXZ')
     yaw = tyaw = camera.rotation.y
     pitch = tpitch = camera.rotation.x
-    height = y
-    velY = null
+    offset = 0
+    roof = ceilingHeight
     lean = velX = velZ = stride = sway = 0
     active = false
     if (!locked()) setMoving(false)
   }
   placeAtSpawn()
+  function eyeHeight(bob = 0) {
+    return Math.min(roof - headroom, spawn[1] + state.feet + offset + bob)
+  }
+  function crouch() {
+    return Math.min(0, (roof - headroom - state.feet - spawn[1] - 0.28) / 2)
+  }
   function reset() {
     placeAtSpawn()
     dirty = true
     wake()
   }
   function jump() {
-    if (velY !== null) return
-    velY = 2.75
+    if (state.vy !== null) return
+    const rise = Math.max(1.1, field?.rise(state.x, state.z, state.feet) ?? 0)
+    state.vy = Math.sqrt(2 * gravity * rise)
     wake()
   }
   function moveView(x, y, s) {
@@ -270,8 +291,8 @@ export function walk(camera, canvas, walls, wake = () => {}) {
       tyaw = yaw
       tpitch = pitch
       velX = velZ = sway = lean = 0
-      if (velY === null) height = spawn[1] + floorHeight(state.x, state.z)
-      camera.position.set(state.x, height, state.z)
+      offset = crouch()
+      camera.position.set(state.x, eyeHeight(), state.z)
       camera.rotation.set(pitch, yaw, 0, 'YXZ')
       dirty = false
     },
@@ -286,7 +307,7 @@ export function walk(camera, canvas, walls, wake = () => {}) {
         side !== 0 ||
         (tilt !== 0 && tpitch !== -tilt * pitchLimit) ||
         Math.abs(tyaw - yaw) + Math.abs(tpitch - pitch) > 0.00005
-      const moving = lateral || forward || turning || velY !== null
+      const moving = lateral || forward || turning || state.vy !== null
       if (moving && !active) {
         if (document.activeElement?.matches('nav button, nav select')) document.activeElement.blur()
         setMoving(true)
@@ -303,7 +324,7 @@ export function walk(camera, canvas, walls, wake = () => {}) {
         Math.abs(lean) < 0.0001
       )
         return false
-      let redraw = dirty || turning || velY !== null || dt === 0
+      let redraw = dirty || turning || state.vy !== null || dt === 0
       dirty = false
       let left = dt
       while (left > 0) {
@@ -320,29 +341,39 @@ export function walk(camera, canvas, walls, wake = () => {}) {
         velX = damp(velX, targetX, 13, d)
         velZ = damp(velZ, targetZ, 13, d)
         const { x, z } = state
-        travel(state, walls, velX * d, velZ * d)
+        const surface = travel(state, walls, velX * d, velZ * d, field, eyeHeight() + headroom)
         const dist = Math.hypot(state.x - x, state.z - z)
-        const standing = spawn[1] + floorHeight(state.x, state.z)
+        const ground = surface?.ground ?? floorHeight(state.x, state.z)
+        roof = surface?.roof ?? ceilingHeight
         let footfall = false
-        if (velY === null) {
-          height = damp(height, standing, 15, d)
-          if (Math.abs(height - standing) < 0.00001) height = standing
+        const stepDown = state.feet === floorHeight(x, z) ? 0.14 : 0.06
+        if (state.vy === null && state.feet - ground > stepDown) state.vy = 0
+        if (state.vy === null) {
+          offset += state.feet - ground
+          state.feet = ground
           const prior = stride
           stride += (dist * Math.PI) / (running ? 0.91 : 0.82)
           footfall = Math.floor(prior / Math.PI) !== Math.floor(stride / Math.PI)
         } else {
-          const next = height + (velY - 0.5 * gravity * d) * d
-          velY -= gravity * d
-          if (velY <= 0 && next <= standing) {
-            height = Math.min(height, standing)
-            velY = null
+          const next = state.feet + (state.vy - 0.5 * gravity * d) * d
+          state.vy -= gravity * d
+          if (next >= roof - minHeight) {
+            state.feet = roof - minHeight
+            state.vy = 0
+          } else if (state.vy <= 0 && next <= ground) {
+            offset += Math.min(0, state.feet - ground)
+            state.feet = ground
+            state.vy = null
             stride = 0
             footfall = true
-          } else height = next
+          } else state.feet = next
         }
-        dirty = velY === null && height !== standing
-        if (footfall) step(!isCarpet(state.x, state.z), !!running)
-        sway = damp(sway, velY === null ? dist / d / 2.05 : 0, 11, d)
+        const target = crouch()
+        offset = damp(offset, target, 15, d)
+        if (Math.abs(offset - target) < 0.00001) offset = target
+        dirty = offset !== target
+        if (footfall) step(ground > 0 || !isCarpet(state.x, state.z), !!running)
+        sway = damp(sway, state.vy === null ? dist / d / 2.05 : 0, 11, d)
         const targetLean = clamp((tyaw - yaw) * 0.11 - lateral * 0.019, -0.055, 0.055)
         lean = damp(lean, targetLean, 9, d)
         redraw ||=
@@ -356,7 +387,7 @@ export function walk(camera, canvas, walls, wake = () => {}) {
       const w = 0.026 * k * Math.sin(stride)
       camera.position.set(
         state.x + w * Math.cos(yaw),
-        height + k * (0.026 * Math.sin(stride * 2 - 0.7) + 0.006 * Math.sin(stride * 3)),
+        eyeHeight(k * (0.026 * Math.sin(stride * 2 - 0.7) + 0.006 * Math.sin(stride * 3))),
         state.z - w * Math.sin(yaw),
       )
       camera.rotation.set(
@@ -365,7 +396,7 @@ export function walk(camera, canvas, walls, wake = () => {}) {
         roll + 0.013 * k * Math.sin(stride - 0.4),
         'YXZ',
       )
-      return redraw || dirty
+      return redraw || dirty || state.vy !== null
     },
   }
 }

@@ -26,14 +26,15 @@ import {
 } from './fixtures.js'
 import { aisleX, stage } from './floor.js'
 import { board, column } from './millwork.js'
-import { booth } from './booth.js'
+import { booth, radioFace } from './booth.js'
 import { iceMachine } from './ice.js'
 
 const PI = Math.PI
 const wallX = 10.98,
   end = 10.98
-const entrance = 6.54,
-  span = 2.88
+const entrance = 9.15,
+  span = 2.88,
+  sideDoor = 10.23
 const clear = mat(0xb6c3bd, 0.071, 0.35, {
   transparent: true,
   opacity: 0.235,
@@ -41,13 +42,16 @@ const clear = mat(0xb6c3bd, 0.071, 0.35, {
   side: T.DoubleSide,
 })
 clear.userData.finish = 'glazing'
-const doorframe = wood(0x855738)
-const leaf = wood(0xe3aa73)
+const doorframe = wood(0x744c38)
+const leaf = wood(0xa6765d)
+const pull = mat(0xc3b5a1, 0.235, 0.72)
+pull.userData.finish = 'pull'
+leaf.bumpScale = 0.000105
 leaf.userData.finish = 'veneer'
 leaf.userData.keepDetail = true
 
 function clock(p) {
-  const a = group(p, 8.88, 2.59, 0.052)
+  const a = group(p, 2.23, 2.79, 0.046)
   stud(a, black, 0, 0, 0, 0.169, 0.091, 42)
   stud(a, steel, 0, 0, 0.05, 0.162, 0.02, 42)
   const map = canvas(384, 384, (c) => {
@@ -112,8 +116,28 @@ function lobby(p) {
     const recess = group(a, offset, 0, 0)
     for (const i of [-1, 1]) box(recess, bronze, 0.542 * i, 1.07, -0.33, 0.067, 2.14, 0.67)
     box(recess, s > 0 ? teal : rubber, 0, 1.099, -0.659, 1.123, 2.2, 0.06)
-    box(recess, rubber, 0, 2.17, -0.33, 1.05, 0.06, 0.67)
+    box(recess, rubber, 0, 2.176, -0.33, 1.05, 0.06, 0.67)
     box(recess, oak, 0, -0.024, -0.38, 1.05, 0.044, 0.54)
+    if (s < 0) {
+      const notices = group(a, 0.6, 1.78, 0.023)
+      box(notices, edge, 0, 0, 0, 2.16, 1.08, 0.046)
+      box(notices, ivory, 0, 0, 0.023, 2.112, 1.032, 0.009)
+      for (const [x, y, angle, color] of [
+        [-0.78, 0.18, -0.018, teal],
+        [-0.41, -0.09, 0.074, matte],
+        [-0.05, 0.21, 0.008, bronze],
+        [0.34, 0.075, -0.036, alarm],
+        [0.77, 0.17, -0.085, teal],
+        [0.68, -0.24, 0.041, bronze],
+      ]) {
+        const paper = group(notices, x, y, 0.03)
+        paper.rotation.z = angle
+        box(paper, white, 0, 0, 0, 0.264, 0.349, 0.003)
+        box(paper, color, 0, 0.078, 0.002, 0.222, 0.102, 0.002)
+        for (let i = 0; i < 5; i++) box(paper, matte, 0, -0.008 - i * 0.018, 0.002, 0.218, 0.006, 0.002)
+        stud(paper, bronze, 0, 0.158, 0.004, 0.006, 0.007)
+      }
+    }
   }
   for (const z of [-1.02, -3.07]) {
     box(p, porcelain, 0, 2.845, z, 1.24, 0.07, 0.34)
@@ -125,102 +149,126 @@ function lobby(p) {
   box(p, wood(0xc6905f, 1.2, 2.4), 0, -0.046, -2.045, 3.2, 0.09, 4.15)
 }
 
+function veneer(p, i, y, w, h, glazed = false) {
+  const g = new T.BoxGeometry(w, h, 0.056, glazed ? 34 : 13, glazed ? 77 : 29, 1)
+  const { position, uv } = g.attributes
+  if (glazed) {
+    const insidePane = (j) =>
+      Math.abs(position.getX(j)) < 0.31 && Math.abs(position.getY(j) + y - 1.541) < 0.31
+    const indices = g.index.array
+    const frame = []
+    for (let j = 0; j < indices.length; j += 3) {
+      const a = indices[j],
+        b = indices[j + 1],
+        c = indices[j + 2]
+      if (!(insidePane(a) && insidePane(b) && insidePane(c))) frame.push(a, b, c)
+    }
+    g.setIndex(frame)
+    g.clearGroups()
+  }
+  const grainStart = [0.31, 0.07, 0.64, 0.53][i + 1]
+  for (let j = 0; j < uv.count; j++) {
+    const along = (position.getY(j) + y) * (0.354 + 0.019 * i)
+    const across = position.getX(j) * 0.61 + i * 0.305
+    uv.setXY(j, grainStart + along, across)
+  }
+  mesh(p, g, leaf, 0, y, -0.006)
+}
+
 function entryDoor(p, i) {
   const a = group(p, i * 0.96, 0, 0)
   const hinge = i === -1 ? -1 : 1
-  const grainStart = [0.31, 0.07, 0.64][i + 1]
-  function veneer(x, y, w, h) {
-    const g = new T.BoxGeometry(w, h, 0.056, Math.ceil(w / 0.074), Math.ceil(h / 0.074), 1)
-    const { position, uv } = g.attributes
-    for (let j = 0; j < uv.count; j++) {
-      const along = (position.getY(j) + y) * (0.392 + 0.019 * i)
-      const across = (position.getX(j) + x) * 0.439 + i * 0.305
-      uv.setXY(j, grainStart + along, across)
-    }
-    mesh(a, g, leaf, x, y, -0.006)
-  }
-  veneer(0, 0.629, 0.936, 1.212)
-  veneer(0, 1.965, 0.936, 0.3)
+  veneer(a, i, 1.0695, 0.947, 2.091, true)
   for (const side of [-1, 1]) {
-    veneer(side * 0.379, 1.525, 0.178, 0.58)
-    box(a, edge, 0.293 * side, 1.525, 0.025, 0.03, 0.614, 0.021, 0.003)
-    box(a, edge, 0, 1.525 + side * 0.292, 0.025, 0.56, 0.03, 0.021, 0.003)
-    box(a, edge, 0.293 * side, 1.525, -0.037, 0.03, 0.614, 0.02, 0.003)
-    box(a, edge, 0, 1.525 + side * 0.292, -0.037, 0.56, 0.03, 0.02, 0.003)
-    box(a, bronze, 0.279 * side, 1.525, 0.013, 0.009, 0.552, 0.013)
-    box(a, bronze, 0, 1.525 + side * 0.277, 0.013, 0.558, 0.009, 0.013)
+    for (const z of [0.023, -0.035]) {
+      box(a, doorframe, 0.311 * side, 1.541, z, 0.018, 0.626, 0.015, 0.002)
+      box(a, doorframe, 0, 1.541 + side * 0.304, z, 0.604, 0.018, 0.015, 0.002)
+    }
+    box(a, bronze, 0.304 * side, 1.541, -0.006, 0.01, 0.584, 0.048)
+    box(a, bronze, 0, 1.541 + side * 0.299, -0.006, 0.618, 0.014, 0.048)
   }
-  plane(a, clear, 0, 1.525, 0.006, 0.573, 0.575)
+  plane(a, clear, 0, 1.541, -0.006, 0.607, 0.598)
   plane(a, clear, 0, 2.385, -0.032, 0.945, 0.41)
-  const hx = -hinge * 0.359
+  const hx = -hinge * 0.371
   for (const y of [0.265, 1.067, 1.9]) {
-    box(a, matte, 0.449 * hinge, y, 0.024, 0.04, 0.116, 0.006)
-    cylinder(a, steel, 0.472 * hinge, y, 0.03, 0.007, 0.125, 10)
+    box(a, matte, 0.437 * hinge, y, 0.024, 0.04, 0.116, 0.006)
+    cylinder(a, steel, 0.46 * hinge, y, 0.03, 0.007, 0.125, 10)
   }
   box(a, steel, hinge * 0.274, 2.041, 0.067, 0.303, 0.078, 0.084, 0.009)
   box(a, matte, hinge * 0.12, 2.102, 0.11, 0.248, 0.016, 0.022).rotation.y = hinge * 0.32
   box(a, matte, hinge * 0.083, 2.121, 0.091, 0.206, 0.015, 0.018).rotation.y = -hinge * 0.56
   cylinder(a, steel, hinge * 0.004, 2.111, 0.15, 0.016, 0.047)
-  const plate = new T.Shape().moveTo(0, 0.206).bezierCurveTo(0.2, 0.141, 0.2, -0.141, 0, -0.206).closePath()
+  const plate = new T.Shape()
+    .moveTo(0, 0.206)
+    .bezierCurveTo(0.2, 0.141, 0.2, -0.141, 0, -0.206)
+    .closePath()
   const shield = new T.ExtrudeGeometry(plate, {
     depth: 0.004,
     bevelSegments: 1,
     bevelSize: 0.0015,
     bevelThickness: 0.001,
   })
-  mesh(a, shield, steel, -hinge * 0.429, 0.966, hinge > 0 ? 0.024 : 0.028).rotation.y = hinge > 0 ? 0 : PI
+  mesh(a, shield, pull, -hinge * 0.429, 0.966, hinge > 0 ? 0.024 : 0.028).rotation.y = hinge > 0 ? 0 : PI
   for (const side of [-1, 1]) {
     const grip = group(a, hx, 0, side === 1 ? 0 : -0.012, side === 1 ? 0 : PI)
-    for (const y of [0.851, 1.081]) stud(grip, steel, 0, y, 0.034, 0.023, 0.013, 20)
+    const bend = side < 0 ? -hinge * 0.048 : 0
+    for (const y of [0.851, 1.081]) stud(grip, pull, 0, y, 0.03, 0.023, 0.018, 20)
     tube(
       grip,
-      steel,
+      pull,
       [
         [0, 0.851, 0.038],
-        [0, 0.851, 0.082],
-        [0, 0.874, 0.103],
-        [0, 1.058, 0.103],
-        [0, 1.081, 0.082],
+        [bend * 0.72, 0.851, 0.082],
+        [bend, 0.874, 0.103],
+        [bend, 1.058, 0.103],
+        [bend * 0.72, 1.081, 0.082],
         [0, 1.081, 0.038],
       ],
       0.013,
+      16,
     )
   }
   stud(a, steel, hx, 1.165, 0.027, 0.022, 0.014, 18)
   box(a, black, hx, 1.165, 0.035, 0.004, 0.016, 0.002)
 }
 
-function entry(p) {
-  const a = group(p, entrance, 0, 0)
+function entry(a) {
   lobby(a)
-  reveal(a, 0, -0.006, span - 0.012, 2.573, doorframe)
+  reveal(a, 0, 0.032, span, 2.575, doorframe)
   box(a, steel, 0, 0.003, -0.016, span, 0.006, 0.125)
   box(a, doorframe, 0, 2.157, -0.025, span, 0.076, 0.116)
+  box(a, rubber, 0, 2.117, -0.006, span, 0.006, 0.042)
+  box(a, doorframe, 0, 2.61, -0.037, span, 0.077, 0.073)
   for (const side of [-1, 1]) {
-    box(a, doorframe, side * 0.48, 2.384, -0.026, 0.042, 0.392, 0.093)
-    box(a, bronze, side * 0.48, 1.064, -0.017, 0.019, 2.119, 0.054)
-    box(a, bronze, side * 1.434, 1.064, -0.017, 0.018, 2.119, 0.054)
+    box(a, doorframe, side * 0.48, 2.384, -0.026, 0.046, 0.392, 0.093)
+    box(a, bronze, side * 0.48, 1.064, -0.014, 0.01, 2.119, 0.036)
+    box(a, rubber, side * 0.48, 1.064, -0.006, 0.014, 2.119, 0.024)
+    box(a, bronze, side * 1.43, 1.064, -0.017, 0.028, 2.119, 0.054)
+    box(a, doorframe, side * 1.445, 1.287, -0.037, 0.048, 2.574, 0.073)
   }
   for (const i of [-1, 0, 1]) entryDoor(a, i)
   box(a, butter, 0, 3.091, 0.08, 3.19, 0.912, 0.224)
 }
 
-function serviceDoor(p) {
-  const a = group(p, 3.96, 0, 0)
-  reveal(a, 0, 0.027, 0.944, 2.134, doorframe)
-  box(a, rubber, 0, 1.067, 0.012, 0.944, 2.134, 0.024)
-  const enamel = mat(0x9ca0a9, 0.49, 0.08, { bumpMap: tex('paint.jpg', 1, 2, false), bumpScale: 0.00029 })
-  mesh(a, easedBox(0.933, 2.118, 0.037, 0.003), enamel, 0, 1.07, 0.039)
-  stud(a, steel, -0.389, 1.011, 0.066, 0.04, 0.018, 26)
-  stud(a, matte, -0.389, 1.011, 0.097, 0.011, 0.047, 16)
-  box(a, steel, -0.327, 1.011, 0.122, 0.155, 0.021, 0.025, 0.008)
-  stud(a, steel, -0.389, 1.093, 0.062, 0.021, 0.012)
-  box(a, black, -0.389, 1.094, 0.07, 0.004, 0.016, 0.002)
+function serviceDoor(a) {
+  reveal(a, 0, 0.033, 0.944, 2.134, doorframe)
+  box(a, rubber, 0, 1.067, -0.06, 0.953, 2.134, 0.049)
+  box(a, steel, 0, 0.004, -0.016, 0.944, 0.008, 0.125)
+  veneer(a, 2, 1.07, 0.933, 2.118)
+  for (const y of [0.265, 1.067, 1.9]) cylinder(a, steel, 0.469, y, 0.031, 0.008, 0.125, 12)
+  stud(a, steel, -0.389, 1.011, 0.03, 0.04, 0.018, 26)
+  stud(a, matte, -0.389, 1.011, 0.06, 0.011, 0.047, 16)
+  box(a, steel, -0.327, 1.011, 0.085, 0.155, 0.021, 0.025, 0.008)
+  stud(a, steel, -0.389, 1.093, 0.027, 0.021, 0.012)
+  box(a, black, -0.389, 1.094, 0.034, 0.004, 0.016, 0.002)
+}
+
+function switches(a) {
   for (const y of [1.34, 1.491]) {
-    box(a, porcelain, 0.803, y, 0.01, 0.293, 0.128, 0.019, 0.005)
+    box(a, porcelain, 0, y, 0.01, 0.209, 0.128, 0.019, 0.005)
     for (let i = -1; i <= 1; i++) {
-      box(a, white, 0.803 + i * 0.087, y, 0.023, 0.043, 0.073, 0.011, 0.003).rotation.x = i * 0.169
-      for (const s of [-1, 1]) stud(a, matte, 0.803 + i * 0.087, y + s * 0.049, 0.02, 0.002, 0.002)
+      box(a, white, i * 0.064, y, 0.023, 0.043, 0.073, 0.011, 0.003).rotation.x = i * 0.169
+      for (const s of [-1, 1]) stud(a, matte, i * 0.064, y + s * 0.049, 0.02, 0.002, 0.002)
     }
   }
 }
@@ -329,42 +377,101 @@ function iceStation(p, block) {
   block(wallX - 0.107, -2.72, 0.214, 0.324)
 }
 
-function entranceWall(p, block) {
+function yearbookPoster(p) {
+  const paper = canvas(960, 576, (c, w, h) => {
+    const sky = c.createLinearGradient(0, 0, w, h)
+    sky.addColorStop(0, '#d3eceb')
+    sky.addColorStop(1, '#75b4c9')
+    c.fillStyle = sky
+    c.fillRect(0, 0, w, h)
+    c.fillStyle = '#204561'
+    c.fillRect(0, 406, w, 170)
+    c.font = 'bold 60px Georgia'
+    c.fillText('Our stories, told in', 48, 96)
+    c.fillText('the yearbook.', 48, 166)
+    c.translate(480, 390)
+    for (const s of [-1, 1]) {
+      c.save()
+      c.scale(s, 1)
+      const pages = [
+        '#965636',
+        '#bb9072',
+        '#f5e3be',
+        '#cebfa1',
+        '#ffefd2',
+        '#cdbd9a',
+        '#efe1c9',
+        '#faf3e3',
+      ]
+      for (const [i, color] of pages.entries()) {
+        c.fillStyle = color
+        c.beginPath()
+        c.moveTo(0, -84)
+        c.quadraticCurveTo(133, -158 - i * 7, 307, -111 - i * 4)
+        c.lineTo(371 - i * 5, 93 - i * 6)
+        c.quadraticCurveTo(168, 29 - i * 10, 0, 105 - i * 2)
+        c.fill()
+      }
+      c.restore()
+    }
+    c.font = 'bold 24px Arial'
+    c.fillStyle = '#ffffff'
+    c.fillText('TAMS', -434, 142)
+  })
+  plane(p, mat(0xffffff, 0.62, 0, { map: paper }), 8.58, 1.759, 0.006, 1.21, 0.726)
+}
+
+function iceWall(p, block) {
   const a = group(p, wallX, 0, 0, -PI / 2)
-  const left = entrance - span / 2,
-    right = entrance + span / 2
-  plaster(a, butter, -end, end, [
+  plaster(a, butter, radioFace, end, [
     [-1.09, 0.977, 0.83, 2.237],
-    [left, 0, right, 2.58],
+    [sideDoor - 0.472, 0, sideDoor + 0.472, 2.134],
   ])
-  box(a, butter, 0, 3.627, 0.015, 21.96, 0.068, 0.055)
+  box(a, butter, (radioFace + end) / 2, 3.627, 0.015, end - radioFace, 0.068, 0.055)
   for (const [x0, x1] of [
-    [-end, -1.1],
-    [0.84, 3.416],
-    [4.504, left - 0.076],
-    [right + 0.076, end],
+    [radioFace, -1.1],
+    [0.84, sideDoor - 0.548],
+    [sideDoor + 0.548, end],
   ])
     wainscot(a, (x0 + x1) / 2, 0, x1 - x0)
   wainscot(a, -0.13, 0, 1.94, 0, 0.928)
   iceStation(a, block)
-  serviceDoor(a)
+  yearbookPoster(a)
+  serviceDoor(group(a, sideDoor, 0, 0))
+  block(wallX - 0.055, sideDoor, 0.11, 1.096, true)
+  for (const x of [-7.43, -4.486, -1.447, 2.907, 7.79]) power(a, x, 0.356, 0.042)
+}
+
+export function entranceWall(front, block) {
+  const left = -entrance - span / 2,
+    right = -entrance + span / 2
+  plaster(front, butter, -wallX, 6.1, [[left, 0, right, 2.58]])
+  for (const [x0, x1] of [
+    [-wallX, left - 0.076],
+    [right + 0.076, 6.1],
+  ])
+    wainscot(front, (x0 + x1) / 2, 0, x1 - x0)
+
+  const a = group(front, -entrance, 0, 0)
   entry(a)
-  block(wallX - 0.081, entrance, 0.162, span)
+  block(entrance, end - 0.081, span, 0.162, true)
+  switches(group(a, -1.66, 0, 0))
   clock(a)
-  recycling(group(a, 8.517, 0, 0.383, -0.073))
-  block(wallX - 0.383, 8.517, 0.497, 0.553)
-  for (const x of [9.543, 9.864]) {
-    cylinder(a, matte, x, 2.961, 0.019, 0.009, 1.398, 10)
-    for (const y of [2.57, 3.407]) box(a, steel, x, y, 0.021, 0.037, 0.017, 0.027)
+  recycling(group(a, 1.91, 0, 0.383, -0.073))
+  block(entrance - 1.91, end - 0.383, 0.57, 0.525)
+
+  const fire = group(a, 2.69, 0, 0)
+  for (const x of [0, 0.321]) {
+    cylinder(fire, matte, x, 2.961, 0.019, 0.009, 1.398, 10)
+    for (const y of [2.57, 3.407]) box(fire, steel, x, y, 0.021, 0.037, 0.017, 0.027)
   }
-  box(a, alarm, 9.543, 2.243, 0.036, 0.119, 0.153, 0.071, 0.008)
-  box(a, white, 9.543, 2.254, 0.074, 0.085, 0.07, 0.031, 0.01)
-  box(a, porcelain, 9.864, 2.243, 0.031, 0.135, 0.114, 0.06, 0.009)
-  box(a, alarm, 9.543, 1.439, 0.038, 0.105, 0.137, 0.073, 0.006)
-  box(a, steel, 9.543, 1.423, 0.084, 0.081, 0.023, 0.022)
-  label(a, 9.543, 1.478, 0.077, 0.082, 0.025, '#ae221a', '#fff', ['FIRE'], 164)
-  cylinder(a, matte, 9.543, 1.836, 0.019, 0.009, 0.674)
-  for (const x of [-7.43, -4.486, -1.447, 2.907, 10.355]) power(a, x, 0.356, 0.042)
+  box(fire, alarm, 0, 2.243, 0.036, 0.119, 0.153, 0.071, 0.008)
+  box(fire, white, 0, 2.254, 0.074, 0.085, 0.07, 0.031, 0.01)
+  box(fire, porcelain, 0.321, 2.243, 0.031, 0.135, 0.114, 0.06, 0.009)
+  box(fire, alarm, 0, 1.439, 0.038, 0.105, 0.137, 0.073, 0.006)
+  box(fire, steel, 0, 1.423, 0.084, 0.081, 0.023, 0.022)
+  label(fire, 0, 1.478, 0.077, 0.082, 0.025, '#ae221a', '#fff', ['FIRE'], 164)
+  cylinder(fire, matte, 0, 1.836, 0.019, 0.009, 0.674)
 }
 
 function stageDivider(p, block) {
@@ -455,9 +562,9 @@ export function aisle(p, block) {
   }
   columns.forEach((z, i) => {
     post(a, z, i)
-    block(aisleX, z, 0.58, 0.58)
+    block(aisleX, z, 0.58, 0.58, true)
   })
-  entranceWall(p, block)
+  iceWall(p, block)
   booth(p, block)
   stageDivider(p, block)
 }

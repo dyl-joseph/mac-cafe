@@ -1,3 +1,4 @@
+import { footprint } from './contact.js'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { wood, canvas } from './kit.js'
@@ -32,15 +33,25 @@ function plywood(back) {
     faces = [],
     boundary = new Map(),
     thickness = 0.007
-  const rows = back
-    ? [0.531, 0.535, 0.544, 0.558, 0.576]
-    : [-0.219, -0.214, -0.199, -0.176, -0.146, -0.11, -0.04, 0.03, 0.1, 0.135, 0.17, 0.196, 0.212, 0.218]
+  const rows = []
   const slots = [0.632, 0.698, 0.764]
-  if (back) {
-    for (const slot of slots) {
-      for (const dy of [-0.018, -0.016, -0.011, 0, 0.011, 0.016, 0.018]) rows.push(slot + dy)
+  function quarter(y, r, side, steps) {
+    for (let i = 0; i <= steps; i++) {
+      const angle = ((side < 0 ? i - steps : i) * Math.PI) / (2 * steps)
+      rows.push(y + r * Math.sin(angle))
     }
-    rows.push(0.801, 0.819, 0.835, 0.845, 0.849)
+  }
+  if (back) {
+    quarter(0.576, 0.045, -1, 6)
+    for (const slot of slots) {
+      quarter(slot - 0.003, 0.015, -1, 5)
+      quarter(slot + 0.003, 0.015, 1, 5)
+    }
+    quarter(0.801, 0.048, 1, 6)
+  } else {
+    quarter(-0.146, 0.073, -1, 6)
+    rows.push(-0.11, -0.04, 0.03, 0.1)
+    quarter(0.135, 0.083, 1, 6)
   }
   const arc = (d, r) => (d > 0 ? Math.sqrt(Math.max(0, r * r - d * d)) - r : 0)
   const colCount = 11,
@@ -63,26 +74,21 @@ function plywood(back) {
       for (let c = 0; c < 4; c++) {
         const a = quad[c],
           b = quad[(c + 1) % 4]
-        const key = Math.min(a, b) * 1000 + Math.max(a, b)
+        const key = Math.min(a, b) * (rows.length * colCount) + Math.max(a, b)
         if (!boundary.delete(key)) boundary.set(key, [a, b])
       }
     }
   }
   // Bow each skin across the grain. The front lip of the seat curves down.
-  function bend(u, v, w) {
+  function bend(u, v) {
     return back
-      ? new T.Vector3(
-          u,
-          v - 0.018 * (u / 0.212) ** 2,
-          0.24 + 0.19 * (v - 0.465) - 0.04 * (u / 0.18) ** 2 + w,
-        )
+      ? new T.Vector3(u, v - 0.018 * (u / 0.212) ** 2, 0.24 + 0.19 * (v - 0.465) - 0.04 * (u / 0.18) ** 2)
       : new T.Vector3(
           u,
           0.429 +
             0.011 * (u / 0.201) ** 2 +
             0.012 * (v / 0.19) ** 2 -
-            0.029 * (Math.max(v - 0.16, 0) / 0.06) ** 2 +
-            w,
+            0.029 * (Math.max(v - 0.16, 0) / 0.06) ** 2,
           -v - 0.007,
         )
   }
@@ -90,18 +96,23 @@ function plywood(back) {
     normal = [],
     uv = [],
     index = []
-  function vertex(key, w, offset = 0, edge = null) {
-    const [x, y] = points[key]
-    const u = x + (edge?.x || 0) * offset,
-      v = y + (edge?.y || 0) * offset
-    const point = bend(u, v, w)
-    const du = bend(u + 0.0001, v, w).sub(point),
-      dv = bend(u, v + 0.0001, w).sub(point)
-    const n = edge
-      ? du.multiplyScalar(edge.x).addScaledVector(dv, edge.y)
-      : du.cross(dv).multiplyScalar(Math.sign(w))
-    normal.push(...n.normalize().toArray())
-    uv.push(0.51 + u, 0.1 + v)
+  function vertex(key, w, edge = null) {
+    const [u, v] = points[key]
+    const point = bend(u, v)
+    const du = bend(u + 0.0001, v).sub(point),
+      dv = bend(u, v + 0.0001).sub(point)
+    const n = new T.Vector3().crossVectors(du, dv).normalize()
+    point.addScaledVector(n, w)
+    if (edge) {
+      const tangent = dv.multiplyScalar(edge.x).addScaledVector(du, -edge.y)
+      n.crossVectors(tangent, n).normalize()
+      point.addScaledVector(n, 0.003)
+      uv.push(0.51 + u + edge.x * (0.003 + w * 0.5), 0.1 + v + edge.y * (0.003 + w * 0.5))
+    } else {
+      n.multiplyScalar(Math.sign(w))
+      uv.push(0.51 + u, 0.1 + v)
+    }
+    normal.push(...n.toArray())
     position.push(...point.toArray())
     return position.length / 3 - 1
   }
@@ -127,7 +138,7 @@ function plywood(back) {
   const sides = []
   for (const [i, direction] of directions) {
     direction.normalize()
-    sides[i] = [front[i], vertex(i, -0.004, 0.003, direction), vertex(i, 0.004, 0.003, direction), rear[i]]
+    sides[i] = [front[i], vertex(i, -0.004, direction), vertex(i, 0.004, direction), rear[i]]
   }
   for (const [a, b] of boundary.values()) {
     const p = sides[a],
@@ -137,48 +148,77 @@ function plywood(back) {
   return geometry(position, uv, index, normal)
 }
 
-// Steam-bent side rails. Sweep the eased rectangular profile around both
-// bends, keeping the grain aligned with the stock all the way up the back.
+const rake = Math.atan(0.19)
+const rearRail = (y, offset = 0) => 0.172 + (0.05 + offset) / Math.cos(rake) + 0.19 * (y - 0.465)
+
 function sideRail(lift) {
   const position = [],
     uv = [],
-    index = []
-  const profile = [
-    [0.015, 0.014],
-    [0.012, 0.017],
-    [-0.012, 0.017],
-    [-0.015, 0.014],
-    [-0.015, -0.014],
-    [-0.012, -0.017],
-    [0.012, -0.017],
-    [0.015, -0.014],
+    index = [],
+    normal = []
+  const profile = []
+  const corners = [
+    [0.012, 0.014],
+    [-0.012, 0.014],
+    [-0.012, -0.014],
+    [0.012, -0.014],
   ]
+  for (const [q, [x, d]] of corners.entries()) {
+    for (let i = 0; i <= 2; i++) {
+      const theta = ((2 * q + i) * Math.PI) / 4
+      const nx = Math.cos(theta),
+        nd = Math.sin(theta)
+      profile.push([x + 0.003 * nx, d + 0.003 * nd, nx, nd])
+    }
+  }
+  profile.push(profile[0])
   let s = 0,
     prev
-  function ring(y, z, angle) {
-    if (prev) s += Math.hypot(y - prev[0], z - prev[1])
-    for (const [i, [x, d]] of profile.entries()) {
-      const b = position.length / 3,
-        a = b - i + ((i + 1) % 8)
-      position.push(x, y + d * Math.sin(angle), z - d * Math.cos(angle))
-      uv.push(s, 0.6 + x + d)
-      if (prev) index.push(b - 8, a - 8, a, b - 8, a, b)
+  function ring(y, z, angle, cap = 0) {
+    if (prev) s += Math.hypot(y - prev.y, z - prev.z)
+    const sn = Math.sin(angle),
+      cs = Math.cos(angle)
+    const start = position.length / 3
+    let edge = 0.56
+    for (const [i, [x, d, nx, nd]] of profile.entries()) {
+      const u = cap ? x - nx * 0.0016 : x
+      const w = cap ? d - nd * 0.0016 : d
+      position.push(u, y + w * sn, z - w * cs)
+      if (cap) normal.push(0, cap * cs, cap * sn)
+      else normal.push(nx, nd * sn, -nd * cs)
+      if (i) edge += Math.hypot(x - profile[i - 1][0], d - profile[i - 1][1])
+      uv.push(s, edge)
+      if (prev && i) {
+        const a = prev.start + i - 1,
+          b = start + i - 1
+        index.push(a, a + 1, b + 1, a, b + 1, b)
+      }
     }
-    prev = [y, z]
+    if (cap) {
+      const center = position.length / 3
+      position.push(0, y, z)
+      normal.push(0, cap * cs, cap * sn)
+      uv.push(s + cap * 0.014, (0.56 + edge) / 2)
+      for (let i = start; i < center - 1; i++) {
+        if (cap > 0) index.push(center, i, i + 1)
+        else index.push(center, i + 1, i)
+      }
+    }
+    prev = { y, z, start }
   }
-  ring(0.008 - lift, -0.215, 0.12)
-  for (let j = 0; j <= 5; j++) {
-    const t = 0.12 + ((Math.PI / 2 - 0.12) * j) / 5
+  ring(0.008 - lift, -0.215, 0.12, -1)
+  ring(0.0096 - lift, -0.215 + 0.0016 * Math.tan(0.12), 0.12)
+  for (let j = 0; j <= 6; j++) {
+    const t = 0.12 + ((Math.PI / 2 - 0.12) * j) / 6
     ring(0.365 + 0.05 * Math.sin(t), -0.12 - 0.05 * Math.cos(t), t)
   }
-  for (let j = 0; j <= 5; j++) {
-    const t = Math.PI / 2 + ((0.188 - Math.PI / 2) * j) / 5
+  for (let j = 0; j <= 6; j++) {
+    const t = Math.PI / 2 + ((rake - Math.PI / 2) * j) / 6
     ring(0.465 - 0.05 * Math.sin(t), 0.172 + 0.05 * Math.cos(t), t)
   }
-  ring(0.809, 0.288, 0.188)
-  const end = position.length / 3 - 8
-  for (let j = 1; j < 7; j++) index.push(0, j + 1, j, end, end + j, end + j + 1)
-  return geometry(position, uv, index)
+  ring(0.8074, rearRail(0.8074), rake)
+  ring(0.809, rearRail(0.809), rake, 1)
+  return geometry(position, uv, index, normal)
 }
 
 function chair(materials, lift = 0) {
@@ -191,11 +231,11 @@ function chair(materials, lift = 0) {
   for (const sign of [-1, 1]) {
     // Countersunk back fasteners with a chamfered washer and hex socket.
     for (const y of [0.56, 0.77]) {
-      const fastener = put(upper, new T.Group(), 0.18 * sign, y, 0.239 + 0.19 * (y - 0.465))
-      fastener.rotation.x = Math.PI / 2 - 0.188
+      const fastener = put(upper, new T.Group(), 0.18 * sign, y, rearRail(y, 0.017))
+      fastener.rotation.x = Math.PI / 2 + rake
       cylinder(fastener, iron, 0, 0, 0, 0.0065, 0.0078, 0.0018, 14)
       cylinder(fastener, chrome, 0, 0.001, 0, 0.0048, 0.0063, 0.0019, 14)
-      cylinder(fastener, iron, 0, 0.002, 0, 0.0024, 0.0024, 0.0002, 6)
+      cylinder(fastener, iron, 0, 0.002, 0, 0.0022, 0.0024, 0.0006, 6)
     }
     put(upper, new T.Mesh(rail, frame), 0.18 * sign)
     box(upper, frame, 0.18 * sign, 0.207 - lift / 2, 0.191, 0.407 + lift, 0.036, 0.03, 0.003).rotation.set(
@@ -205,6 +245,7 @@ function chair(materials, lift = 0) {
     )
     for (const z of [-0.215, 0.217 + lift * 0.065]) {
       cylinder(chair, chrome, 0.18 * sign, 0.007, z, 0.013, 0.011, 0.01, 14)
+      footprint(chair, 0.18 * sign, 0, z, 0.024)
       cylinder(chair, iron, 0.18 * sign, 0.0015, z, 0.012, 0.011, 0.003, 12)
     }
     box(upper, frame, 0.18 * sign, 0.196 - lift * 0.45, 0.001, 0.027, 0.03, 0.382, 0.002)
@@ -238,7 +279,8 @@ function studyTable(group, materials, tall) {
         pos.push(x, h, z)
         const side = Math.sqrt(Math.max(0, 1 - up ** 2))
         norms.push(nx * side, up, nz * side)
-        uv.push(x + 0.5, z + 0.5 + h)
+        const edge = cap ? -h : h - profile[0][0]
+        uv.push(x + 0.5 + nx * edge, z + 0.5 + nz * edge)
       }
       for (let j = 0; j < 4; j++) {
         const a = (j < 1 || j === 3 ? 1 : -1) * 0.804,
@@ -282,7 +324,9 @@ function studyTable(group, materials, tall) {
           }
         }
       } else if (!cap && !row) {
-        for (let j = 1; j < count - 1; j++) indices.push(base, base + j, base + j + 1)
+        const center = pos.length / 3
+        pt(0, 0, 0, 0)
+        for (let j = 0; j < count; j++) indices.push(center, base + j, base + ((j + 1) % count))
       }
     }
     put(group, new T.Mesh(geometry(pos, uv, indices, norms), material))
@@ -295,15 +339,15 @@ function studyTable(group, materials, tall) {
       [-0.03, 0, 0],
       [-0.01, 0, 0],
       [-0.007, 0.0008, 0.36],
-      [-0.004, 0.003, 0.83],
+      [-0.004, 0.003, 0.6],
     ],
     false,
   )
   surface(
     tall ? maple : walnut,
     [
-      [-0.004, 0.003, 0],
-      [-0.001, 0.004, 0.73],
+      [-0.004, 0.003, 0.6],
+      [-0.001, 0.0048, 0.78],
       [0, 0.006, 1],
     ],
     true,
@@ -312,6 +356,7 @@ function studyTable(group, materials, tall) {
     for (const i of [-1, 1]) {
       for (const j of [-1, 1]) {
         box(group, maple, i * 0.763, -0.54, j * 0.326, 1.007, 0.06, 0.064, 0.003).rotation.z = Math.PI / 2
+        footprint(group, i * 0.763, -1.05, j * 0.326, 0.044)
         cylinder(group, rubber, i * 0.763, -1.045, j * 0.326, 0.023, 0.021, 0.01, 10)
       }
       box(group, frame, 0, -0.077, i * 0.318, 1.48, 0.083, 0.033, 0.003)
@@ -326,6 +371,7 @@ function studyTable(group, materials, tall) {
     cylinder(group, iron, x, -0.717, 0, 0.067, 0.091, 0.032, 20)
     cylinder(group, iron, x, -0.732, 0, 0.246, 0.26, 0.016, 32)
     cylinder(group, chrome, x, -0.741, 0, 0.257, 0.258, 0.003, 32)
+    footprint(group, x, -0.75, 0, 0.504)
     cylinder(group, rubber, x, -0.745, 0, 0.253, 0.252, 0.009, 32)
   }
 }
@@ -554,12 +600,13 @@ function deskObjects(materials) {
   box(notebook, stock, 0.002, 0.008, 0, 0.154, 0.012, 0.213)
   box(notebook, rubber, 0.063, 0.016, 0, 0.007, 0.002, 0.218)
   const pencil = new T.Group()
-  cylinder(pencil, frame, 0, 0.094, 0, 0.0039, 0.0039, 0.157, 6)
-  cylinder(pencil, chrome, 0, 0.175, 0, 0.004, 0.004, 0.012, 12)
-  cylinder(pencil, stock, 0, 0.183, 0, 0.0037, 0.0037, 0.006, 12)
-  cylinder(pencil, stock, 0, 0.009, 0, 0.0039, 0.0003, 0.015, 8)
-  cylinder(pencil, iron, 0, 0.002, 0, 0.001, 0, 0.004, 6)
-  pencil.rotation.z = Math.PI / 2
+  const shaft = put(pencil, new T.Group())
+  cylinder(shaft, frame, 0, 0.094, 0, 0.0039, 0.0039, 0.157, 6)
+  cylinder(shaft, chrome, 0, 0.175, 0, 0.004, 0.004, 0.012, 12)
+  cylinder(shaft, stock, 0, 0.183, 0, 0.0037, 0.0037, 0.006, 12)
+  cylinder(shaft, stock, 0, 0.009, 0, 0.0039, 0.0003, 0.015, 8)
+  cylinder(shaft, iron, 0, 0.002, 0, 0.001, 0, 0.004, 6)
+  shaft.rotation.z = Math.PI / 2
 
   function cord(parent, material, points, r, segments = 24, closed = false) {
     const curve = new T.CatmullRomCurve3(
@@ -574,7 +621,7 @@ function deskObjects(materials) {
       new T.Mesh(
         new T.LatheGeometry(
           profile.map((p) => new T.Vector2(...p)),
-          32,
+          56,
         ),
         material,
       ),
@@ -646,7 +693,10 @@ function deskObjects(materials) {
     c.textAlign = 'center'
     c.fillText('TAMS', 160, 242)
   })
-  print(flask, badge, 0.033, 0.033, 0, 0.136, 0.0443)
+  const sticker = paint(0xffffff, 0.51)
+  sticker.map = badge
+  const wrap = new T.CylinderGeometry(0.04418, 0.04418, 0.033, 16, 1, true, -0.375, 0.75)
+  put(flask, new T.Mesh(wrap, sticker), 0, 0.136, 0)
   // Slightly curved pages on a laid-open lab notebook.
   const pages = new T.Group()
   box(pages, green, 0, 0.003, 0, 0.354, 0.005, 0.237, 0.002)
@@ -723,135 +773,279 @@ function deskObjects(materials) {
     box(pages, stock, 0.083 * sign, 0.007, 0, 0.165, 0.004, 0.228)
   }
 
-  // Woven backpack formed from nested, slightly crushed oval panels. The
-  // changing cross sections create soft shoulders and folds near the base.
   const backpack = new T.Group()
-  const nylon = paint(0xa3563f, 0.81),
-    seam = paint(0x522e2b, 0.67),
-    leather = paint(0x382a26, 0.62)
-  const weave = canvas(256, 256, (c) => {
+  const nylon = paint(0xaf5b40, 0.82),
+    webbing = paint(0x713931, 0.79),
+    zip = paint(0xf7e5d6, 0.59, 0.08),
+    leather = paint(0xb7794a, 0.59)
+  nylon.userData.finish = webbing.userData.finish = 'fabric'
+  zip.userData.keepDetail = true
+  nylon.map = canvas(256, 256, (c) => {
     let seed = 381
-    for (let y = 0; y < 256; y++)
-      for (let x = 0; x < 256; x++) {
-        seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
-        const l = 156 + Math.floor((seed / 4294967296) * 57) + ((x + y) % 2 ? 26 : 0)
-        c.fillStyle = 'rgb(' + l + ',' + l + ',' + l + ')'
-        c.fillRect(x, y, 1, 1)
-      }
-  })
-  weave.wrapS = weave.wrapT = T.RepeatWrapping
-  weave.repeat.set(5, 3)
-  nylon.bumpMap = weave
-  nylon.bumpScale = 0.00074
-  nylon.map = weave
-  function pocket(depth, offset, width, height, base, phase) {
-    const body = new T.Group()
-    put(backpack, body, 0, base, offset)
-    const pos = [],
-      uv = [],
-      ind = []
-    function p(t, theta) {
-      const sx = Math.sin(theta),
-        sz = Math.cos(theta)
-      const bulge = Math.pow(Math.max(0, 1 - Math.abs(2 * t - 1) ** (t > 0.5 ? 2.6 : 5)), 0.33)
-      const crinkle =
-        (0.04 * Math.sin(6 * theta + t * 8) +
-          0.027 * Math.cos(11 * theta - t * 6) +
-          0.04 * Math.sin(54 * t - 3 * theta) * Math.cos(3 * theta)) *
-        (1 - t)
-      const radial = bulge * (1 + crinkle)
-      const flare = (u) => Math.sign(u) * Math.pow(Math.abs(u), 0.62)
-      return [
-        width * radial * flare(sx) * (1.04 - 0.13 * t) + 0.009 * Math.sin(t * 7 + phase),
-        height * Math.max(t * 0.09, (t - 0.076) / 0.924),
-        depth * radial * flare(sz) - 0.017 * t,
-      ]
+    const pixels = c.createImageData(256, 256)
+    for (let i = 0; i < 256 * 256; i++) {
+      seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
+      const x = i % 256,
+        y = i >> 8
+      const thread = (x + y) % 4 < 2 ? 11 : -11
+      const grid = x % 32 < 2 || y % 32 < 2 ? -12 : 0
+      pixels.data.fill(186 + (seed >>> 27) + thread + grid, i * 4, i * 4 + 3)
+      pixels.data[i * 4 + 3] = 255
     }
-    const n = 52,
-      m = 34
-    for (let j = 0; j <= m; j++)
-      for (let i = 0; i <= n; i++) {
-        const t = j / m,
-          a = (i / n) * Math.PI * 2
-        pos.push(...p(t, a))
-        uv.push(i / n, t)
+    c.putImageData(pixels, 0, 0)
+  })
+  nylon.bumpMap = nylon.map
+  nylon.bumpScale = 0.00038
+  webbing.map = canvas(128, 128, (c) => {
+    c.fillStyle = '#d6d3cd'
+    c.fillRect(0, 0, 128, 128)
+    for (let y = 0; y < 128; y += 4) {
+      c.fillStyle = '#3820194f'
+      c.fillRect(0, y, 128, 1)
+    }
+    for (const x of [0, 116]) {
+      c.fillStyle = '#88817e'
+      c.fillRect(x, 0, 12, 128)
+      c.fillStyle = '#ffdfae'
+      for (let y = 0; y < 128; y += 16) c.fillRect(x ? 112 : 14, y, 2, 9)
+    }
+  })
+  zip.map = canvas(64, 128, (c) => {
+    c.fillStyle = '#824636'
+    c.fillRect(0, 0, 64, 128)
+    c.fillStyle = '#281e1d'
+    c.fillRect(20, 0, 24, 128)
+    for (let y = 0; y < 128; y += 8) {
+      c.fillStyle = '#73605a'
+      c.fillRect(23, y, 10, 5)
+      c.fillRect(31, y + 4, 10, 4)
+    }
+    c.fillStyle = '#d7a17b'
+    for (let y = 0; y < 128; y += 16) {
+      c.fillRect(7, y, 2, 9)
+      c.fillRect(55, y, 2, 9)
+    }
+  })
+  for (const m of [nylon, webbing, zip]) m.map.wrapS = m.map.wrapT = T.RepeatWrapping
+  leather.map = canvas(128, 128, (c) => {
+    c.fillStyle = '#efdec6'
+    c.fillRect(0, 0, 128, 128)
+    c.strokeStyle = '#65442d'
+    c.lineWidth = 3
+    c.setLineDash([6, 4])
+    c.strokeRect(8, 8, 112, 112)
+    c.translate(64, 64)
+    c.rotate(Math.PI / 4)
+    for (const x of [-16, 16]) {
+      c.fillStyle = '#fff5d2'
+      c.fillRect(x - 5, -26, 11, 55)
+      c.fillStyle = '#1f1411'
+      c.fillRect(x - 5, -26, 10, 52)
+    }
+  })
+  const V = (x, y, z) => new T.Vector3(x, y, z)
+  function cloth(m, rows, cols, sample, cap = false) {
+    const points = [],
+      uv = [],
+      indices = []
+    for (let j = 0; j <= rows; j++) {
+      for (let i = 0; i <= cols; i++) {
+        const [p, u, v] = sample(j, i)
+        const k = points.length / 3
+        points.push(p.x, p.y, p.z)
+        uv.push(u, v)
         if (i && j) {
-          const k = j * (n + 1) + i
-          ind.push(k - n - 2, k - n - 1, k, k - n - 2, k, k - 1)
+          const a = k - cols - 2
+          indices.push(a, k - 1, k, a, k, a + 1)
         }
       }
-    put(body, new T.Mesh(geometry(pos, uv, ind), nylon))
-    const outline = []
-    for (let j = 0; j <= 23; j++) outline.push(p(0.11 + j * 0.036, -1.44))
-    for (let j = 0; j <= 15; j++) outline.push(p(0.963, -1.44 + (2.88 * j) / 15))
-    for (let j = 23; j >= 0; j--) outline.push(p(0.11 + j * 0.036, 1.44))
-    cord(body, seam, outline, 0.005, 65)
-    cord(
-      body,
-      graphite,
-      outline.map(([x, y, z]) => [x * 1.026, y * 1.008, z]),
-      0.0016,
-      65,
-    )
-    const [x, y, z] = p(0.78, -1.44)
-    const pull = put(body, new T.Group(), x - 0.005, y, z)
-    box(pull, chrome, 0, 0, 0, 0.006, 0.014, 0.008, 0.002)
-    box(pull, leather, -0.002, -0.025, 0, 0.006, 0.04, 0.013, 0.002).rotation.x = -0.19
-  }
-  pocket(0.093, 0, 0.164, 0.431, 0, 0)
-  pocket(0.048, 0.085, 0.146, 0.31, 0.025, 1)
-  pocket(0.035, 0.123, 0.136, 0.172, 0.04, 2)
-  cord(
-    backpack,
-    seam,
-    [
-      [-0.054, 0.388, -0.027],
-      [-0.04, 0.442, -0.017],
-      [0, 0.465, -0.015],
-      [0.038, 0.448, -0.024],
-      [0.046, 0.384, -0.03],
-    ],
-    0.01,
-  )
-  cord(
-    backpack,
-    seam,
-    [
-      [-0.119, 0.143, 0.134],
-      [-0.066, 0.144, 0.151],
-      [0.018, 0.14, 0.155],
-      [0.09, 0.141, 0.142],
-      [0.119, 0.14, 0.123],
-    ],
-    0.004,
-  )
-  box(backpack, leather, 0, 0.258, 0.117, 0.05, 0.046, 0.007, 0.003).rotation.z = 0.78
-  for (const sign of [-1, 1]) {
-    box(backpack, seam, 0.006 * sign, 0.258, 0.121, 0.003, 0.018, 0.002)
-    const strap = cord(
-      backpack,
-      seam,
-      [
-        [sign * 0.071, 0.383, -0.044],
-        [sign * 0.108, 0.351, -0.124],
-        [sign * 0.161, 0.154, -0.127],
-        [sign * 0.165, 0.046, -0.086],
-        [sign * 0.124, 0.022, -0.015],
-      ],
-      0.017,
-    )
-    const geom = strap.geometry
-    // Flatten the tubing along the strap's narrow dimension.
-    const verts = geom.attributes.position
-    for (let j = 0; j <= 24; j++) {
-      const z = geom.parameters.path.getPointAt(j / 24).z
-      for (let i = 0; i <= 7; i++) {
-        const k = j * 8 + i
-        verts.setZ(k, z + (verts.getZ(k) - z) * 0.32)
+    }
+    if (cap) {
+      for (const start of [0, rows * (cols + 1)]) {
+        const centre = points.length / 3
+        const j = start ? rows : 0
+        const q = sample(j, 0)[0].lerp(sample(j, cols / 2)[0], 0.5)
+        points.push(q.x, q.y, q.z)
+        uv.push(uv[(start + cols / 2) * 2], uv[start * 2 + 1])
+        for (let i = start; i < start + cols; i++) {
+          if (start) indices.push(centre, i + 1, i)
+          else indices.push(centre, i, i + 1)
+        }
       }
     }
-    geom.computeVertexNormals()
-    box(backpack, iron, 0.16 * sign, 0.116, -0.125, 0.04, 0.022, 0.016, 0.003)
+    return put(backpack, new T.Mesh(geometry(points, uv, indices), m))
+  }
+
+  const tape = [
+    [-1, -0.0004],
+    [-0.55, 0.0013],
+    [-0.28, 0.001],
+    [0, 0.0019],
+    [0.28, 0.001],
+    [0.55, 0.0013],
+    [1, -0.0004],
+  ]
+  function pullTab(pull, tilt) {
+    box(pull, chrome, 0, 0, 0, 0.006, 0.014, 0.009, 0.002)
+    const loop = put(
+      pull,
+      new T.Mesh(new T.TorusGeometry(0.004, 0.0012, 5, 14), chrome),
+      -0.004,
+      -0.008,
+      0,
+    )
+    loop.rotation.y = Math.PI / 2
+    const tag = box(pull, webbing, -0.002, -0.025, 0, 0.003, 0.03, 0.008, 0.001)
+    tag.rotation.x = tilt
+    tag.rotation.z = 0.13
+  }
+
+  function pocket(depth, offset, width, height, base, phase) {
+    const { sin, cos, PI } = Math
+    const n = 72
+    const halfTape = 0.008 / depth
+    const track = 0.16
+    function shell(i, radius, t, lift = 0) {
+      const a = (2 * PI * i) / n,
+        c = cos(a),
+        s = sin(a)
+      const x = s * (1 + 0.35 * c * c) * (1 - 0.085 * c)
+      const y = c * (1 + (c > 0 ? 0.12 : 0.4) * s * s)
+      const slack = radius * radius * (1 - 0.45 * c)
+      const folds = slack * (0.00195 * sin(7 * a + 3 * t + phase) + 0.00084 * cos(13 * a - 5 * t))
+      const h = height * (0.485 + 0.515 * y * radius)
+      const crease = 0.0023 * sin(76 * h + 3 * t + phase) * slack * s * s
+      return V(
+        x * (width * radius * (phase ? 1 + 0.25 * Math.min(0, t) : 1) + lift + folds + crease) +
+          0.004 * sin(h * 14 + phase),
+        base + Math.max(0, h + y * (lift + folds)),
+        offset +
+          depth * t -
+          0.057 * h +
+          t * (0.4 * radius * folds + 0.0025 * slack * sin(75 * h + 32 * width * s * radius)),
+      )
+    }
+    const face = [
+      [0.99, 0.49],
+      [0.965, 0.67],
+      [0.92, 0.8],
+      [0.85, 0.9],
+      [0.76, 0.95],
+      [0.65, 0.977],
+      [0.54, 0.989],
+      [0.42, 0.995],
+      [0.29, 0.998],
+      [0.15, 1],
+      [0.012, 1],
+    ]
+    const profile = [
+      ...face
+        .slice()
+        .reverse()
+        .map(([r, z]) => [r, -z]),
+      [1, -0.26],
+      [1, track - halfTape],
+      [1, track],
+      [1, track + halfTape],
+      ...face,
+    ]
+    const body = cloth(
+      nylon,
+      profile.length - 1,
+      n,
+      (j, i) => {
+        const [r, t] = profile[j]
+        return [shell(i - n / 2, r, t), (i / n) * 5, (j / profile.length) * 3]
+      },
+      true,
+    )
+    const reach = 25
+    const distance = [0]
+    for (let i = -reach; i < reach; i++) {
+      distance.push(distance.at(-1) + shell(i, 1, track).distanceTo(shell(i + 1, 1, track)))
+    }
+    cloth(zip, tape.length - 1, 2 * reach, (j, i) => {
+      const [u, lift] = tape[j]
+      const p = shell(i - reach, 1, track + halfTape * u, lift)
+      return [p, 0.5 + u * 0.5, distance[i] / 0.034]
+    })
+    for (const i of phase ? [-10 - phase] : [-12, -9]) {
+      const top = shell(i, 1, track, 0.004)
+      const end = shell(i - 2, 1, track, 0.007)
+      const pull = put(backpack, new T.Group(), top.x, top.y, top.z)
+      pull.rotation.z = Math.atan2(end.x - top.x, top.y - end.y)
+      pullTab(pull, 0.57 + 0.047 * i)
+    }
+    return body
+  }
+  pocket(0.09, 0, 0.161, 0.428, 0, 0)
+  pocket(0.052, 0.078, 0.145, 0.313, 0.009, 1)
+  const front = pocket(0.034, 0.122, 0.133, 0.178, 0.017, 2)
+  const patch = box(backpack, leather, -0.004, 0.251, 0.116, 0.053, 0.053, 0.004, 0.0013)
+  patch.rotation.set(-0.088, 0, 0.77)
+
+  const ray = new T.Raycaster(V(0, 0, 0.2), V(0, 0, -1))
+  function frontPoint(t, u) {
+    ray.ray.origin.set(0.102 * t, 0.121 + 0.006 * t * t + 0.003 * t + 0.006 * u, 0.2)
+    return ray.intersectObject(front, false)[0].point
+  }
+  cloth(zip, 28, tape.length - 1, (j, i) => {
+    const [u, lift] = tape[i]
+    const p = frontPoint(j / 14 - 1, u)
+    p.z += lift
+    return [p, 0.5 + 0.5 * u, j / 4]
+  })
+  const latch = frontPoint(0.64, 0)
+  const pull = put(backpack, new T.Group(), latch.x, latch.y, latch.z + 0.004)
+  pull.rotation.y = Math.PI / 2
+  pullTab(pull, 0.21)
+
+  function belt(width, thickness, axis, points) {
+    const path = new T.CatmullRomCurve3(points.map((p) => V(...p)))
+    const repeats = path.getLength() / 0.032
+    const flat = (q) => Math.sign(q) * Math.abs(q) ** 0.45
+    cloth(webbing, 28, 12, (j, i) => {
+      const t = j / 28,
+        a = (Math.PI * 2 * i) / 12
+      const tangent = path.getTangentAt(t)
+      const up = tangent.clone().cross(axis).normalize()
+      const across = up.clone().cross(tangent)
+      const x = flat(Math.cos(a))
+      const p = path.getPointAt(t)
+      const taper = width > 0.03 ? 1 - 0.42 * T.MathUtils.smoothstep(t, 0.79, 1) : 1
+      p.addScaledVector(across, x * width * 0.5 * taper)
+      p.addScaledVector(up, -flat(Math.sin(a)) * thickness * 0.5 * taper)
+      return [p, 0.5 + 0.5 * x, t * repeats]
+    })
+  }
+  belt(0.022, 0.004, V(0, 0, 1), [
+    [-0.06, 0.396, -0.046],
+    [-0.045, 0.451, -0.048],
+    [-0.012, 0.462, -0.042],
+    [0.031, 0.454, -0.04],
+    [0.048, 0.401, -0.043],
+  ])
+  for (const s of [-1, 1]) {
+    const back = -0.143 + 0.012 * s
+    belt(0.046, 0.011, V(1, 0, 0), [
+      [s * 0.065, 0.376, -0.062],
+      [s * 0.092, 0.354, back + 0.02],
+      [s * 0.128, 0.25, back - 0.009],
+      [s * 0.154, 0.119, back],
+    ])
+    belt(0.024, 0.003, V(1, 0, 0), [
+      [s * 0.154, 0.13, back],
+      [s * 0.165, 0.052, back + 0.022],
+      [s * 0.16, 0.028, -0.081],
+      [s * 0.109, 0.038, -0.025],
+    ])
+    const slider = put(backpack, new T.Group(), s * 0.154, 0.119, back)
+    slider.rotation.x = -0.14
+    for (const side of [-1, 1]) {
+      box(slider, iron, side * 0.016, 0, 0, 0.005, 0.025, 0.009, 0.002)
+      box(slider, iron, 0, side * 0.01, 0, 0.033, 0.005, 0.009, 0.002)
+    }
+    box(slider, iron, 0, 0, 0.003, 0.033, 0.004, 0.005, 0.001)
   }
 
   // Fold-flat headphones, including the telescoping band, swivel pins,
@@ -919,6 +1113,13 @@ function deskObjects(materials) {
   )
   cylinder(headphones, iron, 0.357, 0.01, -0.04, 0.004, 0.004, 0.022, 12).rotation.z = Math.PI / 2
 
+  footprint(laptop, 0, 0, 0, 0.327, 0.21, 0.006)
+  footprint(coffee, 0, 0, 0, 0.062)
+  footprint(books, 0, 0, 0, 0.203, 0.261, 0.002)
+  footprint(pages, 0, 0, 0, 0.354, 0.237, 0.002)
+  footprint(flask, 0, 0, 0, 0.078)
+  footprint(backpack, 0, 0, 0.017, 0.254, 0.208, 0.071)
+  for (const sign of [-1, 1]) footprint(headphones, sign * 0.057, 0, 0.038, 0.086)
   return { laptop, coffee, books, notebook, pencil, pages, flask, backpack, headphones }
 }
 
@@ -957,7 +1158,9 @@ export function tables(scene, block) {
   })
   scuffs.wrapS = scuffs.wrapT = T.RepeatWrapping
   scuffs.colorSpace = T.NoColorSpace
+  scuffs.format = T.RGFormat
   for (const m of [materials.maple, materials.frame, materials.walnut]) {
+    m.userData.finish = 'lacquer'
     m.roughnessMap = scuffs
     m.roughness = m === materials.walnut ? 0.395 : 0.435
     m.bumpScale = 0.00027
@@ -995,6 +1198,8 @@ export function tables(scene, block) {
     const place = (obj, x, z, a = 0, h = 0) => {
       const p = put(desk, props[obj].clone(), x, h, z)
       p.rotation.y = a
+      if (!h && obj === 'notebook') footprint(p, 0, 0, 0, 0.156, 0.218, 0.003)
+      if (obj === 'pencil' && h === 0.004) footprint(p, -0.095, -h, 0, 0.177, 0.008, 0.004)
       return p
     }
     if (id === 0) {

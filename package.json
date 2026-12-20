@@ -9,9 +9,10 @@
     "portable": "npm run build && node tools/portable.mjs",
     "test:paths": "node tools/path.mjs",
     "test:power": "node tools/power.mjs",
-    "test:browser": "node tools/jump.mjs && node tools/check.mjs",
+    "test:hdr": "node tools/hdr.mjs",
+    "test:browser": "node tools/jump.mjs && node tools/check.mjs && node tools/display.mjs",
     "capture": "node tools/look.mjs",
-    "bake": "node tools/export.mjs && bash tools/bake.sh && node tools/corners.mjs && node tools/lod.mjs && node tools/look.mjs probe && npm run pack",
+    "bake": "node tools/export.mjs && bash tools/bake.sh && node tools/corners.mjs && node tools/look.mjs probe && npm run pack",
     "pack": "node tools/export.mjs --pack",
     "textures:compact": "node tools/compact.mjs"
   },

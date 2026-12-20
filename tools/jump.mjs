@@ -8,7 +8,7 @@ const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8').rep
   /<script type="module".*?<\/script>/,
   '<script type="importmap">{"imports":{"three":"/three.module.js"}}</script>',
 )
-const browser = await launchBrowser()
+const browser = await launchBrowser(['--disable-gpu'])
 try {
   const page = await browser.newPage({ hasTouch: true, reducedMotion: 'reduce' })
   await page.route('**/*', (route) => {
@@ -57,7 +57,11 @@ try {
   await keyboard.up('ArrowUp')
   await keys('down', 'Shift', 'w')
   const corner = await draw(600)
-  assert.deepEqual([corner.x, corner.z, corner.drawing], [-5.79, -10.58, false], 'sleep at a solid corner')
+  assert.deepEqual(
+    [corner.x, corner.z, corner.drawing],
+    [-5.79, -10.58, false],
+    'sleep at a solid corner',
+  )
   await keys('down', 's')
   await keyboard.up('w')
   const reverse = await draw(30)
@@ -79,7 +83,7 @@ try {
   await keyboard.up('Space')
   await keyboard.down('Space')
   assert((await draw(11)).y > start.y)
-  assert.equal((await draw(13)).y, start.y, 'no second jump in the air')
+  assert.equal((await draw(36)).y, start.y, 'no second jump in the air')
   await keyboard.down('Space')
   assert.equal((await draw()).drawing, false, 'holding Space stays grounded')
   await keyboard.up('Space')
@@ -99,14 +103,14 @@ try {
   const crossing = await draw(24)
   assert(floorHeight(crossing.x, crossing.z) > 0 && crossing.y > start.y + 0.2)
   assert.equal(crossing.steps, approach.steps, 'no footsteps in flight')
-  const stage = await draw(12)
+  const stage = await draw(34)
   assert.equal(stage.y, start.y + floorHeight(stage.x, stage.z))
   assert.equal(stage.steps, approach.steps + 1, 'one landing sound')
   await keys('up', 's', 'a')
   await draw(60)
   await keys('down', 'w', 'd')
   await keyboard.press('Space')
-  const carpet = await draw(42)
+  const carpet = await draw(67)
   assert(floorHeight(carpet.x, carpet.z) === 0 && carpet.y === start.y)
   await keyboard.up('d')
   await keys('press', 'r', 'Space')
@@ -117,9 +121,9 @@ try {
   await draw()
   await audio.focus()
   await keys('down', 'Shift', 's', 'a')
-  await draw(52)
+  await draw(28)
   await keyboard.press('Space')
-  let prev = await draw(26)
+  let prev = await draw(48)
   assert(prev.y > start.y + 0.2, 'jump while moving away from the toolbar')
   let landedLow = false
   for (let i = 0; i < 20; i++) {
@@ -138,7 +142,7 @@ try {
   await jump.focus()
   await keyboard.down('Enter')
   assert((await draw(10)).y > start.y)
-  await draw(40)
+  await draw(56)
   await keyboard.down('Enter')
   assert.equal((await draw(10)).y, start.y, 'holding Enter on Jump cannot launch again')
   await keyboard.up('Enter')
@@ -161,7 +165,7 @@ try {
     const peak = await draw(17)
     assert(peak.y > from + 0.37, 'jump while steering')
     assert((peak.z - takeoff.z) * direction > 0.4, 'steering continues when the jump finger lifts')
-    const arrival = await draw(30)
+    const arrival = await draw(50)
     await touch('touchEnd')
     assert.equal(arrival.y, to)
     assert.equal(start.y + floorHeight(arrival.x, arrival.z), to)
@@ -172,6 +176,136 @@ try {
   console.log(
     'Standing, sprinting, collision, audio, focus, reset and two-finger jumps up and down the stage passed',
   )
+  const packed = readFileSync(new URL('../public/room.bin', import.meta.url))
+  const { walls, support } = JSON.parse(packed.toString('utf8', 4, 4 + packed.readUInt32LE(0)))
+  assert(support, 'pack the room with object heights before testing')
+  await page.reload()
+  await page.evaluate(
+    async ({ walls, support }) => {
+      const { PerspectiveCamera } = await import('three')
+      const { walk, spawn } = await import('/src/walk.js')
+      const camera = new PerspectiveCamera()
+      const canvas = document.createElement('canvas')
+      document.body.prepend(canvas)
+      document.body.classList.remove('loading')
+      const controls = walk(camera, canvas, walls, undefined, support)
+      const down = (code) => window.dispatchEvent(new KeyboardEvent('keydown', { code }))
+      const up = (code) => window.dispatchEvent(new KeyboardEvent('keyup', { code }))
+      const press = (code) => {
+        down(code)
+        up(code)
+      }
+      const eye = camera.position
+      const near = (actual, expected, tolerance, name) => {
+        if (!(Math.abs(actual - expected) <= tolerance))
+          throw Error(name + ' expected ' + expected + ', got ' + actual)
+      }
+      function startAt(x, z, tx, tz) {
+        controls.suspend()
+        spawn.splice(0, 6, x, 1.56, z, tx, 1.56, tz)
+        press('KeyR')
+        controls.update(0)
+      }
+      const objects = [
+        ['desk', -3.53, 1.35, -4.91, 1.35, 0.75],
+        ['chair seat', -3.53, 1.35, -4.3, 1.35, 0.445],
+        ['chair back', -3.53, 1.35, -4.06, 1.35, 0.85],
+        ['sofa cushion', -1.52, -8.25, -1.52, -7.31, 0.46],
+        ['sofa back', -1.52, -8.25, -1.52, -7.68, 0.9],
+        ['backpack', -0.28, -2.65, -0.685, -2.481, 0.487],
+        ['backpack on desk', -3.72, -2.35, -4.92, -2.37, 1.225],
+        ['piano bench', -4.42, 8, -5.07, 8, 0.782],
+        ['piano lid', -4.42, 8, -5.79, 8, 1.514],
+        ['lectern', -4.7, 9.53, -5.54, 9.53, 1.51],
+        ['divider rail', 3.23, 8.81, 3.23, 9.69, 1.098],
+        ['heater', -4.83, 0.31, -5.79, 0.31, 0.365],
+        ['ice ledge', 9.66, -0.49, 10.15, -0.49, 1.35],
+        ['ice unit', 9.66, -0.49, 10.48, -0.49, 2.1],
+        ['dispenser', 10.13, -2.72, 10.67, -2.72, 1.656],
+        ['recycling bin', 7.24, 9.83, 7.24, 10.57, 0.83],
+        ['vent', 9.96, 1.68, 10.65, 1.68, 0.93],
+        ['empty cart', 7.9, -7.33, 7.9, -8.01, 0.167],
+        ['chair stack', 8.52, -7.34, 8.52, -8.07, 1.639],
+        ['cart handle', 7.9, -7.33, 7.9, -7.87, 1.878],
+        ['bottle', -0.01, 2.18, -0.564, 2.16, 0.693],
+      ]
+      for (const hz of [24, 30, 60]) {
+        const step = () => {
+          const drawing = controls.update(1 / hz)
+          if (!(eye.y <= 3.501)) throw Error('camera crossed ceiling clearance')
+          return drawing
+        }
+        const advance = (n) => {
+          for (let i = 0; i < n; i++) step()
+        }
+        for (const [name, x, z, tx, tz, height] of objects) {
+          startAt(x, z, tx, tz)
+          press('Space')
+          down('KeyW')
+          for (let i = 0; i < hz * 1.2 && Math.hypot(tx - eye.x, tz - eye.z) > 0.12; i++) step()
+          up('KeyW')
+          advance(2 * hz)
+          near(controls.state.feet, height, 0.014, name + ' at ' + hz + ' Hz')
+          if (height < 1.7) near(eye.y, 1.56 + height, 0.014, name + ' eye height')
+          else if (!(eye.y > height + 1.2)) throw Error(name + ' crouch went too low')
+          if (step()) throw Error(name + ' failed to settle')
+          const y = eye.y
+          controls.suspend()
+          near(eye.y, y, 0.001, name + ' on suspend')
+          if (name !== 'bottle') continue
+          down('KeyS')
+          advance(Math.round(hz * 0.115))
+          up('KeyS')
+          advance(hz)
+          near(eye.y, 1.991, 0.001, 'side table')
+          down('KeyS')
+          let falling = false
+          for (let i = 0; i < hz; i++) {
+            const before = eye.y
+            step()
+            if (eye.y > before + 0.001) throw Error('jump during a fall')
+            if (!falling && eye.y < 1.95 && eye.y > 1.6) {
+              falling = true
+              press('Space')
+            }
+          }
+          up('KeyS')
+          if (!falling) throw Error('no free fall from table')
+          near(eye.y, 1.56, 0.001, 'carpet')
+        }
+      }
+
+      startAt(-3.53, 1.35, -4.91, 1.35)
+      down('KeyW')
+      for (let i = 0; i < 10; i++) controls.update(0.21)
+      up('KeyW')
+      if (!(eye.x > -4 && eye.y === 1.56)) throw Error('walked through chair on floor')
+      startAt(5.25, 0.635, 6.1, 0.635)
+      down('ShiftLeft')
+      down('KeyW')
+      press('Space')
+      for (let i = 0; i < 10; i++) {
+        controls.update(0.21)
+        if (!(eye.x <= 5.589)) throw Error('jumped through a column')
+      }
+      up('KeyW')
+      up('ShiftLeft')
+      startAt(9.66, -0.49, 10.5, -0.49)
+      window.draw = (n) => {
+        for (let i = 0; i < n; i++) controls.update(1 / 60)
+        return { x: eye.x, y: eye.y, feet: controls.state.feet }
+      }
+    },
+    { walls, support },
+  )
+  const steer = { id: 1, x: pad.x + pad.width / 2, y: pad.y + pad.height / 2 - 35 }
+  await touch('touchStart', steer)
+  await touch('touchStart', steer, tap)
+  await touch('touchEnd', tap)
+  const ice = await draw(120)
+  await touch('touchEnd')
+  assert(ice.x > 10.3 && ice.feet === 2.1 && ice.y < 3.51, 'two-finger jump to top of ice unit')
+  console.log('Room objects, stacked props, falls, ceilings, solid columns and touch landings passed')
 } finally {
   await browser.close()
 }
