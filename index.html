@@ -16,6 +16,10 @@
    <button id="audio" class="glass" aria-pressed="false" title="Enable sound (M)" aria-label="Enable sound">
     <svg viewBox="0 0 24 24"><path d="M11 4.8 5.8 9H2.5v6h3.3l5.2 4.2z"/><path class="muted" d="m16 9 6 6m0-6-6 6"/><path class="sound" d="M15 8.5q3 3.5 0 7M18 5q6 7 0 14"/></svg>
    </button>
+   <label class="quality glass" title="Rendering quality">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h3m5 0h10M3 12h10m5 0h3M3 18h5m5 0h8"/><circle cx="8.5" cy="6" r="2.1"/><circle cx="15.5" cy="12" r="2.1"/><circle cx="10.5" cy="18" r="2.1"/></svg>
+    <select id="quality" aria-label="Rendering quality" disabled></select>
+   </label>
    <button id="reset" class="glass" title="Reset view (R)" aria-label="Reset view">
     <svg viewBox="0 0 24 24"><path d="M3.8 10a8.4 8.4 0 1 1 1.3 7M3.8 4.6V10h5.4"/></svg>
    </button>
@@ -33,11 +37,15 @@
     <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move</span>
     <span><svg viewBox="0 0 24 24"><rect x="5" y="1.8" width="14" height="20.4" rx="7"/><path d="M12 6v3.7"/></svg> Look</span>
     <span><kbd>Shift</kbd> Sprint</span>
+    <span><kbd>Space</kbd> Jump</span>
   </div>
   <span class="touch-tip">Drag to look</span>
   <div id="status"><i></i>Loading scene</div>
  </footer>
  <div id="pad"><div id="stick"></div></div>
+ <button id="jump" class="glass" title="Jump (Space)" aria-label="Jump">
+  <svg viewBox="0 0 24 24"><path d="M12 16V4m-6 6 6-6 6 6M5 20h14"/></svg>
+ </button>
 </main>
 <script>
 window.addEventListener('error',function(event){

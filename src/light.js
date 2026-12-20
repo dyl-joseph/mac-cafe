@@ -1,20 +1,14 @@
 import * as T from 'three'
-import { finishes, applySurface } from './finishes.js'
+import { finishes, applySurface, bounceGain } from './finishes.js'
+import { full } from './kit.js'
 const S = new T.Vector3(-1, 0.42, -0.52).normalize()
 
 // The bake stores diffuse irradiance / pi. Direct sun and the view-dependent
 // specular lobe are evaluated independently from the current camera.
-export async function light(renderer, scene, { room, count }, bake) {
+export async function light(renderer, scene, { room }, bake) {
   const shared = (scene.userData.shared = finishes())
-  const packed = new Uint8Array(
-    await (await fetch(window.macAssets?.['/gi.bin'] || '/gi.bin?rev=4')).arrayBuffer(),
-  )
-  if (packed.length !== 3 * count) throw Error('Rebake lighting for updated mesh')
   for (const o of room.children) {
-    const m = o.material,
-      from = 3 * o.userData.start
-    const rgb = packed.subarray(from, from + 3 * o.geometry.attributes.position.count)
-    o.geometry.setAttribute('indirect', new T.BufferAttribute(rgb, 3, true))
+    const m = o.material
     m.shadowSide = T.DoubleSide
     m.customProgramCacheKey = () => m.userData.finish || 'standard'
     m.onBeforeCompile = (s) => {
@@ -35,9 +29,9 @@ export async function light(renderer, scene, { room, count }, bake) {
             '#include <lights_fragment_maps>',
             `
      #include <lights_fragment_maps>
-     irradiance += PI*bounce*vec3(1.63,1.85,2.01);
+     irradiance += PI*bounce*${bounceGain};
      iblIrradiance = vec3(0.);
-     radiance *= smoothstep(0.,.19,bounce.g)*.76+.17;
+     radiance *= mix(.17+.76*smoothstep(.0,.19,bounce.g),1.15,metalnessFactor);
     `,
           )
           .replace(
@@ -56,27 +50,31 @@ export async function light(renderer, scene, { room, count }, bake) {
       applySurface(s, m, shared)
     }
   }
-  const sun = new T.DirectionalLight(new T.Color(1, 0.579, 0.278), Math.PI * 8.25)
+  const sun = new T.DirectionalLight(new T.Color(1, 0.579, 0.278), Math.PI * 6.3)
   sun.position.copy(S).multiplyScalar(29)
   sun.castShadow = true
   const shadow = sun.shadow
-  shadow.mapSize.set(4096, 2048)
-  Object.assign(shadow.camera, { left: -15.6, right: 15.6, top: 10, bottom: -6, near: 9, far: 50 })
+  const width = full ? 4096 : 3072
+  shadow.mapSize.set(width, width / 2)
+  Object.assign(shadow.camera, { left: -6.55, right: 12.15, top: 2.92, bottom: -3.91, near: 9, far: 50 })
   shadow.camera.updateProjectionMatrix()
-  shadow.bias = -0.000085
-  shadow.normalBias = 0.006
-  shadow.radius = 2.18
+  shadow.bias = full ? -0.000085 : -0.00011
+  shadow.normalBias = full ? 0.006 : 0.007
   scene.add(sun)
   renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = T.PCFShadowMap
+  renderer.shadowMap.type = T.PCFSoftShadowMap
   renderer.shadowMap.autoUpdate = false
   renderer.shadowMap.needsUpdate = true
   scene.userData.sun = sun
   if (!bake) {
-    let res = await fetch(window.macAssets?.['/probe.bin'] || '/probe.bin?rev=4')
+    const res = await fetch(window.macAssets?.['/probe.bin'] || '/probe.bin?rev=6')
     if (res.ok) {
       const pixels = new Uint8Array(await res.arrayBuffer())
-      const color = Uint16Array.from(pixels, (x) => T.DataUtils.toHalfFloat(16 * (x / 255) ** 4))
+      const radiance = Uint16Array.from({ length: 256 }, (_, x) =>
+        T.DataUtils.toHalfFloat(16 * (x / 255) ** 4),
+      )
+      const color = new Uint16Array(pixels.length)
+      for (let i = 0; i < pixels.length; i++) color[i] = radiance[pixels[i]]
       const tex = new T.DataTexture(color, 1024, 512, T.RGBAFormat, T.HalfFloatType)
       tex.generateMipmaps = true
       tex.minFilter = T.LinearMipmapLinearFilter

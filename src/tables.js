@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { wood, canvas } from './kit.js'
+import { floorHeight } from './floor.js'
 
 const put = (group, mesh, x = 0, y = 0, z = 0) => {
   mesh.position.set(x, y, z)
@@ -855,9 +856,9 @@ function deskObjects(materials) {
 
   // Fold-flat headphones, including the telescoping band, swivel pins,
   // rubber earpads, turned caps, and a loose braided lead running to the laptop.
-  const phones = new T.Group()
+  const headphones = new T.Group()
   for (const sign of [-1, 1]) {
-    const ear = put(phones, new T.Group(), sign * 0.057, 0, 0.038)
+    const ear = put(headphones, new T.Group(), sign * 0.057, 0, 0.038)
     ear.rotation.y = -sign * 0.19
     const pad = put(ear, new T.Mesh(new T.TorusGeometry(0.034, 0.012, 12, 40), rubber), 0, 0.012, 0)
     pad.rotation.x = -Math.PI / 2
@@ -869,7 +870,7 @@ function deskObjects(materials) {
     cylinder(ear, graphite, 0, 0.045, 0, 0.026, 0.026, 0.0015, 40)
     cylinder(ear, chrome, sign * 0.044, 0.029, 0, 0.007, 0.007, 0.009, 16).rotation.z = Math.PI / 2
     cord(
-      phones,
+      headphones,
       graphite,
       [
         [sign * 0.103, 0.029, 0.038],
@@ -879,7 +880,7 @@ function deskObjects(materials) {
       ],
       0.005,
     )
-    const rail = box(phones, chrome, sign * 0.099, 0.029, -0.041, 0.006, 0.019, 0.031, 0.001)
+    const rail = box(headphones, chrome, sign * 0.099, 0.029, -0.041, 0.006, 0.019, 0.031, 0.001)
     rail.rotation.y = 0.28 * sign
   }
   const arch = []
@@ -887,18 +888,18 @@ function deskObjects(materials) {
     const a = (j * Math.PI) / 24
     arch.push([0.095 * Math.cos(a), 0.028, -0.05 - 0.084 * Math.sin(a)])
   }
-  const band = cord(phones, rubber, arch, 0.009, 44)
+  const band = cord(headphones, rubber, arch, 0.009, 44)
   band.scale.y = 1.68
   band.position.y = -0.019
   cord(
-    phones,
+    headphones,
     graphite,
     arch.map(([x, y, z]) => [x * 1.078, y, z - 0.007]),
     0.005,
     44,
   )
   cord(
-    phones,
+    headphones,
     rubber,
     [
       [0.096, 0.026, 0.065],
@@ -916,24 +917,9 @@ function deskObjects(materials) {
     0.0018,
     72,
   )
-  cylinder(phones, iron, 0.357, 0.01, -0.04, 0.004, 0.004, 0.022, 12).rotation.z = Math.PI / 2
+  cylinder(headphones, iron, 0.357, 0.01, -0.04, 0.004, 0.004, 0.022, 12).rotation.z = Math.PI / 2
 
-  const mobile = new T.Group()
-  const blue = paint(0x476277, 0.33, 0.29)
-  box(mobile, blue, 0, 0.005, 0, 0.078, 0.01, 0.157, 0.0049)
-  box(mobile, graphite, -0.018, 0.011, -0.055, 0.033, 0.004, 0.036, 0.0019)
-  for (const [x, z] of [
-    [-0.026, -0.063],
-    [-0.026, -0.047],
-    [-0.011, -0.055],
-  ]) {
-    cylinder(mobile, chrome, x, 0.014, z, 0.007, 0.007, 0.003, 18)
-    cylinder(mobile, iron, x, 0.0159, z, 0.006, 0.006, 0.001, 18)
-    cylinder(mobile, blue, x, 0.0166, z, 0.0028, 0.0028, 0.0006, 14)
-  }
-  cylinder(mobile, stock, -0.011, 0.014, -0.068, 0.003, 0.003, 0.001)
-  box(mobile, chrome, 0.039, 0.005, -0.032, 0.001, 0.003, 0.018)
-  return { laptop, coffee, books, notebook, pencil, pages, flask, backpack, phones, mobile }
+  return { laptop, coffee, books, notebook, pencil, pages, flask, backpack, headphones }
 }
 
 export function tables(scene, block) {
@@ -980,18 +966,18 @@ export function tables(scene, block) {
     high = chair(materials, 0.3),
     props = deskObjects(materials)
   const layouts = [
-    // x, floor y, z, yaw, per-chair distance from desktop center and splay
-    [-5.052, 0, -5.49, Math.PI / 2, [0.51, -0.05, 0.55, 0.03, 0.5, 0.06, 0.61, -0.2]],
-    [-5.06, 0, -1.83, Math.PI / 2, [0.56, 0.05, 0.49, -0.08, 0.63, 0.38, 0.47, -0.03]],
-    [-5.07, 0, 1.83, Math.PI / 2, [0.51, -0.09, 0.54, 0.05, 0.66, 0.22, 0.5, 0.02]],
-    [-5.06, 0, 5.49, Math.PI / 2, [0.52, 0.14, 0.53, 0.01, 0.465, -0.09, 0.65, -0.37]],
-    [9, 0.46, -5, -Math.PI / 2, [0.49, -0.05, 0.58, 0.13, 0.54, -0.01, 0.53, 0.04]],
-    [9, 0.46, 5, -Math.PI / 2, [0.62, -0.18, 0.53, 0.05, 0.52, -0.1, 0.5, 0.04]],
-    [-2.69, 0, -10.46, 0, [0.5, 0.02, 0.61, -0.15]],
+    // x, z, yaw, per-chair distance from desktop center and splay
+    [-4.852, -5.49, Math.PI / 2, [0.51, -0.05, 0.55, 0.03, 0.5, 0.06, 0.61, -0.2]],
+    [-4.86, -1.83, Math.PI / 2, [0.56, 0.05, 0.49, -0.08, 0.63, 0.38, 0.47, -0.03]],
+    [-4.87, 1.83, Math.PI / 2, [0.51, -0.09, 0.54, 0.05, 0.66, 0.22, 0.5, 0.02]],
+    [-4.85, 4.31, Math.PI / 2, [0.52, 0.14, 0.53, 0.01, 0.465, -0.09, 0.65, -0.37]],
+    [8.42, -4.86, -Math.PI / 2, [0.49, -0.05, 0.58, 0.13, 0.54, -0.01, 0.53, 0.04]],
+    [8.32, 3.64, -Math.PI / 2, [0.62, -0.18, 0.53, 0.05, 0.52, -0.1, 0.5, 0.04]],
+    [-2.69, -10.46, 0, [0.5, 0.02, 0.61, -0.15]],
   ]
-  layouts.forEach(([x, y, z, yaw, locations], id) => {
+  layouts.forEach(([x, z, yaw, locations], id) => {
     const tall = yaw === 0
-    const setting = put(scene, new T.Group(), x, y, z)
+    const setting = put(scene, new T.Group(), x, floorHeight(x, z), z)
     setting.rotation.y = yaw
     const desk = put(setting, new T.Group(), 0, tall ? 1.05 : 0.75)
     studyTable(desk, materials, tall)
@@ -1013,8 +999,7 @@ export function tables(scene, block) {
     }
     if (id === 0) {
       place('laptop', 0.355, 0.124, 0)
-      place('phones', -0.174, 0.097)
-      place('mobile', 0.605, 0.249, 0.18)
+      place('headphones', -0.174, 0.097)
       place('coffee', 0.615, 0.073, 0.46)
       place('notebook', -0.509, 0.159, -0.14)
       place('pencil', -0.431, 0.17, -0.48, 0.021)
@@ -1028,7 +1013,6 @@ export function tables(scene, block) {
     if (id === 3) {
       place('flask', -0.571, -0.075, -1.69)
       place('laptop', -0.188, -0.182, 2.97)
-      place('mobile', 0.067, -0.258, 2.84)
     }
     if (id === 4) {
       place('pages', 0.219, 0.167, 0.33)

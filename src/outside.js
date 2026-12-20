@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { canvas, group, mesh } from './kit.js'
+import { canvas, fileTexture, group, mesh } from './kit.js'
 
 const trees = [
   // Depth into the lawn, position along the wall, crown height
@@ -13,11 +13,7 @@ const trees = [
 ]
 const poles = [-11.8, -3.95, 10.4]
 const right = Math.PI / 2
-const texture = (file, colorSpace = T.SRGBColorSpace) => {
-  const map = new T.TextureLoader().load('/outside/' + file)
-  map.colorSpace = colorSpace
-  return map
-}
+const texture = (file, colorSpace) => fileTexture('outside/' + file, colorSpace)
 const basic = (params) => new T.MeshBasicMaterial(params)
 
 // The environment is encoded in linear RGB with a fourth-root curve. Keep
@@ -269,19 +265,19 @@ function quad(parent) {
     for (const x of [-4.6, -16, -27.5]) mesh(parent, g, hedge, x, 0.72, z)
   }
 }
-export function outside(scene, wallX = -6.1) {
-  const parent = group(scene, wallX, 0, 0)
+export function outside(scene, breeze) {
+  const parent = group(scene, -6.1, 0, 0)
   parent.name = 'Campus'
   sky(parent)
   lawn(parent)
   quad(parent)
   lighting(parent)
-  nearTrees(parent)
+  nearTrees(parent, breeze)
   return parent
 }
 // Real branches in front of the distant photographed canopy. Each spray
 // starts at a twig tip. The trunk, roots and crown are two draw calls per grove.
-function nearTrees(parent) {
+function nearTrees(parent, breeze) {
   const V = T.Vector3
   const v = (x, y, z) => new V(x, y, z)
   const sun = v(-1, 0.42, -0.52).normalize()
@@ -501,6 +497,7 @@ function nearTrees(parent) {
     )
   }
   const crown = batch(cards, leaves)
+  if (!breeze) return
   crown.onBeforeRender = () => {
     if (leaves.userData.time) leaves.userData.time.value = performance.now() * 0.001
   }

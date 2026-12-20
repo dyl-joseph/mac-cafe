@@ -47,6 +47,9 @@ canvas:active {
 .loading #still {
   opacity: 1;
 }
+.moving #still {
+  transition: none;
+}
 #hud {
   pointer-events: none;
   transition: opacity 0.3s;
@@ -83,6 +86,10 @@ footer {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+.moving .glass {
+  backdrop-filter: none;
+  background-color: #14151499;
 }
 .rec {
   font:
@@ -121,12 +128,30 @@ nav {
   gap: 9px;
   pointer-events: auto;
 }
-button {
+button,
+.quality {
   width: 41px;
   height: 41px;
   cursor: pointer;
   transition: background 0.22s;
 }
+.quality {
+  position: relative;
+}
+#quality {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  font-size: 16px;
+  opacity: 0;
+}
+.quality:focus-within {
+  outline: 2px solid white;
+  outline-offset: 3px;
+}
+.quality:hover,
 button:hover,
 button:focus-visible {
   background: #101112d4;
@@ -207,6 +232,9 @@ kbd {
 #status,
 .touch-tip,
 .loading .instructions,
+.loading #jump,
+.clean #jump,
+#jump,
 #pad {
   display: none;
 }
@@ -244,6 +272,24 @@ body.clean #hud {
 .clean button {
   pointer-events: none;
 }
+@media (prefers-reduced-motion: reduce) {
+  #still,
+  #hud,
+  #hud:before,
+  nav,
+  footer {
+    transition: none;
+  }
+}
+@media (max-width: 760px) {
+  .instructions {
+    gap: 14px;
+  }
+  kbd {
+    min-width: 22px;
+    padding-inline: 4px;
+  }
+}
 @media (pointer: coarse), (max-width: 690px) {
   :root {
     --pad: 20px;
@@ -261,7 +307,8 @@ body.clean #hud {
   header {
     top: max(16px, env(safe-area-inset-top));
   }
-  button {
+  button,
+  .quality {
     width: 36px;
     height: 36px;
   }
@@ -279,12 +326,21 @@ body.clean #hud {
   .loading .touch-tip {
     display: none;
   }
-  #pad {
+  #pad,
+  #jump {
     display: flex;
     pointer-events: auto;
     position: absolute;
-    left: 22px;
     bottom: 110px;
+  }
+  #jump {
+    right: max(41px, env(safe-area-inset-right));
+    margin-bottom: 19px;
+    width: 56px;
+    height: 56px;
+  }
+  #pad {
+    left: 22px;
     border-radius: 50%;
     justify-content: center;
     width: 94px;
@@ -306,8 +362,14 @@ body.clean #hud {
     font-size: 12px;
   }
 }
+@media (max-width: 340px) {
+  .rec span {
+    display: none;
+  }
+}
 @media (max-height: 480px) {
-  #pad {
+  #pad,
+  #jump {
     bottom: 86px;
   }
   footer {
