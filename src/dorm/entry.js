@@ -1,240 +1,245 @@
 import * as T from 'three'
-import { box, canvas, cylinder, group, mat, mesh, plane, wood } from '../kit.js'
-import { footprint } from '../contact.js'
+import { box, canvas, group, mat, mesh, plane } from '../kit.js'
+import { X, Y, right, at, points, pairs, fillet, turn, aim, sweep, eased, metric, slab } from './forms.js'
+import { cove, trim, plastic, dark, chrome, steel, screw, wallPlate, toggle, hinge } from './hardware.js'
+import { diffuser, pitch, plaster, wallTile, floorTile } from './surfaces.js'
+import { grabBar, shower, toilet, paperHolder, towelBar, robeHook } from './bath.js'
+import { vanity } from './vanity.js'
+const doorPaint = mat(0xae9787, 0.52, 0, { userData: { finish: 'veneer' } })
+function knob(p, x, y, z) {
+  const profile = pairs([
+    0, 0, 0.0335, 0, 0.0335, 0.0025, 0.029, 0.0075, 0.0145, 0.0105, 0.0118, 0.016, 0.0118, 0.026, 0.0165,
+    0.031, 0.0248, 0.0385, 0.0272, 0.0465, 0.0258, 0.0545, 0.0205, 0.0605, 0.0085, 0.0628, 0.0052, 0.0621,
+    0.0052, 0.0645, 0, 0.0648,
+  ])
+  aim(turn(p, chrome, x, y, z, profile, 28, 0.0025), 0, 0, 1)
+}
 
-const right = Math.PI / 2
-const wall = mat(0xece6d7, 0.9, 0, { shadowSide: T.DoubleSide })
-const trim = mat(0xf3efe5, 0.46)
-const doorPaint = mat(0xb59b89, 0.6)
-const dark = mat(0x40392e)
-const nickel = mat(0xc3c5c3, 0.28, 0.53)
-const porcelain = mat(0xf7f6f0, 0.22)
-const diffuser = new T.MeshBasicMaterial({ color: new T.Color(2.1, 2.05, 1.91) })
-
-function door(p, x, z, width, hall) {
+function door(p, x, z, width, top, hall) {
   const face = group(p, x, 0, z, hall ? Math.PI : 0)
   face.name = hall ? 'Hall door' : 'Bath door'
-  box(face, doorPaint, 0, 1.02, 0, 2.02, width, 0.04, 0.004).rotation.z = right
-  const latch = 0.068 - width / 2
-  for (const sign of [-1, 1]) {
-    const side = group(face, latch, 0, 0, sign < 0 ? Math.PI : 0)
-    cylinder(side, nickel, 0, 0.966, 0.029, 0.037, 0.018).rotation.x = right
-    cylinder(side, nickel, 0, 0.966, 0.058, 0.017, 0.055).rotation.x = right
-    box(side, nickel, sign * 0.052, 0.966, 0.088, 0.132, 0.024, 0.025, 0.009)
-    if (hall) cylinder(side, nickel, 0, 1.118, 0.028, 0.034, 0.017).rotation.x = right
+  const bottom = 0.011,
+    h = top - bottom,
+    y = bottom + h / 2
+  const leaf = eased(face, doorPaint, 0, y, 0, width, h, 0.04, 0.0018, 0.038)
+  metric(leaf.geometry, width, h, 0.04)
+  const latch = 0.064 - width / 2
+  for (const side of [0, Math.PI]) {
+    const s = side ? -1 : 1
+    const front = group(face, 0, 0, 0, side)
+    knob(front, s * latch, 0.966, 0.02)
+    if (!hall) continue
+    const rose = pairs([0, 0, 0.031, 0, 0.031, 0.003, 0.026, 0.011, 0.0195, 0.0125, 0, 0.0125])
+    aim(turn(front, chrome, s * latch, 1.118, 0.02, rose, 28), 0, 0, 1)
   }
-  if (hall) {
-    box(face, nickel, latch, 1.118, 0.043, 0.049, 0.016, 0.02, 0.003)
-    cylinder(face, nickel, 0, 1.51, 0.024, 0.013, 0.01).rotation.x = right
-    cylinder(face, dark, 0, 1.51, 0.03, 0.007, 0.004).rotation.x = right
-  }
+  for (const height of hall ? [0.966, 1.118] : [0.966])
+    eased(face, steel, -width / 2, height, 0, 0.0018, 0.057, 0.0286, 0.0004)
+  if (!hall) return
+  aim(turn(face, chrome, latch, 1.118, 0.032, pairs([0, 0, 0.0065, 0, 0.0065, 0.011, 0, 0.011]), 14), 0, 0, 1)
+  eased(face, chrome, latch, 1.118, 0.0485, 0.0095, 0.036, 0.015, 0.0035).rotation.z = 0.06
+  const viewer = pairs([0.0062, -0.003, 0.0062, 0.0015, 0.0085, 0.0032, 0.0115, 0.0022, 0.0122, 0])
+  aim(turn(face, chrome, 0, 1.52, 0.02, viewer, 24, 0.0006), 0, 0, 1)
+  aim(turn(face, dark, 0, 1.52, 0.0195, pairs([0.0064, 0.001, 0, 0.0022]), 16, 0), 0, 0, 1)
+  for (const height of [0.23, 1.02, 1.79]) hinge(face, width / 2 + 0.002, height, 0.0262)
 }
 
-function lathe(p, material, x, y, z, section, ratio = 1) {
-  const profile = section.map(([r, h]) => new T.Vector2(r, h))
-  const turned = mesh(p, new T.LatheGeometry(profile, 36), material, x, y, z)
-  turned.scale.z = ratio
+function frame(p, path, section, up) {
+  sweep(p, trim, points(path), fillet(points(section), 0.0022, true, 2), up)
 }
 
-function vanity(p, w, depth) {
-  p.name = 'Vanity'
-  const oak = wood(0xdca56d)
-  const front = depth / 2 - 0.035
-  box(p, dark, 0, -0.009, 0, w, 0.018, depth)
-  box(p, dark, 0, 0.34, -0.039, w - 0.03, 0.68, depth - 0.082)
-  box(p, dark, 0, 0.745, front - 0.015, w - 0.014, 0.152, 0.024)
-  footprint(p, 0, 0, -0.039, w - 0.03, depth - 0.082, 0.004)
-  for (let i = 0; i < 4; i++) {
-    const x = ((i - 1.5) * w) / 4
-    box(p, oak, x, 0.453, front, w / 4 - 0.007, 0.738, 0.024, 0.003)
-    const pull = x + (i % 2 ? -0.155 : 0.155)
-    box(p, nickel, pull, 0.662, front + 0.045, 0.011, 0.124, 0.011, 0.003)
-    for (const y of [0.608, 0.716]) box(p, nickel, pull, y, front + 0.029, 0.012, 0.011, 0.034)
-  }
-  const top = 0.854
-  const outline = new T.Shape()
-  outline.moveTo(-w / 2, -depth / 2)
-  outline.lineTo(w / 2, -depth / 2)
-  outline.lineTo(w / 2, depth / 2)
-  outline.lineTo(-w / 2, depth / 2)
-  const hole = new T.Path()
-  hole.absellipse(0, -0.047, 0.231, 0.167, 0, 2 * Math.PI)
-  outline.holes.push(hole)
-  const stone = mat(0xe3ddcc, 0.36)
-  const counter = mesh(
-    p,
-    new T.ExtrudeGeometry(outline, { depth: 0.032, bevelEnabled: false, curveSegments: 18 }),
-    stone,
-    0,
-    top - 0.032,
-    0,
-  )
-  counter.rotation.x = -right
-  counter.name = 'Sink counter'
-  box(p, stone, 0, top + 0.055, -depth / 2 + 0.012, w, 0.11, 0.024)
-  lathe(
-    p,
-    porcelain,
-    0,
-    top,
-    0.047,
-    [
-      [0.251, -0.001],
-      [0.25, 0.008],
-      [0.237, 0.015],
-      [0.222, 0.01],
-      [0.204, -0.021],
-      [0.165, -0.105],
-      [0.105, -0.137],
-      [0, -0.149],
-    ],
-    0.725,
-  )
-  cylinder(p, nickel, 0, top - 0.144, 0.047, 0.032, 0.018)
-  cylinder(p, dark, 0, top - 0.134, 0.047, 0.022, 0.003)
-  box(p, nickel, 0, top + 0.014, -0.177, 0.246, 0.028, 0.067, 0.012)
-  const arc = new T.CubicBezierCurve3(
-    new T.Vector3(0, 0, 0),
-    new T.Vector3(0, 0.22, 0),
-    new T.Vector3(0, 0.17, 0.139),
-    new T.Vector3(0, 0.094, 0.139),
-  )
-  mesh(p, new T.TubeGeometry(arc, 16, 0.014, 10), nickel, 0, top, -0.177)
-  for (const sign of [-1, 1]) {
-    cylinder(p, nickel, 0.086 * sign, top + 0.051, -0.177, 0.021, 0.052)
-    box(p, nickel, 0.117 * sign, top + 0.077, -0.177, 0.095, 0.015, 0.027, 0.005)
-  }
-
-  const back = -depth / 2
-  for (const side of [-1, 1]) box(p, stone, side * (w / 2 - 0.011), top + 0.055, 0, 0.022, 0.11, depth)
-  const shelf = group(p, -w / 2, 0, -0.044, right)
-  box(shelf, nickel, 0, 1.53, 0.056, 0.416, 0.013, 0.112, 0.004)
-  for (const x of [-0.184, 0.184]) box(shelf, nickel, x, 1.514, 0.015, 0.018, 0.054, 0.03)
-  box(shelf, nickel, -0.137, 1.358, 0.009, 0.074, 0.118, 0.018, 0.004)
-  box(shelf, trim, -0.137, 1.357, 0.023, 0.018, 0.041, 0.013, 0.003)
-  const glass = canvas(256, 256, (c) => {
-    const grad = c.createLinearGradient(0, 0, 95, 256)
-    for (const [at, color] of [
-      [0, '#e6e8e4'],
-      [0.4, '#aabebd'],
-      [0.58, '#c7d5d3'],
-      [1, '#98a8a7'],
-    ])
-      grad.addColorStop(at, color)
-    c.fillStyle = grad
-    c.fillRect(0, 0, 256, 256)
+function pennant(parent) {
+  const map = canvas(512, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#215a4e'
+    ctx.fillRect(0, 0, w, h)
+    ctx.strokeStyle = ctx.fillStyle = '#f9ebc8'
+    ctx.lineWidth = 7
+    ctx.beginPath()
+    ctx.moveTo(44, 9)
+    ctx.lineTo(491, h / 2)
+    ctx.lineTo(44, h - 9)
+    ctx.stroke()
+    ctx.fillRect(0, 0, 32, h)
+    for (const [i, letter] of [...'TAMS'].entries()) {
+      ctx.font = '900 ' + (134 - i * 24) + 'px Georgia, serif'
+      ctx.textBaseline = 'middle'
+      ctx.textAlign = 'center'
+      ctx.fillText(letter, [99, 204, 300, 377][i], h / 2 + 4)
+    }
+    const cloth = ctx.getImageData(0, 0, w, h)
+    for (let k = 0; k < w * h; k++) {
+      const nap = 3 * Math.sin(k * 2.21) + 7 * Math.sin(41 * k + 12 * Math.sin(k / 257))
+      for (let c = 0; c < 3; c++) cloth.data[4 * k + c] += nap
+    }
+    ctx.putImageData(cloth, 0, 0)
   })
-  const mirror = mat(0xffffff, 0.13, 0.17, { map: glass })
-  const surface = plane(p, mirror, 0, 1.48, back + 0.014, w - 0.005, 1.032)
-  surface.name = 'Vanity mirror'
-  box(p, nickel, 0, 2.055, back + 0.041, 0.94, 0.11, 0.082)
-  box(p, diffuser, 0, 2.046, back + 0.085, 0.91, 0.082, 0.06, 0.017)
-  const outlet = group(p, w / 2, 1.14, 0.058, -right)
-  box(outlet, nickel, 0, 0, 0.009, 0.081, 0.122, 0.018, 0.004)
-  for (const y of [-0.029, 0.029]) {
-    cylinder(outlet, trim, 0, y, 0.019, 0.022, 0.004).rotation.x = right
-    for (const x of [-0.008, 0.008]) box(outlet, dark, x, y, 0.022, 0.004, 0.013, 0.002)
-    box(outlet, dark, 0, y - 0.013, 0.022, 0.006, 0.006, 0.002)
+  const flag = group(parent, 0.084, 1.766, 0.022)
+  flag.rotation.z = -0.047
+  const g = new T.PlaneGeometry(1, 1, 18, 6)
+  const { position, uv } = g.attributes
+  for (let i = 0; i < position.count; i++) {
+    const u = uv.getX(i),
+      v = 0.5 + (uv.getY(i) - 0.5) * (1 - 0.986 * u)
+    const sag = 0.006 * Math.sin(Math.PI * u)
+    position.setXYZ(
+      i,
+      (u - 0.5) * 0.398,
+      (v - 0.5) * 0.167 - sag,
+      0.002 + sag * (0.64 + 0.46 * Math.sin(9 * u - 2 * v)),
+    )
+    uv.setXY(i, u, v)
   }
-  const green = mat(0x457374, 0.74)
-  cylinder(p, green, -0.38, top + 0.066, -0.094, 0.042, 0.132)
-  cylinder(p, nickel, -0.38, top + 0.146, -0.094, 0.015, 0.032)
-  box(p, nickel, -0.361, top + 0.164, -0.094, 0.065, 0.013, 0.022, 0.004)
-  for (const i of [0, 1])
-    box(p, i ? green : trim, 0.535, top + 0.021 + i * 0.041, 0.064, 0.34, 0.042, 0.26, 0.02)
-  return surface
+  g.computeVertexNormals()
+  mesh(flag, g, mat(0xffffff, 0.97, 0, { map, userData: { finish: 'fabric' } }), 0, 0, 0).name =
+    'TAMS pennant'
+  for (const [x, y] of [
+    [-0.188, 0.071],
+    [-0.188, -0.071],
+    [0.168, 0],
+  ]) {
+    const tack = turn(
+      flag,
+      steel,
+      x,
+      y,
+      0.002,
+      pairs([0.0048, 0, 0.0052, 0.002, 0.003, 0.004, 0, 0.0045]),
+      10,
+      0,
+    )
+    tack.rotation.x = right
+  }
 }
 
-function tile(color, rows, cols) {
-  const map = canvas(64, 64, (c) => {
-    c.fillStyle = '#aaa799'
-    c.fillRect(0, 0, 64, 64)
-    c.fillStyle = color
-    c.fillRect(1, 1, 62, 62)
+function notice(p, plan) {
+  const map = canvas(384, 496, (c, w) => {
+    c.fillStyle = '#f6f2e8'
+    c.fillRect(0, 0, w, 496)
+    c.fillStyle = '#31605a'
+    c.fillRect(24, 24, w - 48, 58)
+    c.fillStyle = '#fffaf0'
+    c.font = '600 30px sans-serif'
+    c.textAlign = 'center'
+    c.fillText('ROOM LAYOUT', w / 2, 64)
+    c.fillStyle = '#393633'
+    c.font = '500 24px sans-serif'
+    c.fillText('McConnell Hall · Room 190', w / 2, 118)
+    const scale = 50,
+      ox = 86,
+      oz = 146
+    const px = (x) => ox + x * scale,
+      pz = (z) => oz + (z - plan.windowZ) * scale
+    c.strokeStyle = '#393633'
+    c.lineWidth = 5
+    c.strokeRect(px(0), pz(plan.windowZ), plan.width * scale, plan.depth * scale)
+    const hallX = plan.sinkX - plan.passage
+    c.strokeRect(
+      px(hallX - plan.partition - plan.bath),
+      pz(0),
+      (plan.bath + plan.partition) * scale,
+      plan.entryDepth * scale,
+    )
+    c.strokeRect(px(plan.sinkX), pz(0), plan.counter * scale, plan.entryDepth * scale)
+    c.fillStyle = '#f6f2e8'
+    c.fillRect(px(hallX) + 4, pz(0) - 4, plan.passage * scale - 8, 8)
+    c.fillStyle = '#31605a'
+    c.font = '600 16px sans-serif'
+    c.fillText('C1', px(plan.width / 2), pz(plan.windowZ / 2))
+    c.fillRect(px(0.05), pz(-2.18), 0.95 * scale, 2.13 * scale)
+    c.fillRect(px(0.15), pz(plan.windowZ + 0.06), 2.13 * scale, 0.95 * scale)
+    c.fillStyle = '#b6a391'
+    c.fillRect(
+      px(plan.closetX),
+      pz(plan.windowZ + 0.1),
+      plan.cabinetDepth * scale,
+      (plan.depth - 0.2) * scale,
+    )
   })
-  map.wrapS = map.wrapT = T.RepeatWrapping
-  map.repeat.set(cols, rows)
-  return mat(0xffffff, 0.43, 0, { map })
+  const card = plane(p, mat(0xffffff, 0.5, 0, { map }), -0.255, 1.5, 0.0212, 0.142, 0.1834)
+  card.name = 'Room plan'
 }
 
-function shower(p) {
-  p.name = 'Shower'
-  const glaze = tile('#dfd4bf', 20, 4)
-  box(p, porcelain, 0, 0.033, 0, 0.84, 0.066, 0.84)
-  box(p, trim, 0, 0.088, -0.393, 0.83, 0.076, 0.05, 0.006)
-  cylinder(p, nickel, 0, 0.067, 0, 0.055, 0.004)
-  box(p, wall, -0.403, 1.065, 0, 0.034, 2.13, 0.84)
-  plane(p, glaze, 0, 1.06, 0.417, 0.84, 2.12, Math.PI)
-  for (const x of [-0.383, 0.416]) plane(p, glaze, x, 1.06, 0, 0.84, 2.12, x < 0 ? right : -right)
-  cylinder(p, nickel, 0, 1.055, 0.404, 0.077, 0.025, 24).rotation.x = right
-  box(p, nickel, 0, 1.029, 0.363, 0.022, 0.108, 0.068, 0.009)
-  cylinder(p, nickel, 0, 1.97, 0.324, 0.014, 0.2).rotation.x = right
-  mesh(p, new T.CylinderGeometry(0.023, 0.055, 0.074, 20), nickel, 0, 1.936, 0.21).rotation.x = 0.68
-  cylinder(p, nickel, 0.015, 2.004, -0.364, 0.013, 0.81).rotation.z = right
-  const curtain = new T.PlaneGeometry(0.321, 1.784, 60, 8)
-  const pos = curtain.attributes.position
-  for (let i = 0; i < pos.count; i++) {
-    const a = pos.getX(i),
-      b = pos.getY(i)
-    pos.setX(i, a * (1 - 0.12 * b))
-    pos.setZ(i, 0.019 * Math.cos((10 * Math.PI * a) / 0.321 + 0.2 * b))
-  }
-  curtain.computeVertexNormals()
-  mesh(p, curtain, mat(0xf4f1e8, 0.84, 0, { side: T.DoubleSide }), -0.221, 1.065, -0.364)
-  const ring = new T.TorusGeometry(0.032, 0.003, 5, 16)
-  for (let i = -2; i <= 2; i++) mesh(p, ring, nickel, -0.221 + 0.057 * i, 1.983, -0.364).rotation.y = right
+function tiled(p, x, y, z, w, h, angle, base = 0) {
+  const part = plane(p, wallTile(), x, y + h / 2, z, w, h, angle, 0, 0.034)
+  const { uv } = part.geometry.attributes
+  for (let i = 0; i < uv.count; i++)
+    uv.setXY(i, (base + uv.getX(i) * w) / (8 * pitch), (y + uv.getY(i) * h) / (8 * pitch))
 }
 
-function toilet(p) {
-  p.name = 'Toilet'
-  box(p, porcelain, 0, 0.258, 0.197, 0.238, 0.26, 0.19, 0.029)
-  cylinder(p, nickel, 0, 0.6, 0.228, 0.027, 0.456)
-  cylinder(p, nickel, 0, 0.828, 0.228, 0.047, 0.106)
-  cylinder(p, nickel, 0, 0.866, 0.228, 0.055, 0.015)
-  cylinder(p, nickel, 0.072, 0.822, 0.228, 0.014, 0.143).rotation.z = right
-  cylinder(p, nickel, 0, 0.794, 0.292, 0.019, 0.121).rotation.x = right
-  for (const x of [-0.242, 0.242]) cylinder(p, nickel, x, 0.934, 0.297, 0.014, 0.102).rotation.x = right
-  cylinder(p, nickel, 0, 0.934, 0.247, 0.016, 0.51).rotation.z = right
-  lathe(
-    p,
-    porcelain,
-    0,
-    0,
-    -0.095,
-    [
-      [0.121, 0],
-      [0.12, 0.052],
-      [0.084, 0.1],
-      [0.091, 0.204],
-      [0.156, 0.288],
-      [0.18, 0.348],
-      [0.18, 0.39],
-      [0.14, 0.39],
-      [0.128, 0.34],
-      [0.078, 0.245],
-      [0, 0.245],
-    ],
-    1.335,
-  )
-  lathe(
-    p,
+function ventilation(p, x, z) {
+  const grille = group(p, x, 0, z)
+  const lip = fillet(pairs([0, 0, 0.0225, 0, 0.0195, 0.0068, 0.003, 0.0088, 0, 0.0055]), 0.0015, true, 2)
+  const h = 0.105
+  const corners = points([
+    [-h, 0, 0],
+    [-h, 0, -h],
+    [h, 0, -h],
+    [h, 0, h],
+    [-h, 0, h],
+    [-h, 0, 0],
+  ])
+  sweep(
+    grille,
     trim,
-    0,
-    0,
-    -0.095,
-    [
-      [0.177, 0.392],
-      [0.18, 0.422],
-      [0.168, 0.429],
-      [0.126, 0.429],
-      [0.117, 0.417],
-      [0.12, 0.392],
-      [0.177, 0.392],
-    ],
-    1.335,
+    corners,
+    lip.map((q) => at(q.x, -q.y)),
+    Y,
   )
-  cylinder(p, mat(0xadc0bb, 0.16), 0, 0.268, -0.095, 0.1, 0.006, 32).scale.z = 1.335
-  footprint(p, 0, 0, -0.095, 0.242, 0.324, 0.12)
+  box(grille, dark, 0, -0.0006, 0, 2 * h, 0.0012, 2 * h)
+  for (let i = 0; i < 9; i++)
+    box(grille, trim, 0, -0.0045, 0.023 * (i - 4), 2 * h, 0.0014, 0.017).rotation.x = 0.36
+}
+
+function entryCeiling(p, plan, west, outer, hallX, center) {
+  const { height, partition: t, passage, counterLength, entryDepth, sinkX } = plan
+  const ceiling = group(p, 0, height, 0)
+  ceiling.name = 'Entry ceiling'
+  box(
+    ceiling,
+    trim,
+    (west + outer) / 2,
+    0.025,
+    (entryDepth + t) / 2,
+    outer - west + t,
+    0.05,
+    counterLength + t,
+  )
+  box(ceiling, trim, center, 0.025, t / 2, passage, 0.05, t)
+  const module = 0.6096
+  const bar = (x0, z0, x1, z1) =>
+    slab(ceiling, plastic, (x0 + x1) / 2, -0.0016, (z0 + z1) / 2, x1 - x0, 0.0032, z1 - z0)
+  for (let x = outer - module; x > hallX + 0.1; x -= module)
+    bar(x - 0.012, x > sinkX ? t : 0, x + 0.012, entryDepth)
+  for (let z = t + module; z < entryDepth - 0.1; z += module) bar(hallX, z - 0.012, outer, z + 0.012)
+  bar(hallX, 0, hallX + 0.02, entryDepth)
+  bar(outer - 0.02, t, outer, entryDepth)
+  bar(hallX, entryDepth - 0.02, outer, entryDepth)
+  bar(sinkX, t, outer, t + 0.02)
+
+  const x = 1.12,
+    z = 0.74
+  turn(
+    ceiling,
+    chrome,
+    x,
+    0,
+    z,
+    pairs([0.1525, -0.03, 0.153, -0.0345, 0.158, -0.035, 0.1675, -0.028, 0.174, -0.007, 0.174, 0]),
+    48,
+    0.003,
+  )
+  turn(ceiling, dark, x, 0, z, pairs([0.1385, -0.0325, 0.1395, -0.0355, 0.154, -0.0335]), 48, 0)
+  const lens = turn(
+    ceiling,
+    diffuser,
+    x,
+    0,
+    z,
+    pairs([0, -0.042, 0.075, -0.0411, 0.122, -0.0385, 0.14, -0.034]),
+    48,
+    0,
+  )
+  lens.userData.lampArea = 0.24
+  ventilation(ceiling, 1.42, 1.34)
 }
 
 export function entry(parent, block, collider, plan) {
@@ -249,7 +254,7 @@ export function entry(parent, block, collider, plan) {
   function partition(x0, z0, x1, z1) {
     const x = (x0 + x1) / 2,
       z = (z0 + z1) / 2
-    box(p, wall, x, height / 2, z, x1 - x0, height, z1 - z0)
+    slab(p, plaster(), x, height / 2, z, x1 - x0, height, z1 - z0, 1, 0.052)
     block(x, z, x1 - x0, z1 - z0)
   }
   partition(west - t, t, west, d)
@@ -260,22 +265,102 @@ export function entry(parent, block, collider, plan) {
 
   const start = t + 0.078,
     end = start + 0.812,
-    lintel = 2.05
+    lintel = 2.05,
+    middle = (start + end) / 2
   partition(east, t, hallX, start)
   partition(east, end, hallX, d)
-  box(p, wall, east + t / 2, (height + lintel) / 2, (start + end) / 2, t, height - lintel, end - start)
-  for (const z of [start, end]) box(p, trim, east + t / 2, lintel / 2, z, t + 0.03, lintel, 0.038)
-  box(p, trim, east + t / 2, lintel, (start + end) / 2, t + 0.03, 0.046, end - start + 0.038)
-  box(p, dark, hallX + 0.005, 0.045, (end + entryDepth) / 2, 0.01, 0.09, entryDepth - end)
-  const size = end - start - 0.041
-  const hinge = group(p, east - 0.026, 0, end - 0.032, T.MathUtils.degToRad(80))
-  hinge.name = 'Bath door hinge'
-  door(hinge, -size / 2, 0, size, false)
-  collider(hinge, true)
+  slab(p, plaster(), east + t / 2, (height + lintel) / 2, middle, t, height - lintel, end - start)
+  const half = t / 2,
+    lap = half + 0.013
+  frame(
+    p,
+    [
+      [east + half, 0, start],
+      [east + half, lintel, start],
+      [east + half, lintel, end],
+      [east + half, 0, end],
+    ],
+    [
+      [0.034, -half],
+      [0.034, -lap],
+      [-0.019, -lap],
+      [-0.019, 0.038 - half],
+      [-0.034, 0.038 - half],
+      [-0.034, half - 0.03],
+      [-0.019, half - 0.03],
+      [-0.019, lap],
+      [0.034, lap],
+      [0.034, half],
+    ],
+    X,
+  )
+  cove(p, hallX, entryDepth - 0.013, hallX, end + 0.034)
+
+  const pin = [east - 0.0205, end - 0.021]
+  const pivot = group(p, pin[0], 0, pin[1], T.MathUtils.degToRad(80))
+  pivot.name = 'Bath door hinge'
+  const size = end - start - 0.043
+  door(pivot, -size / 2 - 0.003, -0.0245, size, lintel - 0.023, false)
+  const hinges = [0.23, 1.02, 1.79]
+  for (const y of hinges) hinge(pivot, 0, y, 0)
+  collider(pivot, true)
+  for (const y of hinges) {
+    const plate = group(p, east + 0.009, y, end - 0.019, Math.PI)
+    eased(plate, steel, 0, 0, 0.0006, 0.034, 0.101, 0.0016, 0.0005)
+    for (const [a, b] of [
+      [-0.007, 0.035],
+      [0.006, 0.012],
+      [-0.007, -0.012],
+      [0.006, -0.035],
+    ])
+      screw(plate, a, b, 0.0013)
+  }
+  const strike = group(p, east + 0.007, 0.966, start + 0.019)
+  eased(strike, steel, 0, 0, 0.0005, 0.03, 0.07, 0.0014, 0.0005)
+  box(strike, dark, 0, 0, 0.0013, 0.013, 0.025, 0.0004)
 
   const center = sinkX - passage / 2
-  box(p, wall, center, (height + lintel) / 2, entryDepth + t / 2, passage, height - lintel, t)
-  const plaque = group(p, center, 1.71, entryDepth + 0.042)
+  slab(p, plaster(), center, (height + lintel) / 2, entryDepth + half, passage, height - lintel, t)
+  const outside = -t - 0.012
+  frame(
+    p,
+    [
+      [hallX, 0, entryDepth],
+      [hallX, lintel, entryDepth],
+      [sinkX, lintel, entryDepth],
+      [sinkX, 0, entryDepth],
+    ],
+    [
+      [0, 0.014],
+      [-0.036, 0.014],
+      [-0.036, -0.0425],
+      [-0.051, -0.0425],
+      [-0.051, -0.074],
+      [-0.036, -0.074],
+      [-0.036, outside],
+      [0.018, outside],
+      [0.018, -t],
+      [0, -t],
+    ],
+    at(0, 0, -1),
+  )
+  door(p, center, entryDepth + 0.02, passage - 0.08, lintel - 0.04, true)
+  const hallDoor = p.getObjectByName('Hall door')
+  notice(hallDoor, plan)
+  pennant(hallDoor)
+  block(center, entryDepth + half, passage, t)
+  const saddle = fillet(pairs([0.066, 0, 0.056, 0.0075, -0.07, 0.0075, -0.08, 0]), 0.003, true, 2)
+  sweep(
+    p,
+    steel,
+    points([
+      [hallX + 0.036, 0, entryDepth + 0.052],
+      [sinkX - 0.036, 0, entryDepth + 0.052],
+    ]),
+    saddle,
+    Y,
+  )
+  const plaque = group(p, center, 1.71, entryDepth + 0.0405)
   const number = canvas(256, 128, (ctx) => {
     ctx.fillStyle = '#273d34'
     ctx.fillRect(0, 0, 256, 128)
@@ -284,57 +369,45 @@ export function entry(parent, block, collider, plan) {
     ctx.textAlign = 'center'
     ctx.fillText('190', 128, 95)
   })
-  box(plaque, nickel, 0, 0, 0, 0.164, 0.084, 0.008)
-  plane(plaque, mat(0xffffff, 0.48, 0, { map: number }), 0, 0, 0.005, 0.154, 0.074)
-  for (const sign of [-1, 1])
-    box(p, dark, center + sign * (passage / 2 - 0.016), lintel / 2, entryDepth + 0.047, 0.04, lintel, 0.015)
-  box(p, dark, center, lintel - 0.009, entryDepth + 0.046, passage, 0.036, 0.015)
-  for (const x of [hallX + 0.018, sinkX - 0.018])
-    box(p, trim, x, lintel / 2, entryDepth + 0.037, 0.036, lintel, t)
-  box(p, trim, center, lintel, entryDepth + 0.037, passage, 0.042, t)
-  door(p, center, entryDepth + 0.02, passage - 0.08, true)
-  block(center, entryDepth + t / 2, passage, t)
+  eased(plaque, steel, 0, 0, 0.0025, 0.164, 0.084, 0.005, 0.0015)
+  plane(plaque, mat(0xffffff, 0.48, 0, { map: number }), 0, 0, 0.0054, 0.154, 0.074)
 
-  box(p, dark, center, 0, entryDepth + 0.046, passage, 0.012, 0.1)
-  const ceiling = group(p, 0, height, 0)
-  ceiling.name = 'Entry ceiling'
-  box(
-    ceiling,
-    trim,
-    (west + outer) / 2,
-    0.025,
-    (entryDepth + t) / 2,
-    outer - west + t,
-    0.05,
-    counterLength + t,
-  )
-  box(ceiling, trim, center, 0.025, t / 2, passage, 0.05, t)
-  cylinder(ceiling, nickel, 1.12, -0.017, 0.74, 0.166, 0.034, 32)
-  cylinder(ceiling, diffuser, 1.12, -0.038, 0.74, 0.14, 0.008, 32)
-  plane(p, tile('#d9d4c8', 16, 16), (west + east) / 2, 0, (d + t) / 2, bath, bath, 0, -right).name =
-    'Bath floor'
-  plane(p, tile('#d9d4c8', 8, 1), east + t / 2, 0, (start + end) / 2, t, end - start, 0, -right).name =
-    'Bath threshold'
-  box(p, trim, west + 0.006, 0.05, (d + t) / 2, 0.012, 0.1, d - t)
-  box(p, trim, (west + east) / 2, 0.05, d - 0.006, bath, 0.1, 0.012)
-  box(p, trim, east - 0.006, 0.05, (d + end) / 2, 0.012, 0.1, d - end)
-  box(p, trim, (west + east) / 2, 0.05, t + 0.006, bath, 0.1, 0.012)
+  entryCeiling(p, plan, west, outer, hallX, center)
+
+  const floor = plane(p, floorTile(), (west + east) / 2, 0, (d + t) / 2, bath, bath, 0, -right, 0.033)
+  floor.name = 'Bath floor'
+  const { uv } = floor.geometry.attributes
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, 4 * uv.getX(i), 4 * uv.getY(i))
+  const sill = eased(p, mat(0xd9d2c5, 0.3), east + half, 0.002, middle, t, 0.012, end - start, 0.004)
+  sill.name = 'Bath threshold'
+
+  const skim = 0.004
+  tiled(p, west + skim, 0, (t + d) / 2, bath, height, right)
+  tiled(p, (west + east) / 2, 0, t + skim, bath, height, 0)
+  tiled(p, (west + east) / 2, 0, d - skim, bath, height, Math.PI)
+  tiled(p, east - skim, 0, (end + d) / 2, d - end, height, -right)
+  tiled(p, east - skim, 0, (t + start) / 2, start - t, height, -right)
+  tiled(p, east - skim, lintel, middle, end - start, height - lintel, -right)
+
   const side = 0.84
   shower(group(p, west + side / 2, 0, d - side / 2, -right))
   block(west + side / 2, d - side / 2, side, side)
   const wcZ = t + (bath - side) / 2
-  const dado = tile('#e7dccc', 12, 4)
-  plane(p, dado, west + 0.003, 0.667, wcZ, bath - side, 1.134, right)
-  plane(p, dado, west + side / 2, 0.667, t + 0.003, side, 1.134)
-  const roll = group(p, west + 0.61, 0.67, d - side, -right)
-  for (const z of [-0.068, 0.068]) box(roll, nickel, -0.047, 0, z, 0.094, 0.02, 0.015, 0.004)
-  cylinder(roll, nickel, -0.083, 0, 0, 0.016, 0.143).rotation.x = right
-  cylinder(roll, trim, -0.083, 0, 0, 0.056, 0.113, 24).rotation.x = right
-  box(roll, trim, -0.138, -0.045, 0, 0.003, 0.087, 0.113)
+  paperHolder(group(p, west + 0.61, 0.67, d - side, -right))
   toilet(group(p, west + 0.35, 0, wcZ, -right))
   block(west + 0.35, wcZ, 0.7, 0.39)
+  const sideBar = group(p, west, 0, t + skim, Math.PI)
+  grabBar(sideBar, -0.86, -0.2, 0.795, 0)
+  robeHook(p, west + skim, 1.5, wcZ + 0.27, right)
+  towelBar(group(p, west + side + 0.245, 1.26, d - skim, Math.PI), 0.36)
+  toggleBank(p, hallX, end + 0.15)
 
   const vanityZ = t + counterLength / 2
   block(sinkX + counter / 2, vanityZ, counter, counterLength)
   return vanity(group(p, sinkX + counter / 2, 0, vanityZ, -right), counterLength, counter)
+}
+
+function toggleBank(p, x, z) {
+  const plate = wallPlate(p, x, 1.16, z, right, 0.116, 0.023)
+  for (const a of [-0.023, 0.023]) toggle(plate, a)
 }

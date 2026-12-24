@@ -16,6 +16,8 @@ const dormAssets = new Set(
     'paint.jpg',
     'oak.jpg',
     'floor.jpg',
+    'floor-r.jpg',
+    'floor-n.jpg',
     'weave.jpg',
     'outside/dorm.webp',
     'outside/jacaranda.webp',
