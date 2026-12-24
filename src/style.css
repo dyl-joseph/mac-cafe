@@ -33,10 +33,13 @@ canvas:active {
   cursor: grabbing;
 }
 #still {
-  background: url(/welcome.jpg) center/cover;
+  background: center/cover;
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.42s;
+}
+body:not(.dorm) #still {
+  background-image: url(/welcome.jpg);
 }
 .loading #still {
   opacity: 1;
@@ -94,6 +97,21 @@ nav,
 #pad {
   display: flex;
   align-items: center;
+}
+#destination {
+  gap: 7px;
+  padding: 0 16px;
+  height: 41px;
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 600;
+}
+#destination svg {
+  width: 17px;
+}
+#destination:hover,
+#destination:focus-visible {
+  background: #101112d4;
 }
 nav {
   gap: 9px;
@@ -295,6 +313,11 @@ body.clean #hud {
   nav {
     gap: 6px;
   }
+  #destination {
+    padding: 0 12px;
+    height: 44px;
+    font-size: 13px;
+  }
   .touch-tip {
     display: block;
     font-size: 13px;
@@ -345,5 +368,13 @@ body.clean #hud {
   }
   footer {
     bottom: max(12px, env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 360px) {
+  #destination svg {
+    display: none;
+  }
+  #destination {
+    padding: 0 9px;
   }
 }

@@ -3,7 +3,7 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 import { full } from './kit.js'
 import { shadeDrops, shadeTop } from './shades.js'
 
-export function lens(renderer, camera, metering, fast) {
+export function lens(renderer, camera, metering, fast, sunbeams = true) {
   const packed = !full && renderer.extensions.has('EXT_color_buffer_float')
   const gl = renderer.getContext()
   const format = packed ? gl.R11F_G11F_B10F : gl.RGBA16F
@@ -15,7 +15,7 @@ export function lens(renderer, camera, metering, fast) {
     format: packed ? T.RGBFormat : T.RGBAFormat,
     minFilter: T.LinearMipmapLinearFilter,
     generateMipmaps: true,
-    depthTexture: fast ? null : new T.DepthTexture(1, 1, T.UnsignedIntType),
+    depthTexture: fast || !sunbeams ? null : new T.DepthTexture(1, 1, T.UnsignedIntType),
   })
   const uniforms = {
     extended: { value: false },
@@ -29,7 +29,7 @@ export function lens(renderer, camera, metering, fast) {
     leaves: { value: null },
   }
   const mat = new T.ShaderMaterial({
-    defines: fast ? { FAST: 1 } : {},
+    defines: fast ? { FAST: 1 } : sunbeams ? { SUNBEAMS: 1 } : {},
     uniforms,
     vertexShader: 'varying vec2 st; void main(){st=uv;gl_Position=vec4(position,1.);}',
     fragmentShader: `
@@ -114,10 +114,12 @@ export function lens(renderer, camera, metering, fast) {
     if(saver){
       halo=textureLod(frame,uv,4.5).rgb;
     }else{
+      #ifdef SUNBEAMS
       float z=texelFetch(depth,pixel,0).r;
       vec4 wp=unproject*vec4(p,z*2.-1.,1.);
       vec3 delta=wp.xyz/wp.w-eye;
       col+=dust(normalize(delta),length(delta))*vec3(1.,.76,.46);
+      #endif
       float lod=max(2.,log2(float(textureSize(frame,0).y)) - 6.75);
       halo=blur(uv,lod)*.58+blur(uv,lod+2.4)*.42;
     }
@@ -155,7 +157,7 @@ export function lens(renderer, camera, metering, fast) {
     },
     render(scene, t, extended = false) {
       uniforms.extended.value = extended
-      uniforms.leaves.value = scene.userData.shared.leaves.value
+      if (!fast && sunbeams) uniforms.leaves.value = scene.userData.shared.leaves.value
       renderer.setRenderTarget(target)
       renderer.render(scene, camera)
       uniforms.unproject.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse)

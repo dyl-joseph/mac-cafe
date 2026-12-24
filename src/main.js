@@ -5,6 +5,8 @@ import { motes } from './motes.js'
 import { contactShadows } from './contact.js'
 import { meter } from './meter.js'
 import { loadRoom } from './room.js'
+import { loadDorm } from './dorm/room190.js'
+import { daylight, vanityMirror } from './dorm/light.js'
 import { light, shootProbe } from './light.js'
 import { outside } from './outside.js'
 import { lens } from './lens.js'
@@ -17,8 +19,10 @@ if (import.meta.env.MODE === 'vercel') inject()
 
 async function init() {
   const search = new URLSearchParams(location.search)
+  const dorm = document.body.classList.contains('dorm')
   const test = search.has('test'),
-    bake = full && search.has('probe')
+    bake = !dorm && full && search.has('probe')
+  if (window.macAssets) document.getElementById('destination').hidden = true
   const renderer = new T.WebGLRenderer({
     powerPreference: 'low-power',
     preserveDrawingBuffer: test,
@@ -38,16 +42,16 @@ async function init() {
     console.warn('Unable to load scene texture', path.slice(0, 100))
   const loaded = new Promise((r) => (T.DefaultLoadingManager.onLoad = r))
   T.DefaultLoadingManager.itemStart('room')
-  const model = await loadRoom(canvas)
+  const model = dorm ? loadDorm() : await loadRoom(canvas)
   scene.add(model.room)
   const breeze = !software && !test && !bake && !matchMedia('(prefers-reduced-motion: reduce)').matches
-  const yard = outside(scene, breeze)
+  const yard = !dorm && outside(scene, breeze)
   let ready = false,
     pending = 0,
     last = 0,
     next = 0
-  const controls = walk(camera, canvas, model.walls, wake, model.support)
-  const lighting = light(renderer, scene, model, bake)
+  const controls = walk(camera, canvas, model.walls, wake, model.support, model.navigation)
+  const lighting = dorm ? daylight(renderer, scene) : light(renderer, scene, model, bake)
   T.DefaultLoadingManager.itemEnd('room')
   await Promise.all([lighting, loaded])
   delete window.macAssets
@@ -59,9 +63,11 @@ async function init() {
 
   camera.layers.enable(1)
   scene.add(contactShadows(model.patches))
-  motes(scene, breeze)
-  const post = lens(renderer, camera, meter(renderer), software)
-  const mirrors = reflections(scene, model.room, yard, renderer)
+  if (!dorm) motes(scene, breeze)
+  const post = lens(renderer, camera, meter(renderer), software, !dorm)
+  const mirrors = dorm
+    ? vanityMirror(scene, model.mirror)
+    : reflections(scene, model.room, yard, renderer)
   const output = !test && !software ? display(gl, still) : null
   let settings, cleanup
   let firstFrame = true

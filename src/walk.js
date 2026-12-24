@@ -310,7 +310,7 @@ export function walk(camera, canvas, walls, wake = () => {}, support, navigation
         Math.abs(tyaw - yaw) + Math.abs(tpitch - pitch) > 0.00005
       const moving = lateral || forward || turning || state.vy !== null
       if (moving && !active) {
-        if (document.activeElement?.matches('nav button, nav select')) document.activeElement.blur()
+        if (nav.contains(document.activeElement)) document.activeElement.blur()
         setMoving(true)
         active = true
       } else if (!moving && !locked() && !pointer && active) {
