@@ -206,6 +206,50 @@ try {
         press('KeyR')
         controls.update(0)
       }
+      const { places } = await import('/places.js')
+      const { readView } = await import('/views.js')
+      const { seats, pick } = places(walls)
+      for (const [x, z, tx, y, tz, id] of [
+        [0.35, 1.12, -0.66, 0.65, -1.47, 'c'],
+        [-3.4, 1.35, -4.3, 0.55, 1.35, 'd'],
+        [-4.42, 8, -5.07, 0.72, 8, 'piano'],
+        [8.2, 8.58, 10.56, 1.76, 8.58, 'books'],
+      ]) {
+        startAt(x, z, tx, tz)
+        camera.lookAt(tx, y, tz)
+        camera.updateMatrixWorld()
+        const target = pick(camera, 0, 0)
+        if (!(target?.id ?? target)?.startsWith(id)) throw Error('Failed to pick ' + id)
+      }
+      for (const seat of seats.values()) {
+        controls.restore({ seat, yaw: seat.yaw, pitch: 0.02 }, true)
+        controls.update(1 / 60)
+        const position = eye.clone()
+        const saved = controls.view()
+        press('KeyR')
+        if (!controls.restore(readView(saved, seats))) throw Error('Cannot restore ' + seat.id)
+        controls.update(1 / 60)
+        near(eye.distanceTo(position), 0, 0.001, 'restore ' + seat.id)
+        if (controls.update(1 / 60)) throw Error('still drawing at ' + seat.id)
+        down('KeyW')
+        controls.update(1 / 60)
+        up('KeyW')
+        if (controls.state.seat || eye.distanceTo(position) > 2.6 || eye.distanceTo(position) < 0.4)
+          throw Error('No nearby exit for ' + seat.id)
+        const link = controls.view()
+        if (!controls.restore(readView(link, seats))) throw Error('Cannot revisit exit at ' + link)
+      }
+      for (const hash of [
+        '#view=1,c999,1,1',
+        '#view=1,0,0,,0,0',
+        '#view=1,NaN,0,0,0,0',
+        '#view=1,0,0,0,1,8',
+        '#view=1,6.1,0.635,0,0,0',
+        '#view=1,900,0,0,0,0',
+      ]) {
+        const view = readView(hash, seats)
+        if (view && controls.restore(view)) throw Error('Accepted unsafe link ' + hash)
+      }
       const objects = [
         ['desk', -3.53, 1.35, -4.91, 1.35, 0.75],
         ['chair seat', -3.53, 1.35, -4.3, 1.35, 0.445],
