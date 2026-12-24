@@ -5,7 +5,17 @@ import { travel } from '../src/walk.js'
 async function routes(page) {
   const { walls, support, start } = await page.evaluate(async () => {
     const { loadDorm } = await import('/dorm/room190.js')
-    const { walls, support, navigation } = loadDorm()
+    const { walls, support, navigation, room } = loadDorm()
+    for (const mesh of room.children) {
+      const { position, normal, uv } = mesh.geometry.attributes
+      if (![position, normal, uv].every((a) => a.array.every(Number.isFinite)))
+        throw Error('Non-finite mesh data')
+      for (let i = 0; i < normal.count; i++) {
+        const len = Math.hypot(normal.getX(i), normal.getY(i), normal.getZ(i))
+        if (Math.abs(len - 1) > 0.001)
+          throw Error('Invalid surface normal at vertex ' + (mesh.userData.start + i))
+      }
+    }
     return { walls, support, start: navigation.start }
   })
   const field = terrain(support)
@@ -33,6 +43,7 @@ async function routes(page) {
     ['left desk', 1.62, -1.36],
     ['window desk', 1.56, -2.64],
     ['table', 0.89, -2.62],
+    ['backpack', 1.99, -2.75],
     ['drawers', 2.48, -2.11],
     ['far closet', 2.637, -3.8],
     ['return past the window bed', 2.54, -2.59],

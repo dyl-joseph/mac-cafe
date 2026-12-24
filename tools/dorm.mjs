@@ -14,6 +14,18 @@ const server = await createServer({
     ],
   },
 })
+async function exportModels(page, origin) {
+  await page.goto(origin + 'tools/dorm.html')
+  const assets = await page.evaluate(() => window.exportDorm())
+  mkdirSync('release/furniture', { recursive: true })
+  for (const [name, base64] of Object.entries(assets)) {
+    const data = Buffer.from(base64, 'base64')
+    writeFileSync('release/' + name, data)
+    console.log(name, data.length, 'bytes')
+  }
+  if (process.argv.includes('--check')) await checkDorm(page, origin)
+}
+
 let browser
 try {
   await server.listen()
@@ -22,21 +34,9 @@ try {
   page.on('console', (msg) => {
     if (['warning', 'error'].includes(msg.type())) console.warn(msg.text().slice(0, 240))
   })
-  await page.route('**/export-dorm', (r) =>
-    r.fulfill({ contentType: 'text/html', body: '<title>Dorm export</title>' }),
-  )
-  await page.goto(server.resolvedUrls.local[0] + 'export-dorm')
-  const assets = await page.evaluate(async () => {
-    const { exportDorm } = await import('/tools/dorm.js')
-    return exportDorm()
-  })
-  mkdirSync('release/furniture', { recursive: true })
-  for (const [name, base64] of Object.entries(assets)) {
-    const data = Buffer.from(base64, 'base64')
-    writeFileSync('release/' + name, data)
-    console.log(name, data.length, 'bytes')
-  }
-  if (process.argv.includes('--check')) await checkDorm(page, server.resolvedUrls.local[0])
+  page.on('pageerror', (error) => console.error(error))
+  const origin = server.resolvedUrls.local[0]
+  await exportModels(page, origin)
 } finally {
   await browser?.close()
   await server.close()

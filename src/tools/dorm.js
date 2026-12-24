@@ -2,7 +2,8 @@ import * as T from 'three'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { room190, start } from '../dorm/room190.js'
-import { bed, desk, chair, dresser, table } from '../dorm/furniture.js'
+import { bed } from '../dorm/bed.js'
+import { desk, chair, dresser, table } from '../dorm/furniture.js'
 import { inch } from '../dorm/plan.js'
 
 function furniture() {
@@ -10,7 +11,7 @@ function furniture() {
   kit.name = 'McConnell dorm furniture'
   for (const [name, item, x, z] of [
     ['High loft', bed(58 * inch, 0x547a92), -1.02, -1.43],
-    ['Mid loft', bed(35 * inch, 0x96af9a), -1.02, 0],
+    ['Mid loft', bed(35 * inch, 0x96af9a, { linens: true }), -1.02, 0],
     ['Standard bed', bed(), -1.02, 1.43],
     ['Desk with hutch', desk(), 0.99, -1.43],
     ['Desk chair', chair(), 0.99, -0.48],
@@ -33,7 +34,12 @@ function checkLofts(kit) {
     ray.ray.origin.copy(item.position)
     ray.ray.origin.z += 18 * inch
     const [hit] = ray.intersectObject(frame)
-    if (!hit || Math.abs(hit.distance - clearance * inch) > 0.001 || Math.abs(size.z - 37.5 * inch) > 0.001)
+    if (
+      !hit ||
+      Math.abs(hit.distance - clearance * inch) > 0.001 ||
+      Math.abs(size.x - 84 * inch) > 0.001 ||
+      Math.abs(size.z - 37.5 * inch) > 0.001
+    )
       throw Error('Incorrect bed dimensions in ' + item.name)
   }
   const chest = kit.getObjectByName('Three-drawer_chest')
@@ -77,8 +83,10 @@ async function encode(model, check) {
     if (!node.isMesh) return
     node.material.bumpMap = null
     node.material.bumpScale = 1
-    if (!node.material.map) node.geometry.deleteAttribute('uv')
-    node.geometry.normalizeNormals()
+    const { material, geometry } = node
+    geometry.normalizeNormals()
+    if (material.normalMap) geometry.computeTangents()
+    else if (!material.map) geometry.deleteAttribute('uv')
     if (node.material.isMeshBasicMaterial) node.material.color.set(0xffffff)
   })
   const data = await new GLTFExporter().parseAsync(model, { binary: true, maxTextureSize: 1024 })

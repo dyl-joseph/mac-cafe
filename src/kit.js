@@ -63,9 +63,9 @@ export function mesh(p, g, m, x, y, z) {
 export function box(p, m, x, y, z, w, h, d, r = 0) {
   return mesh(p, r ? new RoundedBoxGeometry(w, h, d, 2, r) : new T.BoxGeometry(w, h, d), m, x, y, z)
 }
-export function easedBox(w, h, d, r) {
+export function easedBox(w, h, d, r, step = 0.095) {
   const size = [w, h, d]
-  const steps = size.map((side) => Math.ceil(side / 0.095) + 2)
+  const steps = size.map((side) => Math.ceil(side / step) + 2)
   const g = new T.BoxGeometry(...size, ...steps)
   const { position, normal, uv } = g.attributes
   const corner = new T.Vector3(),
