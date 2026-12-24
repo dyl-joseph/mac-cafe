@@ -127,7 +127,7 @@ export function walk(camera, canvas, walls, wake = () => {}, support, interact) 
     if (state.seat) return state.seat.eye - state.feet - spawn[1]
     return Math.min(0, (roof - headroom - state.feet - spawn[1] - 0.28) / 2)
   }
-  function clear(x, z, feet) {
+  function clear(x, z, feet, restoring = false) {
     if (
       x < bounds.left ||
       x > bounds.right ||
@@ -138,17 +138,19 @@ export function walk(camera, canvas, walls, wake = () => {}, support, interact) 
     )
       return false
     for (const [x0, z0, x1, z1, permanent] of walls) {
-      if (!permanent && feet > floorHeight(x, z)) continue
+      if (restoring && field && !permanent) continue
       if (Math.hypot(x - clamp(x, x0, x1), z - clamp(z, z0, z1)) < 0.2219) return false
     }
-    const hit = field?.contact(x, z, feet, true)
-    return !field || (hit && Math.hypot(hit.dx, hit.dz) < 0.0001 && hit.roof - feet >= minHeight)
+    if (!field) return true
+    const hit = field.contact(x, z, feet, true)
+    if (!hit || hit.roof - feet < minHeight) return false
+    return restoring || Math.hypot(hit.dx, hit.dz) < 0.0001
   }
   function restore(view, ease = false) {
     const seat = view.seat ?? null
     const { x, z } = seat ?? view
     const feet = seat ? floorHeight(x, z) : view.feet
-    if (!seat && !clear(x, z, feet)) return false
+    if (!seat && !clear(x, z, feet, true)) return false
     const surface = !seat && field?.contact(x, z, feet, true)
     const grounded = !surface || feet <= surface.ground + 0.001
     Object.assign(state, { x, z, feet, seat, vy: grounded ? null : 0 })

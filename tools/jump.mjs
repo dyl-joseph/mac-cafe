@@ -239,12 +239,30 @@ try {
         const link = controls.view()
         if (!controls.restore(readView(link, seats))) throw Error('Cannot revisit exit at ' + link)
       }
+      if (!controls.restore({ x: -1.52, z: -7.31, feet: 0.46, yaw: Math.PI, pitch: 0 }))
+        throw Error('Cannot start on the sofa')
+      press('Space')
+      down('KeyW')
+      for (let i = 0; i < 16; i++) controls.update(1 / 60)
+      up('KeyW')
+      for (let i = 0; i < 120; i++) controls.update(1 / 60)
+      near(controls.state.feet, 0, 0.001, 'land next to the sofa')
+      const landing = eye.clone()
+      const link = controls.view()
+      press('KeyR')
+      if (!controls.restore(readView(link, seats))) throw Error('Cannot revisit landing ' + link)
+      near(eye.distanceTo(landing), 0, 0.001, 'restore landing')
+      const pianoCorner = readView('#view=1,-5.79,8.96628,0.27,2.52784,-0.09815', seats)
+      if (!controls.restore(pianoCorner)) throw Error('Cannot restore the corner beside the piano')
+      controls.update(1 / 60)
+      near(eye.z, pianoCorner.z, 0.02, 'restore beside piano')
       for (const hash of [
         '#view=1,c999,1,1',
         '#view=1,0,0,,0,0',
         '#view=1,NaN,0,0,0,0',
         '#view=1,0,0,0,1,8',
         '#view=1,6.1,0.635,0,0,0',
+        '#view=1,-1.52,-7.31,0,0,0',
         '#view=1,900,0,0,0,0',
       ]) {
         const view = readView(hash, seats)
