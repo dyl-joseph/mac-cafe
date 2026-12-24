@@ -12,6 +12,9 @@ import { reflections } from './motion.js'
 import { walk } from './walk.js'
 import { display } from './display.js'
 import { quality } from './quality.js'
+import { addYearbooks } from './bookTable.js'
+import { places } from './places.js'
+import { visits } from './visits.js'
 
 if (import.meta.env.MODE === 'vercel') inject()
 
@@ -46,7 +49,8 @@ async function init() {
     pending = 0,
     last = 0,
     next = 0
-  const controls = walk(camera, canvas, model.walls, wake, model.support)
+  let visit
+  const controls = walk(camera, canvas, model.walls, wake, model.support, (e) => visit?.interact(e))
   const lighting = light(renderer, scene, model, bake)
   T.DefaultLoadingManager.itemEnd('room')
   await Promise.all([lighting, loaded])
@@ -57,6 +61,8 @@ async function init() {
     return
   }
 
+  const targets = places(model.walls)
+  addYearbooks(model)
   camera.layers.enable(1)
   scene.add(contactShadows(model.patches))
   motes(scene, breeze)
@@ -110,19 +116,39 @@ async function init() {
     mirrors.release()
     if (!gl.isContextLost()) gl.flush()
   }
-  function draw(t) {
+  function draw(t, photo = false) {
     // A display switch can change only the pixel ratio without a resize event.
     if (density !== devicePixelRatio) sizeView()
     mirrors.prepare(renderer, camera, settings.saver)
     // Submit off-camera batches once so the first turn never has to compile
     // their materials or upload their textures.
     if (firstFrame) for (const mesh of model.room.children) mesh.frustumCulled = false
-    post.render(scene, t, output?.extended)
+    post.render(scene, t, !photo && output?.extended)
     if (firstFrame) {
       for (const mesh of model.room.children) mesh.frustumCulled = true
       firstFrame = false
     }
-    output?.present()
+    if (!photo) output?.present()
+  }
+  function capture() {
+    if (gl.isContextLost()) throw Error('The scene is unavailable.')
+    const image = document.createElement('canvas')
+    try {
+      // Copy a fresh SDR frame before the browser discards the WebGL buffer.
+      draw(0, true)
+      image.width = canvas.width
+      image.height = canvas.height
+      image.getContext('2d', { alpha: false }).drawImage(canvas, 0, 0)
+      return {
+        canvas: image,
+        view: controls.view(),
+        question: controls.state.seat?.question ?? 'Where did you always sit?',
+        location: document.querySelector('#location h1').textContent,
+      }
+    } finally {
+      if (output?.extended) still()
+      else if (!last) idle()
+    }
   }
   function idle() {
     clearTimeout(cleanup)
@@ -166,6 +192,7 @@ async function init() {
     }
     if (!last) clearTimeout(cleanup)
     draw(t)
+    visit?.moved()
     last = t
     next = (t - next >= settings.interval ? t : next) + settings.interval
     wake()
@@ -192,6 +219,7 @@ async function init() {
       if (test) window.pose = pose
       else {
         ready = true
+        visit = visits({ controls, camera, canvas, targets, capture })
         wake()
       }
     }),

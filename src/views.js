@@ -3,9 +3,8 @@ const short = (n) => Number(n.toFixed(5))
 
 export function viewLink({ x, z, feet, seat }, yaw, pitch) {
   const where = seat ? [seat.id] : [short(x), short(z), short(feet)]
-  return (
-    '#view=' + [1, ...where, short(Math.atan2(Math.sin(yaw), Math.cos(yaw))), short(pitch)].join(',')
-  )
+  const heading = Math.atan2(Math.sin(yaw), Math.cos(yaw))
+  return '#view=' + [1, ...where, short(heading), short(pitch)].join(',')
 }
 
 export function readView(hash, seats) {
