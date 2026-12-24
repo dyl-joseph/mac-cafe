@@ -16,14 +16,15 @@ const sample = fileURLToPath(new URL('../public/welcome.jpg', import.meta.url))
 const table = '#view=1,8.75,8.58,0,-1.5708,-0.14'
 
 async function room({ mobile = false, storage = true, link = url } = {}) {
-  const page = await browser.newPage({
+  const context = await browser.newContext({
     viewport: mobile ? { width: 390, height: 844 } : { width: 1200, height: 760 },
     isMobile: mobile,
     hasTouch: mobile,
     reducedMotion: storage ? 'no-preference' : 'reduce',
   })
-  page.on('pageerror', (error) => errors.push(error.message))
-  page.on('request', (request) => {
+  const page = await context.newPage()
+  context.on('weberror', (error) => errors.push(error.error().message))
+  context.on('request', (request) => {
     if (!['GET', 'HEAD'].includes(request.method())) errors.push('Unexpected upload to ' + request.url())
     if (
       offline &&
@@ -58,8 +59,9 @@ async function room({ mobile = false, storage = true, link = url } = {}) {
     },
     { storage, mobile },
   )
-  if (offline) await page.context().setOffline(true)
-  else if (!process.env.LIVE_UNT) await page.route(archive + '**', (route) => route.fulfill({ path: sample }))
+  if (offline) await context.setOffline(true)
+  else if (!process.env.LIVE_UNT)
+    await context.route(archive + '**', (route) => route.fulfill({ path: sample }))
   await page.clock.install()
   await page.goto(link, { timeout: 90000 })
   await ready(page)
@@ -198,7 +200,14 @@ async function books(page) {
   await search.fill('11')
   await search.press('Enter')
   await at('.source[href$="/m1/11/"]').waitFor()
+  let other
+  if (!offline) {
+    other = await page.context().newPage()
+    await other.goto(new URL('#book=1993.52', url).href, { timeout: 90000 })
+    await ready(other)
+  }
   await control('bookmark').click()
+  if (other) await other.locator('.yearbooks [data-do=bookmark]').click()
   await control('copy').click()
   const link = await page.evaluate(() => window.copied)
   if (!offline) assert.equal(new URL(link).hash, '#book=2025.11')
@@ -206,6 +215,14 @@ async function books(page) {
   await page.reload({ timeout: 90000 })
   await ready(page)
   await page.keyboard.press('b')
+  if (other) {
+    const second = at('.saved .row').nth(1)
+    await second.waitFor()
+    assert.match(await second.innerText(), /1993, scan 52/)
+    await other.locator('.yearbooks [data-do=bookmark]').click()
+    await second.waitFor({ state: 'hidden' })
+    await other.close()
+  }
   await at('.saved .row').first().click()
   await at('.source[href$="/m1/11/"]').waitFor()
   await control('shelf').click()
@@ -293,7 +310,7 @@ async function touch(seat, book) {
 try {
   const { page, link } = await photos()
   const book = await books(page)
-  await page.close()
+  await page.context().close()
   await touch(link, book)
   assert.deepEqual(errors, [])
 } finally {

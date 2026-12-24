@@ -53,7 +53,7 @@ Enable [Web Analytics](https://vercel.com/docs/analytics/quickstart) in the proj
 | Control | Action |
 | --- | --- |
 | W A S D | Walk forward, left, backward, right |
-| Mouse | Click the scene for free look. Esc releases the pointer. Dragging also works. |
+| Mouse | Click an empty part of the room for free look. Esc releases the pointer. Dragging also works. |
 | Arrow keys | Turn or look up and down |
 | Shift | Sprint |
 | Space | Jump onto a surface, including while sprinting |
@@ -162,7 +162,7 @@ npm run capture -- -2.64,1.56,-5.11,-4.60,2.85,-10.12 7.4,1.49,6.18,10.4,1.33,10
 
 The path test traces rays down to the rendered floor, compares them to the player’s height and footstep material, and checks access to the main destinations. It also checks that light panels clear the walls and that the packed and editable rooms agree on support heights and contact shadows. The browser suite tests jumping, landing, key repeat, focus, touch, sound, movement, pointer lock and reset. The capture command saves the opening view and both supplied poses in `research/`.
 
-The visits test takes a photo from a seat, downloads both image formats, reloads the album, checks a shared link in a fresh browser and tries blocked storage. It also checks the yearbook table, search, page turns and bookmarks. By default a local image stands in for UNT scans. Set `LIVE_UNT=1` to request the real scans or `OFFLINE=1` to check the portable file and the reader’s offline message. Use `OFFLINE=full` for the full-size build. The test intercepts sharing and clipboard calls so it never posts or overwrites your clipboard.
+The visits test takes a photo from a seat, downloads both image formats, reloads the album, checks a shared link in a fresh browser and tries blocked storage. It also checks the yearbook table, search, page turns and bookmarks across tabs. By default a local image stands in for UNT scans. Set `LIVE_UNT=1` to request the real scans or `OFFLINE=1` to check the portable file and the reader’s offline message. Use `OFFLINE=full` for the full-size build. The test intercepts sharing and clipboard calls so it never posts or overwrites your clipboard.
 
 The display test checks both 4K scaling arrangements, a scale change at constant window size and the screen edges after a fractional resize. The power test checks frame limits, geometry, shader compilation, texture uploads, idle behavior and graphics recovery. Set `EXTENDED=1` for all four movement keys in the browser test. Set `OFFLINE=1` after `npm run portable` to run either test against the standalone HTML with networking disabled.
 

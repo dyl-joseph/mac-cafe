@@ -92,7 +92,7 @@ function el(tag, props, ...children) {
 
 function loadMarks() {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORE))
+    const saved = JSON.parse(localStorage.getItem(STORE) || '[]')
     return new Set(
       saved.filter((mark) => {
         if (typeof mark !== 'string' || !/^\d{4}\.\d{1,4}$/.test(mark)) return false
@@ -198,7 +198,8 @@ export function yearbooks({ show, copy }) {
     toast = find('.toast')
   const paired = matchMedia('(min-width: 900px) and (min-height: 520px) and (orientation: landscape)'),
     docked = matchMedia('(min-width: 900px)')
-  const marks = loadMarks()
+  let marks = loadMarks(),
+    localOnly = false
   let choice, scan
   let slots = [],
     ratio = 0.785,
@@ -284,8 +285,7 @@ export function yearbooks({ show, copy }) {
       innerHTML: icons.close,
       title: 'Remove bookmark',
       onclick() {
-        marks.delete(`${book.year}.${at}`)
-        keepMarks()
+        changeMarks([`${book.year}.${at}`], false)
         ;(find(choice ? '.found .row' : '.saved .row') || find('.cover')).focus()
       },
     })
@@ -305,15 +305,33 @@ export function yearbooks({ show, copy }) {
     )
   }
 
-  function keepMarks() {
-    try {
-      localStorage.setItem(STORE, JSON.stringify([...marks]))
-    } catch {
-      say('This browser is not saving bookmarks. They last until you leave.')
-    }
+  function showMarks() {
+    if (!dialog.open) return
     if (choice) refresh()
     else listSaved()
   }
+
+  function changeMarks(scans, add) {
+    if (!localOnly) marks = loadMarks()
+    for (const key of scans) {
+      if (add) marks.add(key)
+      else marks.delete(key)
+    }
+    try {
+      localStorage.setItem(STORE, JSON.stringify([...marks]))
+      localOnly = false
+    } catch {
+      localOnly = true
+      say('This browser is not saving bookmarks. They last until you leave.')
+    }
+    showMarks()
+  }
+
+  addEventListener('storage', ({ key }) => {
+    if (localOnly || (key !== STORE && key !== null)) return
+    marks = loadMarks()
+    showMarks()
+  })
 
   function read(entry, at) {
     clear()
@@ -571,10 +589,9 @@ export function yearbooks({ show, copy }) {
     const marked = sheets()
       .map((page) => `${year}.${page.scan}`)
       .filter((mark) => marks.has(mark))
-    if (marked.length) for (const mark of marked) marks.delete(mark)
-    else marks.add(`${year}.${scan}`)
     say(marked.length ? 'Bookmark removed' : `Scan ${scan} bookmarked`)
-    keepMarks()
+    if (marked.length) changeMarks(marked, false)
+    else changeMarks([`${year}.${scan}`], true)
   }
 
   async function share() {
