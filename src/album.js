@@ -299,10 +299,17 @@ export function album({ capture, show, copy, visit }) {
     const photo = { id, created: last, view, location, question, caption: '', year: null, blob: null }
     const entry = { photo, url: '', storage: 'pending', landed: false }
     announce('')
-    keep(entry, picture, present(entry, picture))
+    const { card, flight } = present(entry, picture)
+    const ready = develop(entry, picture, flight)
+    card.onclick = async () => {
+      await ready
+      if (!entry.url || flying !== flight || document.querySelector('dialog[open]')) return
+      flight.land(true)
+      start(entry)
+    }
   }
 
-  async function keep(entry, picture, { card, flight }) {
+  async function develop(entry, picture, flight) {
     try {
       entry.photo.blob = await expose(picture)
     } catch {
@@ -311,10 +318,10 @@ export function album({ capture, show, copy, visit }) {
     }
     add(entry)
     badge()
-    card.onclick = () => {
-      flight.land(true)
-      start(entry)
-    }
+    keep(entry, flight)
+  }
+
+  async function keep(entry, flight) {
     await store(entry)
     if (entry.storage === 'saved') return announce('Photo added to your album.')
     flight.fail('This browser couldn’t keep the photo. Open it to save the image.')
