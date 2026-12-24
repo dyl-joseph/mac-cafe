@@ -4,7 +4,7 @@ Walk through the TAMS student lounge in McConnell Hall. The carpet and the wood 
 
 [Open the walkthrough](https://mac-cafe-tams.dyl-joseph.chatgpt.site). This independent Three.js reconstruction combines [campus tours and event photos](#reference-photographs). The furniture placement, room dimensions, sunlight and view outside are estimates.
 
-[Run locally](#run-locally) · [Controls](#controls) · [Views of the room](#views-of-the-room) · [Rebuild lighting](#rebuilding-the-lighting)
+[Run locally](#run-locally) · [Controls](#controls) · [Photos](#photos-and-seat-links) · [Yearbooks](#tams-yearbooks) · [Views of the room](#views-of-the-room) · [Rebuild lighting](#rebuilding-the-lighting)
 
 ## Run locally
 
@@ -31,7 +31,7 @@ Open [localhost:5174](http://localhost:5174/). Keep that terminal running. Click
 | `npm run build` | Builds the static files in `dist/`. Serve this directory at the root of a web origin. |
 | `npm run portable` | Builds the site and a self-contained `release/Mac-Cafe.html` with code, textures, fonts and lighting embedded. Open this file directly or copy it to another computer. |
 | `npm run portable -- --full` | Builds `release/Mac-Cafe-Full.html` for inspecting the original meshes and unscaled texture sources offline. |
-| `npm test` | Checks collisions, floor heights, footstep surfaces and baked file sizes. |
+| `npm test` | Checks collisions, floor heights, footstep surfaces, baked file sizes and the yearbook index. |
 
 The development `src/index.html` needs Vite. Use the portable build to open the walkthrough from disk. Generated folders are ignored by Git. Pushing changes to this repository does not redeploy the separate ChatGPT Site.
 
@@ -57,6 +57,10 @@ Enable [Web Analytics](https://vercel.com/docs/analytics/quickstart) in the proj
 | Arrow keys | Turn or look up and down |
 | Shift | Sprint |
 | Space | Jump onto a surface, including while sprinting |
+| Click or tap a seat | Sit down and look around. Stand up with the button, Space, movement keys or the thumbstick. |
+| E | Use the seat or yearbooks under the center of the view |
+| C or the camera | Take a photo. Tap the print to caption, save or share it. |
+| B or the book | Choose a class and open a TAMS yearbook |
 | R | Return to the starting position |
 | M | Toggle synthesized ambience and footsteps |
 | Sliders beside the sound button | Choose Power saver, Balanced or High detail |
@@ -64,7 +68,31 @@ Enable [Web Analytics](https://vercel.com/docs/analytics/quickstart) in the proj
 | F | Toggle fullscreen if supported |
 | Touch | Steer with the left thumbstick, drag to look and tap the up arrow on the right to jump |
 
-The system’s reduced-motion setting turns off walking sway, leaf motion and the opening fade. Press Space near an object and steer over its top. The jump adjusts for nearby height and the camera ducks under low ceilings. You can land on seats, desk tops, props, the piano and the ice machine. Step off to drop back down. Reset cancels a jump. Walls and posts stay solid. Doors and equipment have no open or use action.
+The system’s reduced-motion setting turns off walking sway, leaf motion, the opening fade, shutter flash and page turns. Press Space near an object and steer over its top. The jump adjusts for nearby height and the camera ducks under low ceilings. You can land on seats, desk tops, props, the piano and the ice machine. Step off to drop back down. Reset cancels a jump. Walls and posts stay solid. Doors and equipment have no open or use action.
+
+## Photos and seat links
+
+Pick a couch, study chair or the piano bench. Use **Share seat** to invite a friend to that seat facing the same way. They can look around or stand up and walk away. No sign-in is required.
+
+After 30 seconds of exploring, a hint points out the camera. Press **C** or tap the camera anytime. The photo develops on screen and slips into the album beside the camera. Tap a print to add a caption and class year, revisit the spot or remove the photo.
+
+- **Print** saves a framed JPEG. **Story** makes a 1080 × 1920 JPEG with a question for friends. Choose **Share** to open the device’s share sheet when it supports files. Apps and Save Image options depend on the device. You can also download the image and add it to a story yourself.
+- **Copy link to spot** carries just the seat or coordinates and viewing angles in the URL fragment. A friend opening it gets that view. Send the image separately if you want them to see your print or caption. Open the hosted walkthrough to share links. A portable file path only works on your computer.
+- The album uses IndexedDB in this browser on this site. Photos and captions stay local. A different device, browser or site has its own album. Clearing site data, storage pressure or ending a private session can erase photos. If storage is blocked or full, the album warns you. Save any image you want to keep.
+
+## TAMS yearbooks
+
+Look for the **Check out your yearbook!!** sign and the table of books along the wood aisle near the stage. Click the sign or books, or press **B** anywhere. Choose a class, turn pages with the arrows or swipe, and zoom to read. **Contents** searches section headings, printed pages and scan numbers. Try `Mac Cafe`, `page 48` or `scan 52` in the 1993 book. For names or events, follow the full-text search link to UNT. Scan numbers count covers and inserts, so they can differ from printed page numbers.
+
+Use **Bookmark** to save a scan in this browser. **Copy page link** opens the same scan for a friend. In the reader, **C** opens Contents and **B** toggles a bookmark. Press **Esc** to return to the room.
+
+The [UNT Digital Library’s TAMS collection](https://digital.library.unt.edu/explore/collections/TXAMS/) includes 32 yearbooks from 1993 through 2020 and 2022 through 2025. The class picker also points 2021 and 2026 to their junior pages in the preceding books. We found no standalone books for 1990–1992, 2021 or 2026 in this collection.
+
+The class list and section index ship with the walkthrough. Run `node tools/yearbook-scans.mjs` to refresh page numbers, credits and spread layouts from UNT’s IIIF manifests after editing `src/editions.js`. Page images load directly from UNT when you open a book, so reading scans requires a connection even in the portable edition. Each scan links back to UNT for the original and [terms of use](https://digital.library.unt.edu/ark:/67531/metadc2476437/citation/).
+
+### Then and now (idea)
+
+Start with [page 48 of the 1993 yearbook](https://digital.library.unt.edu/ark:/67531/metadc179651/m1/52/). Two students are sitting in Mac Café. A future **Stand here** button could take you to the closest matching angle in the walkthrough. Take your own photo and send a classmate the spot with the question “What changed?” The original scan stays at UNT.
 
 ## Display quality
 
@@ -104,6 +132,8 @@ Use the browser developer tools on the running dev server. The console prints th
 | Controls, player height, movement, collision and audio | `walk.js`, `floor.js`, `support.js`, `audio.js` |
 | Room, finish carpentry, ceiling and landscape | `hall.js`, `millwork.js`, `ceiling.js`, `outside.js` |
 | Aisle, entrance, AV room and dispenser | `aisle.js`, `booth.js`, `ice.js`, `fixtures.js` |
+| Seats, view links and yearbook table | `furniture.js`, `places.js`, `views.js`, `bookTable.js`, `visits.js` |
+| Photo storage, prints and yearbook reader | `film.js`, `prints.js`, `album.js`, `editions.js`, `yearbookPages.js`, `yearbooks.js` |
 | Seating, desks and props | `lounge.js`, `tables.js`, `bag.js`, `piano.js` |
 | Global illumination, materials, reflections and contact shadows | `light.js`, `finishes.js`, `motion.js`, `contact.js` |
 | HDR metering, lens effects and dust | `meter.js`, `lens.js`, `motes.js` |
@@ -125,11 +155,14 @@ Run these from a second terminal at the project root while `npm run dev` is acti
 ```sh
 npm run test:paths
 npm run test:browser
+npm run test:visits
 npm run test:power
 npm run capture -- -2.64,1.56,-5.11,-4.60,2.85,-10.12 7.4,1.49,6.18,10.4,1.33,10.95
 ```
 
 The path test traces rays down to the rendered floor, compares them to the player’s height and footstep material, and checks access to the main destinations. It also checks that light panels clear the walls and that the packed and editable rooms agree on support heights and contact shadows. The browser suite tests jumping, landing, key repeat, focus, touch, sound, movement, pointer lock and reset. The capture command saves the opening view and both supplied poses in `research/`.
+
+The visits test takes a photo from a seat, downloads both image formats, reloads the album, checks a shared link in a fresh browser and tries blocked storage. It also checks the yearbook table, search, page turns and bookmarks. By default a local image stands in for UNT scans. Set `LIVE_UNT=1` to request the real scans or `OFFLINE=1` to check the portable file and the reader’s offline message. Use `OFFLINE=full` for the full-size build. The test intercepts sharing and clipboard calls so it never posts or overwrites your clipboard.
 
 The display test checks both 4K scaling arrangements, a scale change at constant window size and the screen edges after a fractional resize. The power test checks frame limits, geometry, shader compilation, texture uploads, idle behavior and graphics recovery. Set `EXTENDED=1` for all four movement keys in the browser test. Set `OFFLINE=1` after `npm run portable` to run either test against the standalone HTML with networking disabled.
 
@@ -210,4 +243,4 @@ The split between offline lighting and moving-camera effects follows the approac
 
 ## Assets
 
-The reference photographs are linked for comparison. All room geometry is modeled for this project. The oak and floor textures derive from Poly Haven's CC0 [Oak Veneer 01](https://polyhaven.com/a/oak_veneer_01) and [Laminate Floor](https://polyhaven.com/a/laminate_floor). Additional CC0 asset credits and exterior references are in [public/outside/SOURCES.md](public/outside/SOURCES.md). Instrument Sans is bundled under the [SIL Open Font License](public/font/instrumentsans.txt). Three.js and meshoptimizer licenses are in public.
+The reference photographs are linked for comparison. All room geometry is modeled for this project. The oak and floor textures derive from Poly Haven's CC0 [Oak Veneer 01](https://polyhaven.com/a/oak_veneer_01) and [Laminate Floor](https://polyhaven.com/a/laminate_floor). Additional CC0 asset credits and exterior references are in [public/outside/SOURCES.md](public/outside/SOURCES.md). [Instrument Sans](public/font/instrumentsans.txt) and [Caveat](public/font/caveat.txt) are bundled under the SIL Open Font License. Three.js and meshoptimizer licenses are in public.
