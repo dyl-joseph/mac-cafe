@@ -62,10 +62,9 @@ export function places(walls) {
     question: 'What did you play here?',
   })
   const { x, z, width, depth } = bookTable
-  target('books', x, 0, z, -half, [
-    box(0, 0.8, 0, width, 0.52, depth),
-    box(0, 1.76, -0.34, 1.3, 0.83, 0.12),
-  ])
+  const books = box(0, 0.8, 0, width, 0.52, depth)
+  const sign = box(0, 1.76, -0.34, 1.3, 0.83, 0.12)
+  target('books', x, 0, z, -half, [books, sign])
   const blockers = walls
     .filter((w) => w[4])
     .map(([a, b, c, d]) => box((a + c) / 2, 1.8, (b + d) / 2, c - a, 3.6, d - b))
