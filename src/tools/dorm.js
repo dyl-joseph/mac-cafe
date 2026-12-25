@@ -5,6 +5,7 @@ import { room190, start } from '../dorm/room190.js'
 import { bed } from '../dorm/bed.js'
 import { desk, chair, dresser, table } from '../dorm/furniture.js'
 import { inch } from '../dorm/plan.js'
+import { relief } from '../dorm/surfaces.js'
 
 function furniture() {
   const kit = new T.Group()
@@ -77,16 +78,68 @@ function checkPlan(room) {
     throw Error('The open bath door overlaps a fixture')
 }
 
+const gradients = new WeakMap()
+
+function normalFromBump(material) {
+  const bump = material.bumpMap
+  const { image, repeat } = bump
+  const { width, height } = image
+  if (!gradients.has(image)) {
+    let pixels = image.data
+    if (!pixels) {
+      const canvas = document.createElement('canvas')
+      canvas.width = width
+      canvas.height = height
+      const context = canvas.getContext('2d')
+      context.drawImage(image, 0, 0)
+      pixels = context.getImageData(0, 0, width, height).data
+    }
+    const field = new Float32Array(width * height)
+    for (let y = 0; y < height; y++) {
+      const row = bump.flipY ? y : height - y - 1
+      for (let x = 0; x < width; x++) field[y * width + x] = pixels[4 * (row * width + x)] / 255
+    }
+    gradients.set(image, relief(width, field, height))
+  }
+  const map = gradients.get(image).clone()
+  map.repeat.copy(repeat)
+  map.offset.copy(bump.offset)
+  map.wrapS = bump.wrapS
+  map.wrapT = bump.wrapT
+  material.normalMap = map
+  material.normalScale.setScalar(material.bumpScale * Math.sqrt(width * height * repeat.x * repeat.y))
+  material.bumpMap = null
+  material.bumpScale = 1
+}
+
+function checkRelief(model, expected) {
+  let count = 0
+  model.traverse(({ isMesh, material, geometry }) => {
+    if (!isMesh || !material.normalMap) return
+    count++
+    const { position, tangent } = geometry.attributes
+    if (tangent?.count !== position.count) throw Error('Missing tangents on a normal-mapped surface')
+    for (let i = 0; i < tangent.count; i++) {
+      const length = Math.hypot(tangent.getX(i), tangent.getY(i), tangent.getZ(i))
+      if (!(Math.abs(length - 1) < 0.001 && Math.abs(tangent.getW(i)) === 1))
+        throw Error('Invalid tangent at vertex ' + i)
+    }
+  })
+  if (count !== expected) throw Error('Surface relief lost during export')
+}
+
 async function encode(model, check) {
+  let mapped = 0
   model.traverse((node) => {
     delete node.userData.feet
     if (!node.isMesh) return
-    node.material.bumpMap = null
-    node.material.bumpScale = 1
     const { material, geometry } = node
+    if (material.bumpMap) normalFromBump(material)
     geometry.normalizeNormals()
-    if (material.normalMap) geometry.computeTangents()
-    else if (!material.map) geometry.deleteAttribute('uv')
+    if (material.normalMap) {
+      mapped++
+      geometry.computeTangents()
+    } else if (!material.map) geometry.deleteAttribute('uv')
     if (node.material.isMeshBasicMaterial) node.material.color.set(0xffffff)
   })
   const data = await new GLTFExporter().parseAsync(model, { binary: true, maxTextureSize: 1024 })
@@ -97,6 +150,7 @@ async function encode(model, check) {
     throw Error('Dimensions changed during export of ' + model.name)
   if (scene.children[0].children.length !== model.children.length)
     throw Error('Missing groups in ' + model.name)
+  checkRelief(scene, mapped)
   check?.(scene.children[0])
   return new Uint8Array(data).toBase64()
 }

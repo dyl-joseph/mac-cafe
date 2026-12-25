@@ -22,10 +22,10 @@ export function hash(n) {
   return ((n ^ (n >>> 15)) >>> 0) / 4294967296
 }
 
-export function pattern(size, shade, colorSpace = T.SRGBColorSpace) {
-  const map = canvas(size, size, (c) => {
-    const image = c.createImageData(size, size)
-    for (let i = 0; i < size * size; i++) {
+export function pattern(size, shade, colorSpace = T.SRGBColorSpace, rows = size) {
+  const map = canvas(size, rows, (c) => {
+    const image = c.createImageData(size, rows)
+    for (let i = 0; i < size * rows; i++) {
       const [r, g, b] = shade(i % size, Math.floor(i / size))
       image.data.set([r, g, b, 255], 4 * i)
     }
@@ -37,8 +37,8 @@ export function pattern(size, shade, colorSpace = T.SRGBColorSpace) {
   return map
 }
 
-export function relief(size, height) {
-  const read = (x, y) => height[((y + size) % size) * size + ((x + size) % size)]
+export function relief(size, height, rows = size) {
+  const read = (x, y) => height[((y + rows) % rows) * size + ((x + size) % size)]
   const n = new T.Vector3()
   return pattern(
     size,
@@ -47,6 +47,7 @@ export function relief(size, height) {
       return [127.5 + 127.5 * n.x, 127.5 + 127.5 * n.y, 127.5 + 127.5 * n.z]
     },
     T.NoColorSpace,
+    rows,
   )
 }
 
