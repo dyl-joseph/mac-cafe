@@ -87,7 +87,7 @@ int main(int argc,char** argv){
  rtcSetSharedGeometryBuffer(geo,RTC_BUFFER_TYPE_VERTEX,0,RTC_FORMAT_FLOAT3,v.data(),0,sizeof(Vert),N);
  rtcSetSharedGeometryBuffer(geo,RTC_BUFFER_TYPE_INDEX,0,RTC_FORMAT_UINT3,f.data(),0,sizeof(Tri),M);
  rtcCommitGeometry(geo);rtcAttachGeometry(scene,geo);rtcReleaseGeometry(geo);rtcCommitScene(scene);
- vector<V> energy(N),old(N),work(N),dir(N),sum(N);
+ vector<V> energy(N),old(N),work(N);
  vector<float> weight(N);
  vector<V> seq(samples);
  for(int i=0;i<samples;i++){
@@ -112,7 +112,7 @@ int main(int argc,char** argv){
    if(clear(p,d*(1/r),r-.01f))power+=.25f*l.area*n.dot(d)*d.y/(r2*(r2+l.area*.22f));
    }
   }
-  dir[i]=V{.96f,.985f,1.f}*(power*1.02f);
+  energy[i]=V{.96f,.985f,1.f}*(power*1.02f);
  }
  fprintf(stderr,"lights %.2f\n",omp_get_wtime()-t0);
  for(int pass=0;pass<3;pass++){
@@ -145,6 +145,7 @@ int main(int argc,char** argv){
    work[i]=light*(1.f/samples);
   }
   // Local spatial filter restricted to connected surfaces, preserving normal discontinuities.
+  auto& sum=old;
   for(int k=0;k<3;k++){
    fill(sum.begin(),sum.end(),V{});fill(weight.begin(),weight.end(),0);
    auto connect=[&](unsigned a,unsigned b){
@@ -157,8 +158,8 @@ int main(int argc,char** argv){
    for(int i=0;i<(int)N;i++)work[i]=(work[i]*2+sum[i])*(1/(2+weight[i]));
   }
   for(int i=0;i<(int)N;i++){
-   old[i]=work[i]+(pass?V{}:dir[i]);
-   energy[i]=energy[i]+old[i];
+   energy[i]=energy[i]+work[i];
+   old[i]=pass?work[i]:energy[i];
   }
   fprintf(stderr,"pass %d %.2f\n",pass,omp_get_wtime()-t0);
  }
