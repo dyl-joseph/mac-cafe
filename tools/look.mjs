@@ -4,7 +4,9 @@ import { gzipSync } from 'node:zlib'
 fs.mkdirSync('research', { recursive: true })
 const destination = process.env.SHOTS || 'research'
 fs.mkdirSync(destination, { recursive: true })
-const browser = await launchBrowser(['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
+const browser = await launchBrowser(['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'], {
+  graphics: true,
+})
 try {
   const p = await browser.newPage({
     viewport: { width: +process.env.W || 1152, height: +process.env.H || 720 },

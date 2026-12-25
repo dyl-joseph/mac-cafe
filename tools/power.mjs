@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { launchBrowser } from './browser.mjs'
 
-const browser = await launchBrowser(['--enable-unsafe-swiftshader'])
+const browser = await launchBrowser(['--enable-unsafe-swiftshader'], { graphics: true })
 const errors = []
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 })

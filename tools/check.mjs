@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 const output = process.env.SHOTS || 'research'
 fs.mkdirSync(output, { recursive: true })
 import { launchBrowser } from './browser.mjs'
-const browser = await launchBrowser(['--enable-unsafe-swiftshader'])
+const browser = await launchBrowser(['--enable-unsafe-swiftshader'], { graphics: true })
 const page = await browser.newPage({ viewport: { width: 1120, height: 700 } })
 const start = Date.now()
 const ts = () => Date.now() - start

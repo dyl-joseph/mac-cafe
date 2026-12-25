@@ -120,6 +120,15 @@ Use [full quality](http://localhost:5174/?test&full) to exercise the full mesh a
 
 The optional browser tools use Playwright Core. They accept a `CHROMIUM_PATH` environment variable, detect Chromium in standard Linux locations, and otherwise use a Playwright installation. On a computer without system Chromium, install it once with `npx playwright-core install chromium`. Use Chromium 140 or newer for exporting geometry and probes.
 
+On macOS, captures, probes, and graphics checks prefer Playwright's full Chromium when installed. This lets Chrome use Metal on supported Macs. The headless shell can use CPU rendering and trigger the lower resolution limit. Set `CHROMIUM_PATH` to use a specific browser for comparisons.
+
+If other projects replace your installed browsers during checks, share a separate cache across the Mac Café worktrees. Set `PLAYWRIGHT_BROWSERS_PATH` before installing and in every terminal that runs browser tools.
+
+```sh
+export PLAYWRIGHT_BROWSERS_PATH="$HOME/Library/Caches/mac-cafe-playwright"
+npx playwright-core install chromium
+```
+
 Run these from a second terminal at the project root while `npm run dev` is active.
 
 ```sh
