@@ -7,6 +7,8 @@ export const dark = mat(0x2f2a25, 0.72)
 export const rubber = mat(0x3a332d, 0.58)
 export const chrome = mat(0xd6d8d7, 0.16, 0.74)
 export const steel = mat(0xc1c1bc, 0.33, 0.66)
+const brushedPlate = mat(0xbab8b0, 0.55, 0.3)
+
 export function screw(p, x, y, z) {
   turn(p, steel, x, y, z, pairs([0.0036, 0, 0.0036, 0.0007, 0, 0.0014]), 8, 0).rotation.x = right
   box(p, dark, x, y, z + 0.0013, 0.0054, 0.0007, 0.0004).rotation.z = 0.5
@@ -14,7 +16,7 @@ export function screw(p, x, y, z) {
 
 export function wallPlate(p, x, y, z, angle, w = 0.071, gap = 0) {
   const plate = group(p, x, y, z, angle)
-  eased(plate, steel, 0, 0, 0.0022, w, 0.116, 0.0044, 0.0018)
+  eased(plate, brushedPlate, 0, 0, 0.0022, w, 0.116, 0.0044, 0.0018)
   for (const a of gap ? [-gap, gap] : [0])
     for (const b of gap ? [-0.03, 0.03] : [0]) screw(plate, a, b, 0.0044)
   return plate

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { box, cylinder, easedBox, group, mat, mesh, plane, tex } from '../kit.js'
+import { box, cylinder, easedBox, group, mat, mesh, plane, tex, windowGlass } from '../kit.js'
 import { dormFixtures } from '../ceiling.js'
 import { footprint } from '../contact.js'
 import { eased, pairs, right as turn, slab, turn as lathe } from './forms.js'
@@ -88,8 +88,7 @@ function windowWall(p) {
     cylinder(latch, steel, 0, 0, 0.004, 0.009, 0.016).rotation.x = turn
     eased(latch, steel, s * 0.018, 0, 0.013, 0.048, 0.011, 0.007, 0.003).rotation.z = 0.19 * s
   }
-  const pane = mat(0xc3d6dc, 0.18, 0.15, { transparent: true, opacity: 0.081, depthWrite: false })
-  plane(frame, pane, 0, h / 2, -0.114, w, h).name = 'Window glass'
+  plane(frame, windowGlass, 0, h / 2, -0.114, w, h).name = 'Window glass'
   blinds(frame, w, h)
   duplex(p, width / 2, 0.38, 0, 0)
 }

@@ -1,6 +1,8 @@
 import { gunzipSync } from 'node:zlib'
 import { floorHeight, isCarpet } from '../src/floor.js'
 import { terrain } from '../src/support.js'
+import { plan } from '../src/dorm/plan.js'
+import { sunDirection } from '../src/sun.js'
 import { compactPath, widths } from '../src/textureSizes.js'
 import { travel } from '../src/walk.js'
 import assert from 'node:assert/strict'
@@ -43,21 +45,29 @@ for (const path of [
     [0, 0.135, 0.27],
   )
 }
-const probe = gunzipSync(readFileSync('public/probe.bin'))
-assert.equal(probe.length, 768 * 1024 * 4)
-let highlights = 0
-for (let i = 0; i < probe.length; i += 4) {
-  const rgb = probe.readUInt32LE(i)
-  const exponent = Math.max((rgb >>> 6) & 31, (rgb >>> 17) & 31, rgb >>> 27)
-  assert(exponent < 31, 'non-finite room reflection')
-  if (exponent > 15) highlights++
+function checkProbes(file, count) {
+  const data = gunzipSync(readFileSync(file))
+  const bytes = 768 * 1024 * 4
+  assert.equal(data.length, bytes * count, file)
+  for (let start = 0; start < data.length; start += bytes) {
+    let highlights = 0
+    for (let i = start; i < start + bytes; i += 4) {
+      const rgb = data.readUInt32LE(i)
+      const exponent = Math.max((rgb >>> 6) & 31, (rgb >>> 17) & 31, rgb >>> 27)
+      assert(exponent < 31, 'non-finite room reflection in ' + file)
+      if (exponent > 15) highlights++
+    }
+    assert(highlights, 'room reflections lost their HDR highlights in ' + file)
+  }
 }
-assert(highlights, 'room reflections lost their HDR highlights')
+checkProbes('public/probe.bin', 1)
+checkProbes('public/room190-probe.bin', 2)
+const sun = sunDirection(plan)
+assert(Math.abs(sun.y - sunDirection().y) < 1e-6, 'the dorm and café should have the same sun elevation')
+assert(sun.z < 0 && sun.y > 0, 'the sun must shine into the bedroom through the window')
 const room = readFileSync('public/room.bin')
 const offset = 4 + room.readUInt32LE(0)
-const { sourceVertices, imageSizes, meshes, textures, support } = JSON.parse(
-  room.toString('utf8', 4, offset),
-)
+const { sourceVertices, imageSizes, meshes, textures, support } = JSON.parse(room.toString('utf8', 4, offset))
 const surfaces = terrain(support)
 for (const [name, x, z, height] of [
   ['carpet', 0.35, 1.12, 0],

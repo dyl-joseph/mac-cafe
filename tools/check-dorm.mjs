@@ -5,7 +5,9 @@ import { travel } from '../src/walk.js'
 async function routes(page) {
   const { walls, support, start } = await page.evaluate(async () => {
     const { loadDorm } = await import('/dorm/room190.js')
-    const { walls, support, navigation, room } = loadDorm()
+    const { walls, support, navigation, room, count } = loadDorm()
+    const data = await (await fetch('/room190-gi.bin')).arrayBuffer()
+    if (data.byteLength !== count * 3) throw Error('Run npm run bake:dorm for the current geometry')
     for (const mesh of room.children) {
       const { position, normal, uv } = mesh.geometry.attributes
       if (![position, normal, uv].every((a) => a.array.every(Number.isFinite)))

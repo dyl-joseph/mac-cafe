@@ -135,23 +135,28 @@ function shell(line, pieces, place = (x, y, z) => [x, y, z]) {
     index = []
   const n = line.length
   for (const rows of pieces) {
-    let travel = 0
-    for (const [k, [scale, offset, height]] of rows.entries()) {
-      const previous = rows[k - 1]
-      if (previous) travel += Math.abs(height - previous[2])
+    let travel = 0,
+      previous
+    for (const [scale, offset, height] of rows) {
+      if (previous) travel += Math.abs(height - previous.height)
       const start = position.length / 3
-      for (let i = 0; i <= n; i++) {
-        const [x, y, nx, ny] = line[i % n]
+      for (let i = 0; i < (scale ? n : 1); i++) {
+        const [x, y, nx, ny] = line[i]
         const px = x * scale + nx * offset,
           py = y * scale + ny * offset
         position.push(...place(px, py, height))
         uv.push(px + nx * travel * scale, py + ny * travel * scale)
-        if (!previous || i === n) continue
-        const a = start + i,
-          b = a - n - 1
-        if (previous[0]) index.push(b, a, b + 1)
-        if (scale) index.push(b + 1, a, a + 1)
       }
+      if (previous) {
+        for (let i = 0; i < n; i++) {
+          const j = (i + 1) % n
+          const a = scale ? start + i : start
+          const b = previous.scale ? previous.start + j : previous.start
+          if (previous.scale) index.push(previous.start + i, a, b)
+          if (scale) index.push(b, a, start + j)
+        }
+      }
+      previous = { start, height, scale }
     }
   }
   const g = new T.BufferGeometry()
@@ -159,16 +164,6 @@ function shell(line, pieces, place = (x, y, z) => [x, y, z]) {
   g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
   g.setIndex(index)
   g.computeVertexNormals()
-  const normal = g.attributes.normal
-  const sum = new T.Vector3(),
-    end = new T.Vector3()
-  for (let i = 0; i < normal.count; i += n + 1) {
-    sum
-      .fromBufferAttribute(normal, i)
-      .add(end.fromBufferAttribute(normal, i + n))
-      .normalize()
-    for (const k of [i, i + n]) normal.setXYZ(k, sum.x, sum.y, sum.z)
-  }
   return g
 }
 
@@ -479,13 +474,21 @@ function timber(p, stations, r, capped) {
       [0, 1],
       [stations.length - 1, -1],
     ]) {
-      const start = k * (n + 1)
+      const { at, halfWidth, halfThickness } = stations[k]
+      const u = halfWidth.clone().normalize()
+      const v = halfThickness.clone().normalize()
       const centre = position.length / 3
-      position.push(...stations[k].at.toArray())
-      uv.push(uv[2 * start], uv[2 * start + 1])
+      position.push(...at.toArray())
+      uv.push(shift, shift)
+      const start = centre + 1
       for (let i = 0; i < n; i++) {
-        if (sign > 0) face(centre, start + i + 1, start + i)
-        else face(centre, start + i, start + i + 1)
+        point.fromArray(position, 3 * (k * (n + 1) + i))
+        position.push(...point.toArray())
+        point.sub(at)
+        uv.push(shift + point.dot(u), shift + point.dot(v))
+        const next = start + ((i + 1) % n)
+        if (sign > 0) face(centre, next, start + i)
+        else face(centre, start + i, next)
       }
     }
   const g = new T.BufferGeometry()

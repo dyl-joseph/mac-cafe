@@ -16,18 +16,21 @@ const dormAssets = new Set(
     'paint.jpg',
     'oak.jpg',
     'floor.jpg',
+    'weave.jpg',
     'floor-r.jpg',
     'floor-n.jpg',
-    'weave.jpg',
-    'outside/dorm.webp',
-    'outside/jacaranda.webp',
-    'outside/lawn.jpg',
+    'varnish.jpg',
+    'patina.jpg',
+    'transmission.png',
+    'room190-gi.bin',
+    'room190-probe.bin',
   ].map(compactPath),
 )
 const assets = []
 for (const entry of readdirSync('dist', { recursive: true })) {
   const name = entry.split(sep).join('/')
-  if (dorm && !dormAssets.has(name)) continue
+  if (dorm && !dormAssets.has(name) && !/^(compact\/)?outside\//.test(name)) continue
+  if (!dorm && name.startsWith('room190-')) continue
   if (!type[extname(name)] || name.startsWith('font/') || name === 'welcome.jpg') continue
   if (full ? name.startsWith('compact/') || name === 'room.bin' : widths[name] || name === 'gi.bin') continue
   assets.push(`<script type="application/octet-stream" data-asset="/${name}">${data('/' + name)}</script>`)

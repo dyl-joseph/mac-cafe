@@ -1,4 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { gzipSync } from 'node:zlib'
 import { createServer } from 'vite'
 import { checkDorm } from './check-dorm.mjs'
 import { launchBrowser } from './browser.mjs'
@@ -14,6 +16,20 @@ const server = await createServer({
     ],
   },
 })
+async function bake(page, origin, samples) {
+  const chunks = []
+  await page.exposeFunction('append', (s) => chunks.push(Buffer.from(s, 'base64')))
+  await page.exposeFunction('stats', () => {})
+  await page.goto(origin + 'tools/export.html?room=190&full')
+  await page.waitForFunction(() => window.done)
+  writeFileSync('tools/dorm-input.bin', Buffer.concat(chunks))
+  execFileSync('bash', ['tools/bake.sh', samples, '--dorm'], { stdio: 'inherit' })
+  await page.goto(origin + '?room=190&probe')
+  await page.waitForFunction(() => !!window.probe, null, { timeout: 90000 })
+  const data = await page.evaluate(() => window.probe)
+  writeFileSync('public/room190-probe.bin', gzipSync(Buffer.from(data, 'base64'), { level: 9 }))
+}
+
 async function exportModels(page, origin) {
   await page.goto(origin + 'tools/dorm.html')
   const assets = await page.evaluate(() => window.exportDorm())
@@ -36,7 +52,8 @@ try {
   })
   page.on('pageerror', (error) => console.error(error))
   const origin = server.resolvedUrls.local[0]
-  await exportModels(page, origin)
+  if (process.argv[2] === '--bake') await bake(page, origin, process.argv[3] || '1536')
+  else await exportModels(page, origin)
 } finally {
   await browser?.close()
   await server.close()

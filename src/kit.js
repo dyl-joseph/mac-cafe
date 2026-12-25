@@ -36,6 +36,13 @@ export function tex(name, rx = 1, ry = 1, color = true) {
 export function mat(color, roughness = 0.63, metalness = 0, extra = {}) {
   return new T.MeshStandardMaterial({ color, roughness, metalness, ...extra })
 }
+export const windowGlass = mat(0xc8def0, 0.15, 0.32, {
+  transparent: true,
+  opacity: 0.135,
+  depthWrite: false,
+  userData: { finish: 'window' },
+})
+
 export function roomMesh(geometry, material) {
   const part = new T.Mesh(geometry, material)
   part.castShadow = part.receiveShadow = !material.transparent || material.userData.finish === 'shade'

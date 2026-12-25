@@ -6,7 +6,6 @@ import { contactShadows } from './contact.js'
 import { meter } from './meter.js'
 import { loadRoom } from './room.js'
 import { loadDorm } from './dorm/room190.js'
-import { daylight, vanityMirror } from './dorm/light.js'
 import { light, shootProbe } from './light.js'
 import { outside } from './outside.js'
 import { lens } from './lens.js'
@@ -21,7 +20,7 @@ async function init() {
   const search = new URLSearchParams(location.search)
   const dorm = document.body.classList.contains('dorm')
   const test = search.has('test'),
-    bake = !dorm && full && search.has('probe')
+    bake = full && search.has('probe')
   if (window.macAssets) document.getElementById('destination').hidden = true
   const renderer = new T.WebGLRenderer({
     powerPreference: 'low-power',
@@ -45,29 +44,27 @@ async function init() {
   const model = dorm ? loadDorm() : await loadRoom(canvas)
   scene.add(model.room)
   const breeze = !software && !test && !bake && !matchMedia('(prefers-reduced-motion: reduce)').matches
-  const yard = !dorm && outside(scene, breeze)
+  const yard = outside(scene, breeze, model.plan)
   let ready = false,
     pending = 0,
     last = 0,
     next = 0
   const controls = walk(camera, canvas, model.walls, wake, model.support, model.navigation)
-  const lighting = dorm ? daylight(renderer, scene) : light(renderer, scene, model, bake)
+  const lighting = light(renderer, scene, model, bake)
   T.DefaultLoadingManager.itemEnd('room')
   await Promise.all([lighting, loaded])
   delete window.macAssets
   if (bake) {
-    shootProbe(renderer, scene)
+    shootProbe(renderer, scene, model.plan)
     window.ready = true
     return
   }
 
   camera.layers.enable(1)
   scene.add(contactShadows(model.patches))
-  if (!dorm) motes(scene, breeze)
-  const post = lens(renderer, camera, meter(renderer), software, !dorm)
-  const mirrors = dorm
-    ? vanityMirror(scene, model.mirror)
-    : reflections(scene, model.room, yard, renderer)
+  motes(scene, breeze)
+  const post = lens(renderer, camera, meter(renderer), software, scene.userData.shared)
+  const mirrors = reflections(scene, model, yard, renderer)
   const output = !test && !software ? display(gl, still) : null
   let settings, cleanup
   let firstFrame = true
