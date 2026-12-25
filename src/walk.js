@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { exitSeat } from './places.js'
+import { viewLink } from './views.js'
 import { audio } from './audio.js'
 import { floorHeight, isCarpet } from './floor.js'
 import { bounds, ceilingHeight, minHeight, terrain } from './support.js'
@@ -68,7 +70,7 @@ export function travel(state, walls, dx, dz, field, headY) {
   return field?.contact(state.x, state.z, state.feet, state.vy === null, headY)
 }
 
-export function walk(camera, canvas, walls, wake = () => {}, support) {
+export function walk(camera, canvas, walls, wake = () => {}, support, interact) {
   const field = support && terrain(support)
   const step = audio($('audio'))
   const pressed = new Set(),
@@ -104,7 +106,8 @@ export function walk(camera, canvas, walls, wake = () => {}, support) {
   }
   function placeAtSpawn() {
     const [x, y, z, a, b, c] = spawn
-    Object.assign(state, { x, z, feet: floorHeight(x, z), vy: null })
+    Object.assign(state, { x, z, feet: floorHeight(x, z), vy: null, seat: null })
+    document.body.classList.remove('seated')
     camera.position.set(x, y + state.feet, z)
     camera.lookAt(a, b, c)
     camera.rotation.reorder('YXZ')
@@ -121,7 +124,54 @@ export function walk(camera, canvas, walls, wake = () => {}, support) {
     return Math.min(roof - headroom, spawn[1] + state.feet + offset + bob)
   }
   function crouch() {
+    if (state.seat) return state.seat.eye - state.feet - spawn[1]
     return Math.min(0, (roof - headroom - state.feet - spawn[1] - 0.28) / 2)
+  }
+  function clear(x, z, feet, restoring = false) {
+    if (
+      x < bounds.left ||
+      x > bounds.right ||
+      z < bounds.back ||
+      z > bounds.front ||
+      feet < floorHeight(x, z) ||
+      feet > ceilingHeight - minHeight
+    )
+      return false
+    for (const [x0, z0, x1, z1, permanent] of walls) {
+      if (restoring && field && !permanent) continue
+      if (Math.hypot(x - clamp(x, x0, x1), z - clamp(z, z0, z1)) < 0.2219) return false
+    }
+    if (!field) return true
+    const hit = field.contact(x, z, feet, true)
+    if (!hit || hit.roof - feet < minHeight) return false
+    return restoring || Math.hypot(hit.dx, hit.dz) < 0.0001
+  }
+  function restore(view, ease = false) {
+    const seat = view.seat ?? null
+    const { x, z } = seat ?? view
+    const feet = seat ? floorHeight(x, z) : view.feet
+    if (!seat && !clear(x, z, feet, true)) return false
+    const surface = !seat && field?.contact(x, z, feet, true)
+    const grounded = !surface || feet <= surface.ground + 0.001
+    Object.assign(state, { x, z, feet, seat, vy: grounded ? null : 0 })
+    document.body.classList.toggle('seated', !!seat)
+    yaw = tyaw = view.yaw
+    pitch = tpitch = view.pitch
+    roof = surface?.roof ?? ceilingHeight
+    lean = velX = velZ = stride = sway = 0
+    offset = ease && !reduced ? clamp(camera.position.y - feet - spawn[1], -0.38, 0) : crouch()
+    camera.position.set(x, eyeHeight(), z)
+    camera.rotation.set(pitch, yaw, 0, 'YXZ')
+    camera.updateMatrixWorld()
+    dirty = true
+    wake()
+    return true
+  }
+  function stand() {
+    if (!state.seat) return
+    const exit = exitSeat(state.seat, clear)
+    if (exit) restore({ ...exit, yaw, pitch }, true)
+    else reset()
   }
   function reset() {
     placeAtSpawn()
@@ -129,6 +179,7 @@ export function walk(camera, canvas, walls, wake = () => {}, support) {
     wake()
   }
   function jump() {
+    if (state.seat) return stand()
     if (state.vy !== null) return
     const rise = Math.max(1.1, field?.rise(state.x, state.z, state.feet) ?? 0)
     state.vy = Math.sqrt(2 * gravity * rise)
@@ -163,7 +214,8 @@ export function walk(camera, canvas, walls, wake = () => {}, support) {
   })
   document.addEventListener('pointerlockerror', () => (locking = false))
   canvas.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || locked()) return
+    if (e.button !== 0) return
+    if (locked()) return interact?.()
     canvas.setPointerCapture(e.pointerId)
     pointer = { id: e.pointerId, x: e.clientX, y: e.clientY, touch: e.pointerType === 'touch', dist: 0 }
   })
@@ -190,9 +242,10 @@ export function walk(camera, canvas, walls, wake = () => {}, support) {
   canvas.addEventListener('pointercancel', stopLooking)
   canvas.addEventListener('pointerup', async (e) => {
     if (e.pointerId !== pointer?.id) return
-    const click = pointer.dist < 5 && !pointer.touch
+    const { dist, touch } = pointer
     stopLooking(e)
-    if (click && !locked() && canvas.requestPointerLock && !locking) {
+    if (dist >= (touch ? 9 : 5) || interact?.(e)) return
+    if (!touch && !locked() && canvas.requestPointerLock && !locking) {
       locking = true
       try {
         await canvas.requestPointerLock()
@@ -256,14 +309,14 @@ export function walk(camera, canvas, walls, wake = () => {}, support) {
     full.title = full.ariaLabel = document.fullscreenElement ? 'Exit fullscreen (F)' : 'Fullscreen (F)'
   }
   window.addEventListener('keydown', (e) => {
-    if (e.metaKey || e.ctrlKey || e.altKey) return
+    if (e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open]')) return
     const k = e.code
     if (e.target === $('quality')) {
       if (!['KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(k)) return
       e.preventDefault()
     }
     const jumping = k === 'Space' || (k === 'Enter' && e.target === jumpButton)
-    if (jumping && !locked() && document.activeElement?.matches('nav button')) return
+    if (jumping && !locked() && document.activeElement?.matches('button:not(#jump)')) return
     if (jumping || k.startsWith('Arrow')) e.preventDefault()
     if (e.repeat || pressed.has(k)) return
     if (jumping || movementKeys.has(k)) {
@@ -286,6 +339,9 @@ export function walk(camera, canvas, walls, wake = () => {}, support) {
   const key = (k) => +pressed.has(k)
   return {
     state,
+    view: () => viewLink(state, yaw, pitch),
+    restore,
+    stand,
     suspend() {
       release()
       tyaw = yaw
@@ -299,6 +355,7 @@ export function walk(camera, canvas, walls, wake = () => {}, support) {
     update(dt) {
       const lateral = key('KeyD') - key('KeyA') + mx
       const forward = key('KeyW') - key('KeyS') + mz
+      if (state.seat && (lateral || forward)) stand()
       const side = key('ArrowRight') - key('ArrowLeft'),
         tilt = key('ArrowDown') - key('ArrowUp')
       const running = key('ShiftLeft') || key('ShiftRight')
@@ -334,6 +391,13 @@ export function walk(camera, canvas, walls, wake = () => {}, support) {
         tpitch = clamp(tpitch - tilt * d * 1.3, -pitchLimit, pitchLimit)
         yaw = damp(yaw, tyaw, 26, d)
         pitch = damp(pitch, tpitch, 26, d)
+        if (state.seat) {
+          const target = crouch()
+          offset = damp(offset, target, 11, d)
+          if (Math.abs(offset - target) < 0.0001) offset = target
+          dirty = offset !== target
+          continue
+        }
         const cs = Math.cos(yaw),
           sn = Math.sin(yaw)
         const targetX = (lateral * cs - forward * sn) * speed

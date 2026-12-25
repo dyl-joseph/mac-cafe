@@ -3,6 +3,7 @@ import { floorHeight, isCarpet } from '../src/floor.js'
 import { terrain } from '../src/support.js'
 import { compactPath, widths } from '../src/textureSizes.js'
 import { travel } from '../src/walk.js'
+import { library, classes, bookOf, spreadsOf } from '../src/yearbookPages.js'
 import assert from 'node:assert/strict'
 import { readFileSync, statSync } from 'node:fs'
 const state = { x: 0, z: 0 }
@@ -83,3 +84,32 @@ for (const { name } of textures) {
 }
 for (const name of Object.keys(widths)) assert(statSync('public/' + compactPath(name)).size > 0)
 console.log('Collisions, boundaries, steps, surfaces, lighting and packed assets passed')
+
+assert.equal(new Set(classes.map(({ year }) => year)).size, classes.length, 'duplicate class')
+for (const { year, book, scan } of classes) {
+  assert(scan >= 1 && scan <= book.pages, 'missing opening scan for the class of ' + year)
+}
+for (const book of library) {
+  const { year, attribution, sections, printed, joined, pages } = book
+  assert(attribution && printed.length === pages, 'scan index for ' + year)
+  const sequence = sections.map(([, at]) => at)
+  assert.equal(sequence[0], 1)
+  assert.equal(sequence.at(-1), pages)
+  assert(
+    sequence.every((at, i) => Number.isInteger(at) && (!i || at > sequence[i - 1])),
+    'contents order for ' + year,
+  )
+  const spreads = spreadsOf(book)
+  assert.deepEqual(
+    spreads.flat().filter(Boolean),
+    Array.from({ length: pages }, (_, i) => i + 1),
+    'missing or repeated scan in ' + year,
+  )
+  assert.deepEqual(spreads.filter((pair) => pair.length === 1).flat(), joined, 'joined scans for ' + year)
+}
+assert.equal(bookOf(1993).printed[51], 48, 'Mac Café page')
+assert(
+  spreadsOf(bookOf(2000)).some(([left, right]) => left === null && right === 156),
+  'gap at page 154',
+)
+console.log('Verified class links, contents and page turns across', library.length, 'yearbooks')
