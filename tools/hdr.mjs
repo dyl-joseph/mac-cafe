@@ -1,5 +1,5 @@
 import { strict as assert } from 'node:assert'
-import { launchBrowser, openScene } from './browser.mjs'
+import { launchBrowser, measurePhoto, openScene } from './browser.mjs'
 
 const browser = await launchBrowser()
 try {
@@ -99,6 +99,15 @@ try {
     window.setHDR(true)
   })
   await wait(() => window.highlights.length === 4)
+  await page.evaluate(() => {
+    window.readNext = true
+  })
+  await page.keyboard.press('c')
+  await page.locator('.album-card').click()
+  const { range } = await page.locator('.album-stage .print-photo').evaluate(measurePhoto)
+  assert(range > 50, 'Expected a visible photo while HDR is active')
+  await page.keyboard.press('Escape')
+  await wait(() => window.highlights.length === 5)
   const samples = await page.evaluate(() => window.highlights)
   for (const { peak } of samples) assert(Number.isFinite(peak) && peak > 1, 'expected HDR whites')
   assert.deepEqual(
@@ -108,12 +117,13 @@ try {
       [1320, 848],
       [1320, 848],
       [1320, 848],
+      [1320, 848],
     ],
   )
   await page.evaluate(() => window.testDevice.destroy())
   await checkSDR()
   assert.deepEqual(errors, [])
-  console.log('HDR output with emulated display capability, resize and device recovery passed', samples)
+  console.log('HDR output with emulated display capability, photos, resize and device recovery passed', samples)
 } finally {
   await browser.close()
 }

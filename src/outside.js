@@ -39,7 +39,7 @@ function sky(parent) {
     s.vertexShader = s.vertexShader.replace(
       '#include <project_vertex>',
       `
-      vec4 mvPosition = vec4(mat3(viewMatrix) * position, 1.);
+      vec4 mvPosition = vec4(mat3(modelViewMatrix) * position, 1.);
       gl_Position = (projectionMatrix * mvPosition).xyww;
     `,
     )
@@ -267,8 +267,13 @@ function quad(parent) {
     for (const x of [-4.6, -16, -27.5]) mesh(parent, g, hedge, x, 0.72, z)
   }
 }
-export function outside(scene, breeze) {
+export function outside(scene, breeze, plan) {
   const parent = group(scene, -6.1, 0, 0)
+  if (plan) {
+    parent.position.set(plan.width / 2, 0, plan.windowZ)
+    parent.rotation.y = plan.courtyardYaw
+    parent.translateZ(-1.83)
+  }
   parent.name = 'Campus'
   sky(parent)
   lawn(parent)

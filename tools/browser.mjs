@@ -1,12 +1,26 @@
-// Use CHROMIUM_PATH if set, a system Chromium on Linux, or the browser
-// installed with "npx playwright-core install chromium".
 import { existsSync } from 'node:fs'
 import { chromium } from 'playwright-core'
 
 export function launchBrowser(args = []) {
   const executablePath =
-    process.env.CHROMIUM_PATH || ['/usr/bin/chromium', '/usr/bin/chromium-browser'].find(existsSync)
+    process.env.CHROMIUM_PATH ||
+    [
+      '/usr/bin/chromium',
+      '/usr/bin/chromium-browser',
+      '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    ].find(existsSync)
   return chromium.launch({ executablePath, args: ['--disable-dev-shm-usage', ...args] })
+}
+
+export async function measurePhoto({ href, src }) {
+  const image = new Image()
+  image.src = href || src
+  await image.decode()
+  const ctx = document.createElement('canvas').getContext('2d')
+  const { width, height } = image
+  ctx.drawImage(image, width * 0.2, height * 0.23, width * 0.6, height * 0.32, 0, 0, 32, 32)
+  const pixels = ctx.getImageData(0, 0, 32, 32).data.filter((_, i) => i % 4 === 1)
+  return { width, height, range: Math.max(...pixels) - Math.min(...pixels) }
 }
 
 export async function openScene(page, url, { navigationTimeout = 90000, readyTimeout = 90000 } = {}) {
