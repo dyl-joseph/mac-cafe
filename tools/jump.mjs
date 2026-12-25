@@ -71,6 +71,8 @@ try {
   await draw(2)
   const audio = page.locator('#audio')
   await keyboard.press('Tab')
+  assert(await page.getByRole('link', { name: 'Room 190' }).evaluate((a) => document.activeElement === a))
+  await keyboard.press('Tab')
   assert(await audio.evaluate((button) => document.activeElement === button))
   await keyboard.press('Space')
   assert.equal(await audio.getAttribute('aria-pressed'), 'true')

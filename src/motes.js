@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { windowProjection } from './sun.js'
 
 // Micrometre-scale dust is only visible when it scatters light toward the lens.
 // Distribute particles in the shafts, retaining their identities as the camera
@@ -6,17 +7,29 @@ import * as T from 'three'
 export function motes(scene, breeze) {
   let seed = 18891
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+  const { opening, halfWindow, sunSlope, leaves } = scene.userData.shared
   const coords = []
   const phase = []
-  for (let i = 0; i < 6; i++)
-    for (let j = 0; j < 84; j++) {
-      const x = 0.32 + random() * 4.76,
-        y = 0.74 + random() * 1.7,
-        z = 3.66 * i - 9.15 + 1.77 * (random() - 0.5)
-      if (y - 0.42 * x < 0.12) continue
-      coords.push(x - 6.1, y - 0.42 * x, z + 0.52 * x)
+  if (opening) {
+    const { x: cx, y: back, z: sill, w: top } = opening.value
+    const slope = sunSlope.value
+    for (let i = 0; i < 84; i++) {
+      const depth = 0.2 + random() * 3.8
+      const h = sill + random() * (top - sill) - depth * slope.y
+      if (h < 0.12) continue
+      coords.push(cx + (random() - 0.5) * halfWindow.value * 2 - depth * slope.x, h, back + depth)
       phase.push(random() * 6.28, random())
     }
+  } else
+    for (let i = 0; i < 6; i++)
+      for (let j = 0; j < 84; j++) {
+        const x = 0.32 + random() * 4.76,
+          y = 0.74 + random() * 1.7,
+          z = 3.66 * i - 9.15 + 1.77 * (random() - 0.5)
+        if (y - 0.42 * x < 0.12) continue
+        coords.push(x - 6.1, y - 0.42 * x, z + 0.52 * x)
+        phase.push(random() * 6.28, random())
+      }
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.Float32BufferAttribute(coords, 3))
   g.setAttribute('phase', new T.Float32BufferAttribute(phase, 2))
@@ -26,8 +39,12 @@ export function motes(scene, breeze) {
     transparent: true,
     blending: T.AdditiveBlending,
     depthWrite: false,
-    uniforms: { clock, pixels, leaves: scene.userData.shared.leaves },
+    uniforms: { clock, pixels, leaves, opening, halfWindow, sunSlope },
+    defines: opening ? { DORM: 1 } : {},
     vertexShader: `
+    #ifdef DORM
+    ${windowProjection}
+    #endif
     uniform sampler2D leaves;
     uniform float clock,pixels;
     attribute vec2 phase;
@@ -36,11 +53,18 @@ export function motes(scene, breeze) {
       vec3 q=position;
       float f=phase.x+clock*(.29+phase.y*.35);
       q+=vec3(.081*sin(f*1.37),.064*cos(f),.121*sin(f*.92));
+      #ifdef DORM
+      vec2 hit=windowHit(q);
+      float transmission=textureLod(leaves,canopyUV(hit),1.).r;
+      float through=smoothstep(.0,.08,windowEdge(hit));
+      float align=max(0.,dot(normalize(q-cameraPosition),normalize(vec3(sunSlope,-1.))));
+      #else
       vec2 yz=q.yz+vec2(.42,-.52)*(q.x+6.1);
       float transmission=textureLod(leaves,vec2(yz.y/24.+.5,yz.x*.25),1.).r;
       float off=abs(mod(yz.y,3.66)-1.83);
       float through=(1.-smoothstep(.82,.91,off))*(1.-smoothstep(2.29,2.47,yz.x));
       float align=max(0.,dot(normalize(q-cameraPosition),normalize(vec3(-1.,.42,-.52))));
+      #endif
       vec4 mv=viewMatrix*vec4(q,1.);
       float d=max(.02,-mv.z);
       strength=(.015+.39*pow(align,5.))*through*transmission*smoothstep(.21,.66,d);

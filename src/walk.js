@@ -70,7 +70,8 @@ export function travel(state, walls, dx, dz, field, headY) {
   return field?.contact(state.x, state.z, state.feet, state.vy === null, headY)
 }
 
-export function walk(camera, canvas, walls, wake = () => {}, support, interact) {
+export function walk(camera, canvas, walls, wake = () => {}, support, navigation = {}) {
+  const { start = spawn, ceiling = ceilingHeight, carpet = isCarpet, interact } = navigation
   const field = support && terrain(support)
   const step = audio($('audio'))
   const pressed = new Set(),
@@ -105,7 +106,7 @@ export function walk(camera, canvas, walls, wake = () => {}, support, interact) 
     $('hud').inert = hidden
   }
   function placeAtSpawn() {
-    const [x, y, z, a, b, c] = spawn
+    const [x, y, z, a, b, c] = start
     Object.assign(state, { x, z, feet: floorHeight(x, z), vy: null, seat: null })
     document.body.classList.remove('seated')
     camera.position.set(x, y + state.feet, z)
@@ -114,18 +115,18 @@ export function walk(camera, canvas, walls, wake = () => {}, support, interact) 
     yaw = tyaw = camera.rotation.y
     pitch = tpitch = camera.rotation.x
     offset = 0
-    roof = ceilingHeight
+    roof = ceiling
     lean = velX = velZ = stride = sway = 0
     active = false
     if (!locked()) setMoving(false)
   }
   placeAtSpawn()
   function eyeHeight(bob = 0) {
-    return Math.min(roof - headroom, spawn[1] + state.feet + offset + bob)
+    return Math.min(roof - headroom, start[1] + state.feet + offset + bob)
   }
   function crouch() {
-    if (state.seat) return state.seat.eye - state.feet - spawn[1]
-    return Math.min(0, (roof - headroom - state.feet - spawn[1] - 0.28) / 2)
+    if (state.seat) return state.seat.eye - state.feet - start[1]
+    return Math.min(0, (roof - headroom - state.feet - start[1] - 0.28) / 2)
   }
   function clear(x, z, feet, restoring = false) {
     if (
@@ -134,7 +135,7 @@ export function walk(camera, canvas, walls, wake = () => {}, support, interact) 
       z < bounds.back ||
       z > bounds.front ||
       feet < floorHeight(x, z) ||
-      feet > ceilingHeight - minHeight
+      feet > ceiling - minHeight
     )
       return false
     for (const [x0, z0, x1, z1, permanent] of walls) {
@@ -157,9 +158,9 @@ export function walk(camera, canvas, walls, wake = () => {}, support, interact) 
     document.body.classList.toggle('seated', !!seat)
     yaw = tyaw = view.yaw
     pitch = tpitch = view.pitch
-    roof = surface?.roof ?? ceilingHeight
+    roof = surface?.roof ?? ceiling
     lean = velX = velZ = stride = sway = 0
-    offset = ease && !reduced ? clamp(camera.position.y - feet - spawn[1], -0.38, 0) : crouch()
+    offset = ease && !reduced ? clamp(camera.position.y - feet - start[1], -0.38, 0) : crouch()
     camera.position.set(x, eyeHeight(), z)
     camera.rotation.set(pitch, yaw, 0, 'YXZ')
     camera.updateMatrixWorld()
@@ -366,7 +367,7 @@ export function walk(camera, canvas, walls, wake = () => {}, support, interact) 
         Math.abs(tyaw - yaw) + Math.abs(tpitch - pitch) > 0.00005
       const moving = lateral || forward || turning || state.vy !== null
       if (moving && !active) {
-        if (document.activeElement?.matches('nav button, nav select')) document.activeElement.blur()
+        if (nav.contains(document.activeElement)) document.activeElement.blur()
         setMoving(true)
         active = true
       } else if (!moving && !locked() && !pointer && active) {
@@ -408,7 +409,7 @@ export function walk(camera, canvas, walls, wake = () => {}, support, interact) 
         const surface = travel(state, walls, velX * d, velZ * d, field, eyeHeight() + headroom)
         const dist = Math.hypot(state.x - x, state.z - z)
         const ground = surface?.ground ?? floorHeight(state.x, state.z)
-        roof = surface?.roof ?? ceilingHeight
+        roof = surface?.roof ?? ceiling
         let footfall = false
         const stepDown = state.feet === floorHeight(x, z) ? 0.14 : 0.06
         if (state.vy === null && state.feet - ground > stepDown) state.vy = 0
@@ -436,7 +437,7 @@ export function walk(camera, canvas, walls, wake = () => {}, support, interact) 
         offset = damp(offset, target, 15, d)
         if (Math.abs(offset - target) < 0.00001) offset = target
         dirty = offset !== target
-        if (footfall) step(ground > 0 || !isCarpet(state.x, state.z), !!running)
+        if (footfall) step(ground > 0 || !carpet(state.x, state.z), !!running)
         sway = damp(sway, state.vy === null ? dist / d / 2.05 : 0, 11, d)
         const targetLean = clamp((tyaw - yaw) * 0.11 - lateral * 0.019, -0.055, 0.055)
         lean = damp(lean, targetLean, 9, d)

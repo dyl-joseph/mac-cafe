@@ -32,14 +32,7 @@ function worn(name, bumpScale, albedo) {
   return m
 }
 
-const paint = worn('columns', 0.00147, [0.093, 0.205, 0.278])
-const timber = worn('timber', 0.00112, [0.287, 0.121, 0.046])
-const vinyl = mat(0xf2d5a3, 0.76, 0, {
-  map: tex('post-base.webp'),
-  bumpMap: tex('post-base.webp', 1, 1, false),
-  bumpScale: 0.00061,
-})
-paint.userData.finish = vinyl.userData.finish = 'wall'
+let paint, timber, vinyl
 
 function wrap(g, map) {
   const uv = g.attributes.uv
@@ -55,6 +48,13 @@ function wrap(g, map) {
 }
 
 export function column(p, index) {
+  paint ??= worn('columns', 0.00147, [0.093, 0.205, 0.278])
+  vinyl ??= mat(0xf2d5a3, 0.76, 0, {
+    map: tex('post-base.webp'),
+    bumpMap: tex('post-base.webp', 1, 1, false),
+    bumpScale: 0.00061,
+  })
+  paint.userData.finish = vinyl.userData.finish = 'wall'
   const order = [1, 3, 1, 3, 0, 2]
   const uv = (side, u, v) => [(u + order[side]) / 4, (4 - index + v) / 5]
   const upper = easedBox(0.53, 1.993, 0.53, 0.006)
@@ -66,6 +66,7 @@ export function column(p, index) {
 }
 
 export function board(p, x, y, z, w, h, d, index) {
+  timber ??= worn('timber', 0.00112, [0.287, 0.121, 0.046])
   const g = easedBox(w, h, d, 0.005)
   const bands = [1, 2, 3, 5, 0, 2]
   wrap(g, (side, u, v) => {

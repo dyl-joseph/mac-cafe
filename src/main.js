@@ -5,6 +5,7 @@ import { motes } from './motes.js'
 import { contactShadows } from './contact.js'
 import { meter } from './meter.js'
 import { loadRoom } from './room.js'
+import { loadDorm } from './dorm/room190.js'
 import { light, shootProbe } from './light.js'
 import { outside } from './outside.js'
 import { lens } from './lens.js'
@@ -20,8 +21,10 @@ if (import.meta.env.MODE === 'vercel') inject()
 
 async function init() {
   const search = new URLSearchParams(location.search)
+  const dorm = document.body.classList.contains('dorm')
   const test = search.has('test'),
     bake = full && search.has('probe')
+  if (window.macAssets) document.getElementById('destination').hidden = true
   const renderer = new T.WebGLRenderer({
     powerPreference: 'low-power',
     preserveDrawingBuffer: test,
@@ -41,33 +44,36 @@ async function init() {
     console.warn('Unable to load scene texture', path.slice(0, 100))
   const loaded = new Promise((r) => (T.DefaultLoadingManager.onLoad = r))
   T.DefaultLoadingManager.itemStart('room')
-  const model = await loadRoom(canvas)
+  const model = dorm ? loadDorm() : await loadRoom(canvas)
   scene.add(model.room)
   const breeze = !software && !test && !bake && !matchMedia('(prefers-reduced-motion: reduce)').matches
-  const yard = outside(scene, breeze)
+  const yard = outside(scene, breeze, model.plan)
   let ready = false,
     pending = 0,
     last = 0,
     next = 0
   let visit
-  const controls = walk(camera, canvas, model.walls, wake, model.support, (e) => visit?.interact(e))
+  const controls = walk(camera, canvas, model.walls, wake, model.support, {
+    ...model.navigation,
+    interact: (e) => visit?.interact(e),
+  })
   const lighting = light(renderer, scene, model, bake)
   T.DefaultLoadingManager.itemEnd('room')
   await Promise.all([lighting, loaded])
   delete window.macAssets
   if (bake) {
-    shootProbe(renderer, scene)
+    shootProbe(renderer, scene, model.plan)
     window.ready = true
     return
   }
 
-  const targets = places(model.walls)
-  addYearbooks(model)
+  const targets = dorm ? null : places(model.walls)
+  if (targets) addYearbooks(model)
   camera.layers.enable(1)
   scene.add(contactShadows(model.patches))
   motes(scene, breeze)
-  const post = lens(renderer, camera, meter(renderer), software)
-  const mirrors = reflections(scene, model.room, yard, renderer)
+  const post = lens(renderer, camera, meter(renderer), software, scene.userData.shared)
+  const mirrors = reflections(scene, model, yard, renderer)
   const output = !test && !software ? display(gl, still) : null
   let settings, cleanup
   let firstFrame = true
@@ -219,7 +225,7 @@ async function init() {
       if (test) window.pose = pose
       else {
         ready = true
-        visit = visits({ controls, camera, canvas, targets, capture })
+        if (targets) visit = visits({ controls, camera, canvas, targets, capture })
         wake()
       }
     }),

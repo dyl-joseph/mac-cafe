@@ -4,7 +4,7 @@ Walk through the TAMS student lounge in McConnell Hall. The carpet and the wood 
 
 [Open the walkthrough](https://mac-cafe-tams.dyl-joseph.chatgpt.site). This independent Three.js reconstruction combines [campus tours and event photos](#reference-photographs). The furniture placement, room dimensions, sunlight and view outside are estimates.
 
-[Run locally](#run-locally) · [Controls](#controls) · [Photos](#photos-and-seat-links) · [Yearbooks](#tams-yearbooks) · [Views of the room](#views-of-the-room) · [Rebuild lighting](#rebuilding-the-lighting)
+[Run locally](#run-locally) · [Room 190](#room-190) · [Controls](#controls) · [Photos](#photos-and-seat-links) · [Yearbooks](#tams-yearbooks) · [Views of the room](#views-of-the-room) · [Rebuild lighting](#rebuilding-the-lighting)
 
 ## Run locally
 
@@ -23,6 +23,35 @@ npm run dev
 Open [localhost:5174](http://localhost:5174/). Keep that terminal running. Click in the room, use WASD to walk and press Space to jump. Refresh after editing a module. Hot reload is off to avoid interrupting lighting exports. The dev server requires port 5174 because the inspection and baking tools connect to it.
 
 ![Browser walkthrough of the lounge](docs/Walkthrough.jpg)
+
+## Room 190
+
+Choose **Room 190** in the café toolbar or open [the dorm](http://localhost:5174/?room=190). The first view faces the window. Turn around for the vanity and private bath. Use the [same controls](#controls) in both rooms. The hall door and cabinets stay closed.
+
+![The two lofts, desks and chairs from the entry to Room 190](docs/Room-190.jpg)
+
+The [TAMS room lookup](https://tams.unt.edu/studentlife/mcconnell-hall/room_info_new.html) assigns 190 to [plan C1](https://tams.unt.edu/sites/default/files/studentlife/rooms/c1.gif). The bedroom measures 10′9″ × 13′11″. The plan labels a 5′5″ square bath, a 2′2″ × 5′9″ sink counter and two 4′8″ closets flanking a 3′11″ drawer bay.
+
+The [TAMS loft guide](https://tams.unt.edu/studentlife/mcconnell-hall/beds.html) gives a 37½″ frame width and an approximately 80″ mattress length. Both lofts use the 58″ clearance in the guide’s high-bed example. The [TAMS loft tour](https://www.youtube.com/watch?v=wuUguXNL3NE) and [TAMS Cribs](https://www.youtube.com/watch?v=fLNmWJ-Hyps) informed the furniture and finishes. This is one possible layout. The model treats the 44″ × 6″ window label as the opening width and recess depth. Estimates include the 8′6″ ceiling, the 7′8″ window head, the 34″ passage, the closet inset, the bathroom fixture positions and most furniture sizes. The extra 30″ × 19″ table, decoration and view outside are illustrative.
+
+### Reuse the dorm furniture
+
+Run `npm run dorm` with [Chromium available](#browser-checks) to export the tour and models to `release/`. The command starts a temporary local server, loads the exported models, checks their dimensions and closes the server. Use `npm run dorm -- --check` to also walk the room’s routes, visit both scenes and test movement and reset offline.
+
+| File | Contents |
+| --- | --- |
+| `Room-190.html` | Self-contained walkthrough. Open the file directly in a WebGL 2 browser. |
+| `Room-190.glb` | Furnished room with an entry camera. Hide the bedroom and entry ceiling groups for an overhead view. |
+| `Dorm-Furniture.glb` | Separate desk, chair, dresser and worktable groups, plus beds at 18½″, 35″ and 58″. The middle height is an example. |
+| `furniture/*.glb` | Seven individual models with their origins on the floor. Each bed has a separate steel frame and mattress. |
+
+One scene unit is one meter. The Y axis points up. The bedroom starts at the left corner by the entry and extends toward the window along negative Z.
+
+The [bed builder](src/dorm/bed.js) measures clearance from the floor to the bottom rail. Call `bed()` for a bare mattress or `bed(58 * inch, 0x96af9a, { linens: true })` for the dressed window loft. The [other furniture](src/dorm/furniture.js), [C1 dimensions](src/dorm/plan.js) and [placements](src/dorm/room190.js) are independent. Move the desk and dresser before lowering a loft, then [rebuild the room lighting](#rebuilding-the-lighting).
+
+The walkthrough shares the café’s sun color, elevation, sky and exposure. The 80° turn of the courtyard and sun is an artistic choice that brings light across the desks. The room uses three passes of bounced light and separate reflections for the bedroom and entry.
+
+The GLBs include textured materials and normal maps for surface detail. Use your viewer’s lights for these files. Open the HTML walkthrough for the golden-hour light, moving foliage, live mirror and surface wear.
 
 ## Build and share
 
@@ -148,7 +177,7 @@ Use [full quality](http://localhost:5174/?test&full) to exercise the full mesh a
 
 ### Browser checks
 
-The optional browser tools use Playwright Core. They accept a `CHROMIUM_PATH` environment variable, detect Chromium in standard Linux locations, and otherwise use a Playwright installation. On a computer without system Chromium, install it once with `npx playwright-core install chromium`. Use Chromium 140 or newer for exporting geometry and probes.
+The optional browser tools use Playwright Core. They accept a `CHROMIUM_PATH` environment variable, detect system Chromium on Linux or Google Chrome on macOS, and otherwise use a Playwright installation. On a computer without system Chromium, install it once with `npx playwright-core install chromium`. Use Chromium 140 or newer for exporting geometry and probes.
 
 Run these from a second terminal at the project root while `npm run dev` is active.
 
@@ -168,11 +197,11 @@ The display test checks both 4K scaling arrangements, a scale change at constant
 
 In a hardware-accelerated Chromium browser with WebGPU, run `npm run test:hdr`. It emulates the display capability and reads back the actual floating-point output. It checks that highlights exceed reference white, survive resizing and WebGL recovery, and fall back to standard output when HDR or WebGPU becomes unavailable. Checking physical brightness and color still requires an HDR display.
 
-If the loading screen stays up, check the first console error and the requests for `room.bin` and `probe.bin`. Source mode reads `gi.bin` instead of the packed room. Serve the app from the site root to resolve absolute asset paths. A mesh mismatch generally means the geometry and baked files are from different revisions.
+If the loading screen stays up, check the first console error. Room 190 loads `room190-gi.bin` and `room190-probe.bin`. The café loads `room.bin` and `probe.bin`, with `gi.bin` in place of the packed room in source mode. Serve the app from the site root to resolve absolute asset paths. A mesh mismatch generally means the geometry and baked files are from different revisions.
 
 ## Rebuilding the lighting
 
-Only do this when changing static geometry, material batching or baked lighting. A new bake overwrites `public/gi.bin`, `public/probe.bin` and `public/room.bin`. Geometry order controls the lighting lookup, so moving furniture can require a new bake even if the vertex count stays the same.
+Rebuild the affected scene after moving furniture or changing geometry, material batches or baked lighting. Geometry order controls the lighting lookup, so moving a piece can require a fresh bake even when the vertex count stays the same.
 
 On Apple silicon, use the Xcode Command Line Tools and install the native dependencies with `brew install embree libomp`. The bake script reads their Homebrew prefixes. You can also set `EMBREE_ROOT` and `LIBOMP_ROOT` to installations with `include/` and `lib/` directories.
 
@@ -186,7 +215,9 @@ source .venv/bin/activate
 python3 -m pip install -r tools/requirements.txt
 ```
 
-With the dev server active, run `npm run bake` in the terminal with the virtual environment activated. It runs the following steps in order. For a partial rebuild, run the individual commands you need.
+For **Room 190**, run `npm run bake:dorm` with the environment active. The command starts a temporary local server and updates only `public/room190-gi.bin` and `public/room190-probe.bin` in the public directory. It defaults to 1,536 samples per vertex per pass. Use `npm run bake:dorm -- 3072` for the quality of the checked-in lighting. Then run `npm run dorm -- --check` to refresh the offline tour and models.
+
+For **Mac Café**, start the dev server and run `npm run bake` with the environment active. This replaces `public/gi.bin`, `public/probe.bin` and `public/room.bin`. For a partial rebuild, run the individual commands you need.
 
 ```sh
 node tools/export.mjs
