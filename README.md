@@ -244,7 +244,9 @@ The exporter writes geometry and light panel positions, sizes and strengths to `
 
 For repeated runs in the same checkout, use `BAKE_CACHE=1 npm run bake` or `BAKE_CACHE=1 bash tools/bake.sh 32` for a preview. The first run saves a local fingerprint. Later runs still compile the solver. They reuse `tools/gi.bin` only when its bytes, the exported scene, the decoded canopy mask, the solver binary, the arguments and the thread count match. The full command still exports the scene, checks corners, rebuilds the probe and packs the room.
 
-Omit `BAKE_CACHE` to force a fresh solve. After changing native runtime libraries, remove `tools/gi.bin.sha256` before enabling reuse again. Run one bake at a time per checkout. To check reuse and invalidation in a temporary directory, run `python3 tools/test-bake.py` with the native dependencies and Python environment above.
+With caching enabled, the solver also saves its progress after each of the first two passes. If the bake stops, repeat the same command in the same checkout. A matching checkpoint skips the completed passes. A successful solve removes the checkpoint. Allow up to 36 bytes per vertex in temporary disk space while the solver replaces the previous checkpoint.
+
+Omit `BAKE_CACHE` to force a fresh solve. After changing native runtime libraries, remove `tools/gi.bin.sha256` and `tools/bake.checkpoint` before enabling reuse again. Run one bake at a time per checkout. To check reuse and invalidation in a temporary directory, run `python3 tools/test-bake.py` with the native dependencies and Python environment above.
 
 The corner check looks for daylight leaking through ceiling joints. The last two steps filter the HDR room probe and pack geometry, landing heights, contact shadows and materials. After a topology change, run the tests and inspect the room. The test suite compares the source vertex count in the packed header with the length of the lighting file. Individual light samples can differ across compilers and GPUs.
 

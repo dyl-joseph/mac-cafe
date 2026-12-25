@@ -7,6 +7,11 @@
 #include <algorithm>
 #include <cstring>
 #include <omp.h>
+#include <fstream>
+#include <functional>
+#include <string_view>
+#include <cstdlib>
+#include <string>
 using namespace std;
 struct V{
  float x,y,z;
@@ -18,6 +23,47 @@ struct V{
  V cross(V b)const{return {y*b.z-z*b.y,z*b.x-x*b.z,x*b.y-y*b.x};}
  V unit()const{return *this*(1.f/sqrtf(max(1.e-16f,dot(*this))));}
 };
+struct Checkpoint {
+ static constexpr auto path="tools/bake.checkpoint";
+ static constexpr auto temp="tools/bake.checkpoint.tmp";
+ string key;
+ vector<V>& energy;
+ vector<V>& bounce;
+
+ static size_t checksum(const vector<V>& values){
+  return hash<string_view>{}({reinterpret_cast<const char*>(values.data()),values.size()*sizeof(V)});
+ }
+ int load(){
+  if(key.empty())return 0;
+  ifstream in(path,ios::binary);
+  int next;
+  size_t stamp,total,last;
+  if(!(in>>next>>stamp>>total>>last)||in.get()!='\n'||next<1||next>2||
+     stamp!=hash<string>{}(key+to_string(next)))return 0;
+  const auto bytes=energy.size()*sizeof(V);
+  in.read(reinterpret_cast<char*>(energy.data()),bytes);
+  if(next==2)in.read(reinterpret_cast<char*>(bounce.data()),bytes);
+  if(!in||in.peek()!=EOF||total!=checksum(energy)||last!=(next==2?checksum(bounce):0)){
+   fill(energy.begin(),energy.end(),V{});
+   return 0;
+  }
+  if(next==1)bounce=energy;
+  fprintf(stderr,"Resuming lighting at pass %d of 3\n",next+1);
+  return next;
+ }
+ void save(int next){
+  if(key.empty()||next==3)return;
+  ofstream out(temp,ios::binary);
+  out<<next<<' '<<hash<string>{}(key+to_string(next))<<' '
+     <<checksum(energy)<<' '<<(next==2?checksum(bounce):0)<<'\n';
+  const auto bytes=energy.size()*sizeof(V);
+  out.write(reinterpret_cast<const char*>(energy.data()),bytes);
+  if(next==2)out.write(reinterpret_cast<const char*>(bounce.data()),bytes);
+  out.close();
+  if(!out||rename(temp,path))fprintf(stderr,"Could not save lighting checkpoint\n");
+ }
+};
+
 struct Vert{V p,n,c;};
 struct Tri{unsigned a,b,c;};
 struct Lamp{V p;float width,depth,area;};
@@ -115,9 +161,13 @@ int main(int argc,char** argv){
   seq[i]={r*cosf(ang),r*sinf(ang),sqrtf(1-r*r)};
  }
  double t0=omp_get_wtime();
+ const char* key=getenv("MAC_CAFE_BAKE_KEY");
+ Checkpoint checkpoint{key?key:"",energy,old};
+ const int start=checkpoint.load();
+ const int lightCount=start?0:static_cast<int>(N);
  // Direct irradiance from the ceiling diffusers. Kept separate from sunlight.
  #pragma omp parallel for schedule(dynamic,256)
- for(int i=0;i<(int)N;i++){
+ for(int i=0;i<lightCount;i++){
   auto [p,n,c]=v[i];p=emittedFrom(p,n); float power=0;
   for(auto l:lamps){
    // Integrate the rectangular area of each ceiling panel. A staggered grid
@@ -136,8 +186,8 @@ int main(int argc,char** argv){
   }
   energy[i]=V{.96f,.985f,1.f}*(power*1.02f);
  }
- fprintf(stderr,"lights %.2f\n",omp_get_wtime()-t0);
- for(int pass=0;pass<3;pass++){
+ if(!start)fprintf(stderr,"lights %.2f\n",omp_get_wtime()-t0);
+ for(int pass=start;pass<3;pass++){
   #pragma omp parallel for schedule(dynamic,64)
   for(int i=0;i<(int)N;i++){
    auto [p,n,c]=v[i]; p=emittedFrom(p,n);
@@ -186,6 +236,7 @@ int main(int argc,char** argv){
    energy[i]=dorm&&!pass?work[i]:energy[i]+work[i];
    old[i]=pass?work[i]:energy[i];
   }
+  checkpoint.save(pass+1);
   fprintf(stderr,"pass %d %.2f\n",pass,omp_get_wtime()-t0);
  }
  auto out=fopen(dorm?"tools/dorm-gi.bin":"tools/gi.bin","wb");

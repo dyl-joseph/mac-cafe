@@ -21,3 +21,5 @@ Thumbs.db
 .venv/
 __pycache__/
 .vercel/
+tools/bake.checkpoint
+tools/bake.checkpoint.tmp
