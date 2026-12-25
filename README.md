@@ -178,7 +178,9 @@ The optional generators run from the project root in the same Python environment
 - `python3 tools/wear.py` generates the blue paint, lower column wrap and timber maps from the oak source, the existing weave and a fixed random seed. Run it after changing the weave.
 - `tools/assets/` contains the original CC0 oak and laminate floor maps. The processed floor and exterior textures are included as assets. Their original one-off processing scripts are unavailable. The runtime and lighting tools read the processed assets directly.
 
-After editing a texture listed in [textureSizes.js](src/textureSizes.js), run `npm run textures:compact` with `cwebp` installed. Version 1.6.0 generated the checked-in files. For changes to material parameters, UVs or canvas artwork, rebuild the probe and run `npm run pack` with the dev server active.
+To rebuild only the textures you edited, pass their names from [textureSizes.js](src/textureSizes.js) relative to `public/`. For example, run `npm run textures:compact -- oak.jpg outside/lawn.jpg`. Run `npm run textures:compact` without names to rebuild all compact textures. Both commands require `cwebp`. Version 1.6.0 generated the checked-in files.
+
+For changes to material parameters, UVs or canvas artwork, rebuild the probe and run `npm run pack` with the dev server active.
 
 ## Scale and modeling
 
