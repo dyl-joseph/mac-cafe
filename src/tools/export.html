@@ -5,10 +5,7 @@ import {loadFonts} from '/font.js'
 await loadFonts(true)
 const {room,count,tri,lamps}=interior()
 await window.stats(room.children.map(o=>[o.userData.start,o.geometry.index.count,o.geometry.attributes.position.count]))
-const data=new ArrayBuffer(8+count*36+tri*12+4+lamps.length*24)
-const f=new Float32Array(data), u=new Uint32Array(data)
-u[0]=count;u[1]=tri
-let v=2,t=2+9*count
+const vertices=[],indices=[]
 for(const o of room.children){
  const {index,attributes:a}=o.geometry,m=o.material
  let albedo=m.userData.albedo||m.color.toArray().map(x=>x*(m.map?.78:1))
@@ -16,14 +13,20 @@ for(const o of room.children){
  if(m.map&&m.map.isDataTexture)albedo=m.color.toArray().map(x=>x*.81)
  if(m.metalness>.3)albedo=albedo.map(x=>x*.43)
  if(!o.castShadow)albedo=[-1,0,0]
+ const f=new Float32Array(a.position.count*9)
  for(let i=0;i<a.position.count;i++){
+  const v=i*9
   f.set(a.position.array.subarray(3*i,3*i+3),v)
   f.set(a.normal.array.subarray(3*i,3*i+3),v+3)
-  f.set(albedo,v+6);v+=9
+  f.set(albedo,v+6)
  }
- for(let i of index.array)u[t++]=i+o.userData.start
+ vertices.push(new Blob([f]))
+ const faces=new Uint32Array(index.count)
+ for(let i=0;i<index.count;i++)faces[i]=index.array[i]+o.userData.start
+ indices.push(new Blob([faces]))
 }
-u[t++]=lamps.length
-f.set(lamps.flat(),t)
-window.download(new Blob([data]))
+window.download(new Blob([
+ new Uint32Array([count,tri]), ...vertices, ...indices,
+ new Uint32Array([lamps.length]), new Float32Array(lamps.flat())
+]))
 </script>
