@@ -1,5 +1,5 @@
 import { strict as assert } from 'node:assert'
-import { launchBrowser, measurePhoto } from './browser.mjs'
+import { launchBrowser, measurePhoto, openScene } from './browser.mjs'
 
 const browser = await launchBrowser()
 try {
@@ -69,9 +69,8 @@ try {
   }
   if (process.env.OFFLINE) {
     await page.context().setOffline(true)
-    await page.goto(new URL('../release/Mac-Cafe.html', import.meta.url).href, { timeout: 90000 })
-  } else await page.goto(process.env.URL || 'http://localhost:5174/', { timeout: 90000 })
-  await page.waitForFunction(() => window.ready, null, { timeout: 90000 })
+    await openScene(page, new URL('../release/Mac-Cafe.html', import.meta.url).href)
+  } else await openScene(page, process.env.URL || 'http://localhost:5174/')
   assert.deepEqual(errors, [])
   await wait(() => window.highlights.length === 1)
   await page.evaluate(() => {

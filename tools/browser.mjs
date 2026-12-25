@@ -22,3 +22,24 @@ export async function measurePhoto({ href, src }) {
   const pixels = ctx.getImageData(0, 0, 32, 32).data.filter((_, i) => i % 4 === 1)
   return { width, height, range: Math.max(...pixels) - Math.min(...pixels) }
 }
+
+export async function openScene(page, url, { navigationTimeout = 90000, readyTimeout = 90000 } = {}) {
+  await page.addInitScript(() => {
+    window.addEventListener(
+      'error',
+      ({ target }) => {
+        if (target instanceof HTMLScriptElement && target.type === 'module') window.failedModule = target.src
+      },
+      true,
+    )
+  })
+  await page.goto(url, { timeout: navigationTimeout })
+  await page.waitForFunction(
+    () => {
+      if (window.failedModule) throw Error('Failed to load scene module ' + window.failedModule)
+      return window.ready
+    },
+    null,
+    { timeout: readyTimeout },
+  )
+}

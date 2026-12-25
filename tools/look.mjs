@@ -1,4 +1,4 @@
-import { launchBrowser } from './browser.mjs'
+import { launchBrowser, openScene } from './browser.mjs'
 import fs from 'node:fs'
 import { gzipSync } from 'node:zlib'
 fs.mkdirSync('research', { recursive: true })
@@ -13,10 +13,11 @@ try {
   p.on('console', (msg) => console.log(Date.now() - start, msg.text().slice(0, 1500)))
   p.on('pageerror', (e) => console.log(e.stack))
   const probe = process.argv[2] === 'probe'
-  await p.goto(
+  await openScene(
+    p,
     'http://localhost:5174/?test' + (process.env.FULL ? '&full' : '') + (probe ? '&probe' : ''),
+    { navigationTimeout: 30000, readyTimeout: 180000 },
   )
-  await p.waitForFunction(() => window.ready, true, { timeout: 180000 })
   if (probe)
     fs.writeFileSync(
       'public/probe.bin',

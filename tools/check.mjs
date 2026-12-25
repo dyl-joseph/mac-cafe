@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import assert from 'node:assert/strict'
 const output = process.env.SHOTS || 'research'
 fs.mkdirSync(output, { recursive: true })
-import { launchBrowser } from './browser.mjs'
+import { launchBrowser, openScene } from './browser.mjs'
 const browser = await launchBrowser(['--enable-unsafe-swiftshader'])
 const page = await browser.newPage({ viewport: { width: 1120, height: 700 } })
 const start = Date.now()
@@ -26,9 +26,8 @@ try {
     page.on('request', (request) => {
       if (/^https?:/.test(request.url())) errors.push('Unexpected network request ' + request.url())
     })
-    await page.goto(new URL('../release/Mac-Cafe.html', import.meta.url).href, { timeout: 90000 })
-  } else await page.goto(process.env.URL || 'http://localhost:5174/', { timeout: 90000 })
-  await page.waitForFunction(() => window.ready, true, { timeout: 90000 })
+    await openScene(page, new URL('../release/Mac-Cafe.html', import.meta.url).href)
+  } else await openScene(page, process.env.URL || 'http://localhost:5174/')
   console.log(ts(), 'ready')
   await page.waitForTimeout(700)
   assert.doesNotMatch(await page.locator('body').innerText(), /\bREC\b/)
@@ -91,8 +90,7 @@ try {
     isMobile: true,
   })
   if (process.env.OFFLINE) await touch.context().setOffline(true)
-  await touch.goto(page.url())
-  await touch.waitForFunction(() => window.ready, null, { timeout: 90000 })
+  await openScene(touch, page.url(), { navigationTimeout: 30000 })
   for (const [width, height] of [
     [820, 1180],
     [1180, 820],
