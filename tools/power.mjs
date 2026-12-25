@@ -1,5 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { launchBrowser } from './browser.mjs'
+import { devUrl } from './dev.mjs'
 
 const browser = await launchBrowser(['--enable-unsafe-swiftshader'])
 const errors = []
@@ -91,7 +92,7 @@ try {
   if (process.env.OFFLINE) {
     await page.context().setOffline(true)
     await page.goto(new URL('../release/Mac-Cafe.html', import.meta.url).href)
-  } else await page.goto(process.env.URL || 'http://localhost:5174/', { timeout: 90000 })
+  } else await page.goto(process.env.URL || devUrl, { timeout: 90000 })
   const wait = (fn) => page.waitForFunction(fn, null, { polling: 70, timeout: 90000 })
   const read = () =>
     page.evaluate(() => ({

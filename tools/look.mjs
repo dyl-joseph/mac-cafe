@@ -1,4 +1,5 @@
 import { launchBrowser } from './browser.mjs'
+import { devUrl } from './dev.mjs'
 import fs from 'node:fs'
 import { gzipSync } from 'node:zlib'
 fs.mkdirSync('research', { recursive: true })
@@ -14,7 +15,7 @@ try {
   p.on('pageerror', (e) => console.log(e.stack))
   const probe = process.argv[2] === 'probe'
   await p.goto(
-    'http://localhost:5174/?test' + (process.env.FULL ? '&full' : '') + (probe ? '&probe' : ''),
+    devUrl + '?test' + (process.env.FULL ? '&full' : '') + (probe ? '&probe' : ''),
   )
   await p.waitForFunction(() => window.ready, true, { timeout: 180000 })
   if (probe)

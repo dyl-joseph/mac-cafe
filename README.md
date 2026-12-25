@@ -20,7 +20,11 @@ npm test
 npm run dev
 ```
 
-Open [localhost:5174](http://localhost:5174/). Keep that terminal running. Click in the room, use WASD to walk and press Space to jump. Refresh after editing a module. Hot reload is off to avoid interrupting lighting exports. The dev server requires port 5174 because the inspection and baking tools connect to it.
+Open [localhost:5174](http://localhost:5174/). Keep that terminal running. Click in the room, use WASD to walk and press Space to jump. Refresh after editing a module. Hot reload is off to avoid interrupting lighting exports.
+
+When agents work in parallel, give each worktree its own dev server and port. Run `export MAC_CAFE_PORT=5293` in both terminals for that worktree before starting Vite and the tools. Use the address Vite prints. Vite stops if the port is busy.
+
+Reuse the checked-in lighting for changes to controls or menus. For [lighting changes](#rebuilding-the-lighting), run one bake per revision. Use `OMP_NUM_THREADS=2 npm run bake` to limit the solver to two OpenMP threads on a busy machine.
 
 ![Browser walkthrough of the lounge](docs/Walkthrough.jpg)
 

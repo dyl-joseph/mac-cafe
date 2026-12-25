@@ -1,3 +1,4 @@
+import { devUrl } from './dev.mjs'
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
 const output = process.env.SHOTS || 'research'
@@ -27,7 +28,7 @@ try {
       if (/^https?:/.test(request.url())) errors.push('Unexpected network request ' + request.url())
     })
     await page.goto(new URL('../release/Mac-Cafe.html', import.meta.url).href, { timeout: 90000 })
-  } else await page.goto(process.env.URL || 'http://localhost:5174/', { timeout: 90000 })
+  } else await page.goto(process.env.URL || devUrl, { timeout: 90000 })
   await page.waitForFunction(() => window.ready, true, { timeout: 90000 })
   console.log(ts(), 'ready')
   await page.waitForTimeout(700)

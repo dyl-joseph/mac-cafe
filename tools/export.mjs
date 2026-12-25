@@ -1,4 +1,5 @@
 import { launchBrowser } from './browser.mjs'
+import { devUrl } from './dev.mjs'
 import fs from 'node:fs'
 const pack = process.argv.includes('--pack')
 const target = pack ? 'public/room.bin' : 'tools/input.bin'
@@ -20,7 +21,7 @@ try {
     error,
     Promise.all([
       p.waitForEvent('download', { timeout: 90000 }),
-      p.goto('http://localhost:5174/tools/' + (pack ? 'pack.html' : 'export.html') + '?full'),
+      p.goto(devUrl + 'tools/' + (pack ? 'pack.html' : 'export.html') + '?full'),
     ]),
   ])
   await download.saveAs(target + '.tmp')

@@ -1,5 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { launchBrowser } from './browser.mjs'
+import { devUrl } from './dev.mjs'
 
 const browser = await launchBrowser(['--enable-unsafe-swiftshader'])
 const page = await browser.newPage({ viewport: { width: 1141, height: 755 }, deviceScaleFactor: 1.25 })
@@ -42,7 +43,7 @@ async function edges(png) {
 try {
   const link = process.env.OFFLINE
     ? new URL('../release/Mac-Cafe.html', import.meta.url)
-    : new URL(process.env.URL || 'http://localhost:5174/')
+    : new URL(process.env.URL || devUrl)
   if (process.env.OFFLINE) await page.context().setOffline(true)
   link.searchParams.set('quality', 'saver')
   await page.goto(link.href, { timeout: 90000 })
