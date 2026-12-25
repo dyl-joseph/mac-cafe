@@ -11,3 +11,14 @@ export function launchBrowser(args = []) {
     ].find(existsSync)
   return chromium.launch({ executablePath, args: ['--disable-dev-shm-usage', ...args] })
 }
+
+export async function measurePhoto({ href, src }) {
+  const image = new Image()
+  image.src = href || src
+  await image.decode()
+  const ctx = document.createElement('canvas').getContext('2d')
+  const { width, height } = image
+  ctx.drawImage(image, width * 0.2, height * 0.23, width * 0.6, height * 0.32, 0, 0, 32, 32)
+  const pixels = ctx.getImageData(0, 0, 32, 32).data.filter((_, i) => i % 4 === 1)
+  return { width, height, range: Math.max(...pixels) - Math.min(...pixels) }
+}

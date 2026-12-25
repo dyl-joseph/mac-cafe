@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "portable": "npm run build && node tools/portable.mjs",
+    "test:visits": "node tools/visits.mjs",
     "dorm": "npm run build && node tools/portable.mjs --dorm && node tools/dorm.mjs",
     "bake:dorm": "node tools/dorm.mjs --bake",
     "test:paths": "node tools/path.mjs",

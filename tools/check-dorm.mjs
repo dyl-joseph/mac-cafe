@@ -67,9 +67,38 @@ export async function checkDorm(page, origin) {
   const ready = () => page.waitForFunction(() => window.ready)
   await page.goto(origin)
   await ready()
+  for (const [width, height] of [
+    [1280, 720],
+    [568, 320],
+    [390, 844],
+    [320, 568],
+  ]) {
+    await page.setViewportSize({ width, height })
+    const crowded = await page.evaluate(() => {
+      const album = document.getElementById('album')
+      const { hidden } = album
+      album.hidden = false
+      const items = [...document.querySelectorAll('nav :is(a, button), nav .quality, #location')]
+      const boxes = items.map((el) => [el.id || el.className, el.getBoundingClientRect()])
+      album.hidden = hidden
+      return boxes.flatMap(([name, a], i) => [
+        ...(a.left < 0 || a.top < 0 || a.right > innerWidth ? [name + ' leaves the screen'] : []),
+        ...boxes
+          .slice(i + 1)
+          .filter(([, b]) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)
+          .map(([other]) => name + ' overlaps ' + other),
+      ])
+    })
+    assert.deepEqual(crowded, [], `toolbar at ${width} × ${height}`)
+  }
+  await page.setViewportSize({ width: 1280, height: 720 })
   await page.getByRole('link', { name: 'Room 190' }).click()
   await ready()
   assert.equal(await page.locator('h1').textContent(), 'Room 190')
+  assert(await page.locator('#actions').isHidden(), 'café photos and yearbooks do not open in Room 190')
+  await page.keyboard.press('b')
+  await page.keyboard.press('c')
+  assert.equal(await page.locator('dialog[open], .album-card').count(), 0)
   await page.getByRole('link', { name: 'Mac Café' }).click()
   await ready()
   assert.equal(await page.locator('h1').textContent(), 'Mac Café')

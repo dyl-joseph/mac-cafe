@@ -55,6 +55,7 @@ const license = [
   'node_modules/three/LICENSE',
   'node_modules/meshoptimizer/LICENSE.md',
   'public/font/instrumentsans.txt',
+  'public/font/caveat.txt',
   'public/outside/SOURCES.md',
 ]
   .map((p) => read(p, 'utf8'))
