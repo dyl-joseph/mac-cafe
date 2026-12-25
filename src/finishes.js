@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { tex } from './kit.js'
+import { windowProjection } from './sun.js'
 import { shadeDrops, shadeTop } from './shades.js'
 
 // Keep the dirt field independent of the UVs of repeated parts.
@@ -52,6 +53,11 @@ const transmittance = `
 
  uniform sampler2D leaves;
  float canopy(vec3 pt){
+  #ifdef DORM
+  vec2 hit=windowHit(pt);
+  float edge=windowEdge(pt.z<opening.y ? pt.xy : hit);
+  return smoothstep(-.009,.006,edge)*texture2D(leaves,canopyUV(hit)).r;
+  #else
   vec2 yz=pt.yz+vec2(.42,-.52)*(pt.x+6.10);
   float fromCenter=abs(mod(yz.y,3.66)-1.83);
   float win=step(-7.32,yz.y);
@@ -61,12 +67,22 @@ const transmittance = `
   float head=1.-smoothstep(2.75+.18*win,2.79+.18*win,yz.x);
   float light=mix(1.,side*overSill*head,smoothstep(-6.15,-6.09,pt.x));
   return light*texture2D(leaves,vec2(yz.y/24.+.5,yz.x*.25)).r;
+  #endif
  }
 `
 
 // Applied in linear space before evaluating the BRDF. Paint scuffing follows the
 // baseboard and chair rail, foot traffic runs down the center of the carpet.
 const surface = {
+  enamel: `
+  vec3 n = abs(inverseTransformDirection(normal,viewMatrix));
+  vec2 planeUV = n.x > max(n.y,n.z) ? wp.zy : (n.y > n.z ? wp.xz : wp.xy);
+  vec2 grain = texture2D(coat,planeUV*vec2(1.21,.67)).rg - .5;
+  float curve = 1. - max(max(n.x,n.y),n.z);
+  float wear = smoothstep(.04,.24,curve)*smoothstep(-.16,.18,grain.y);
+  diffuseColor.rgb *= 1.+.19*grain.x + .87*wear;
+  roughnessFactor=clamp(roughnessFactor+.21*grain.x-.09*wear,.22,.54);
+  `,
   lacquer: `
   vec2 varnish=texture2D(coat,vMapUv*1.27+wp.xz*.076).rg-.5;
   roughnessFactor=clamp(.045+.91*roughnessFactor+.31*varnish.x+.15*varnish.y,.26,.56);
@@ -92,10 +108,18 @@ const surface = {
   wall: `
   vec3 n=inverseTransformDirection(normal,viewMatrix);
   vec2 axis=vec2(abs(n.x)>.5?wp.z:wp.x,wp.y);
+  #ifdef DORM
+  if(abs(n.y)>.5)axis=wp.xz;
+  #endif
   vec3 paint=texture2D(faults,axis*.59).rgb;
   float foot=1.-smoothstep(.09,.44,wp.y);
   float marks=smoothstep(.65,.83,paint.b);
+  #ifdef DORM
+  float seam=0.;
+  paint=mix(vec3(.866,.55,.5),paint,.54);
+  #else
   float seam=1.-smoothstep(0.,.033,abs(wp.y-1.20));
+  #endif
   float smudge=(1.-smoothstep(.34,.52,paint.g))*(foot+.3*seam+.14);
   diffuseColor.rgb*=clamp(.986+(paint.r-.866)*.86-smudge*.23-.11*seam-.18*foot-marks*.08,.46,1.1);
   roughnessFactor=clamp(roughnessFactor-.07+(paint.g-.55)*.65,.4,.95);
@@ -134,9 +158,14 @@ const surface = {
   diffuseColor.a=clamp(.19+.44*pow(grazing,3.)+.23*(haze.g-.5)+.3*max(0.,haze.b-.7),.11,.66);
  `,
   window: `
-  vec2 windowUV=vec2(wp.z,wp.y)*.57;
-  vec3 dirt=texture2D(faults,windowUV).rgb;
+  #ifdef DORM
+  vec2 windowUV=wp.xy*.57;
+  float edge=.93*abs(wp.x-opening.x)/halfWindow;
+  #else
+  vec2 windowUV=wp.zy*.57;
   float edge=abs(mod(wp.z,3.66)-1.83);
+  #endif
+  vec3 dirt=texture2D(faults,windowUV).rgb;
   float trace=smoothstep(.32,.55,texture2D(faults,windowUV*vec2(2.,.39)).g);
   float stain=(.5+trace)*smoothstep(.60,.93,edge);
   roughnessFactor=.11+.12*stain+.075*dirt.g;
@@ -160,15 +189,24 @@ const finish = {
   vec3 wn=inverseTransformDirection(normal,viewMatrix);
   vec3 eye=normalize(wp-cameraPosition);
   vec3 r=reflect(eye,wn);
+  #ifdef DORM
+  float t=max(.0,wp.z-opening.y)/max(.06,-r.z);
+  vec2 hit=wp.xy+r.xy*t;
+  float side=halfWindow-abs(hit.x-opening.x);
+  float vertical=min(hit.y-opening.z,opening.w-hit.y);
+  float incidence=-r.z;
+  #else
   float t=max(.0,wp.x+6.1)/max(.06,-r.x);
   vec2 hit=wp.zy+r.zy*t;
   int bay=clamp(int(floor((hit.x+10.98)/3.66)),0,5);
   float side=.88-abs(hit.x-(float(bay)*3.66-9.15));
   float sill=bay==0 ? .1 : .72;
   float vertical=min(hit.y-sill,hems[bay]-hit.y);
+  float incidence=-r.x;
+  #endif
   float blur=.022+t*material.roughness*material.roughness*1.53;
   float pane=smoothstep(-blur,blur,side)*smoothstep(-blur,blur,vertical);
-  float sky=pane*smoothstep(.06,.51,-r.x)/(1.+.44*blur*blur);
+  float sky=pane*smoothstep(.06,.51,incidence)/(1.+.44*blur*blur);
   float grazing=1.-clamp(dot(wn,-eye),0.,1.);
   float fresnel=.043+.54*pow(grazing,5.);
   float open=smoothstep(.009,.063,bounce.g);
@@ -179,9 +217,15 @@ const finish = {
   fabric: `
   vec3 wn=inverseTransformDirection(normal,viewMatrix);
   float edge=1.-clamp(dot(normal,geometryViewDir),0.,1.);
+  #ifdef DORM
+  float skylight=max(0.,.55*wn.y-.74*wn.z+.21);
+  float fade=clamp(1.-.09*(wp.z-opening.y),.0,1.);
+  #else
   float skylight=max(0.,.55*wn.y-.74*wn.x+.21);
+  float fade=clamp(.55-.09*wp.x,.0,1.);
+  #endif
   vec3 nap=mix(vec3(.92,.96,1.),diffuseColor.rgb,.47);
-  outgoingLight+=nap*edge*edge*(.27*bounce+.049*skylight*clamp(.55-.09*wp.x,.0,1.));
+  outgoingLight+=nap*edge*edge*(.27*bounce+.049*skylight*fade);
  `,
   glazing: `
   outgoingLight+=reflectedLight.indirectSpecular*(1./diffuseColor.a-1.);
@@ -209,7 +253,12 @@ const finish = {
  `,
   window: `
   vec3 viewRay=normalize(cameraPosition-wp);
-  float back=pow(max(0.,dot(viewRay,normalize(vec3(1.,-.42,.52)))),13.);
+  #ifdef DORM
+  vec3 fromSun=vec3(-sunSlope,1.);
+  #else
+  vec3 fromSun=vec3(1.,-.42,.52);
+  #endif
+  float back=pow(max(0.,dot(viewRay,normalize(fromSun))),13.);
   outgoingLight+=vec3(.83,.64,.39)*back*clamp(.55+trace*.26+dirt.g*.25,0.,1.);
  `,
 }
@@ -219,6 +268,10 @@ export function applySurface(shader, m, shared) {
   const declarations = `uniform float hems[6];uniform sampler2D faults,coat,reflected,stageImage;uniform mat4 mirrorProjection,stageProjection;`
   shader.fragmentShader =
     declarations +
+    (shared.opening
+      ? windowProjection +
+        'uniform vec3 roomExtent, eyePoint, hallExtent, hallPoint;uniform sampler2D hallMap;\n'
+      : '') +
     transmittance +
     shader.fragmentShader
       .replace(

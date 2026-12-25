@@ -5,6 +5,7 @@ import { motes } from './motes.js'
 import { contactShadows } from './contact.js'
 import { meter } from './meter.js'
 import { loadRoom } from './room.js'
+import { loadDorm } from './dorm/room190.js'
 import { light, shootProbe } from './light.js'
 import { outside } from './outside.js'
 import { lens } from './lens.js'
@@ -12,13 +13,18 @@ import { reflections } from './motion.js'
 import { walk } from './walk.js'
 import { display } from './display.js'
 import { quality } from './quality.js'
+import { addYearbooks } from './bookTable.js'
+import { places } from './places.js'
+import { visits } from './visits.js'
 
 if (import.meta.env.MODE === 'vercel') inject()
 
 async function init() {
   const search = new URLSearchParams(location.search)
+  const dorm = document.body.classList.contains('dorm')
   const test = search.has('test'),
     bake = full && search.has('probe')
+  if (window.macAssets) document.getElementById('destination').hidden = true
   const renderer = new T.WebGLRenderer({
     powerPreference: 'low-power',
     preserveDrawingBuffer: test,
@@ -38,30 +44,36 @@ async function init() {
     console.warn('Unable to load scene texture', path.slice(0, 100))
   const loaded = new Promise((r) => (T.DefaultLoadingManager.onLoad = r))
   T.DefaultLoadingManager.itemStart('room')
-  const model = await loadRoom(canvas)
+  const model = dorm ? loadDorm() : await loadRoom(canvas)
   scene.add(model.room)
   const breeze = !software && !test && !bake && !matchMedia('(prefers-reduced-motion: reduce)').matches
-  const yard = outside(scene, breeze)
+  const yard = outside(scene, breeze, model.plan)
   let ready = false,
     pending = 0,
     last = 0,
     next = 0
-  const controls = walk(camera, canvas, model.walls, wake, model.support)
+  let visit
+  const controls = walk(camera, canvas, model.walls, wake, model.support, {
+    ...model.navigation,
+    interact: (e) => visit?.interact(e),
+  })
   const lighting = light(renderer, scene, model, bake)
   T.DefaultLoadingManager.itemEnd('room')
   await Promise.all([lighting, loaded])
   delete window.macAssets
   if (bake) {
-    shootProbe(renderer, scene)
+    shootProbe(renderer, scene, model.plan)
     window.ready = true
     return
   }
 
+  const targets = dorm ? null : places(model.walls)
+  if (targets) addYearbooks(model)
   camera.layers.enable(1)
   scene.add(contactShadows(model.patches))
   motes(scene, breeze)
-  const post = lens(renderer, camera, meter(renderer), software)
-  const mirrors = reflections(scene, model.room, yard, renderer)
+  const post = lens(renderer, camera, meter(renderer), software, scene.userData.shared)
+  const mirrors = reflections(scene, model, yard, renderer)
   const output = !test && !software ? display(gl, still) : null
   let settings, cleanup
   let firstFrame = true
@@ -110,19 +122,39 @@ async function init() {
     mirrors.release()
     if (!gl.isContextLost()) gl.flush()
   }
-  function draw(t) {
+  function draw(t, photo = false) {
     // A display switch can change only the pixel ratio without a resize event.
     if (density !== devicePixelRatio) sizeView()
     mirrors.prepare(renderer, camera, settings.saver)
     // Submit off-camera batches once so the first turn never has to compile
     // their materials or upload their textures.
     if (firstFrame) for (const mesh of model.room.children) mesh.frustumCulled = false
-    post.render(scene, t, output?.extended)
+    post.render(scene, t, !photo && output?.extended)
     if (firstFrame) {
       for (const mesh of model.room.children) mesh.frustumCulled = true
       firstFrame = false
     }
-    output?.present()
+    if (!photo) output?.present()
+  }
+  function capture() {
+    if (gl.isContextLost()) throw Error('The scene is unavailable.')
+    const image = document.createElement('canvas')
+    try {
+      // Copy a fresh SDR frame before the browser discards the WebGL buffer.
+      draw(0, true)
+      image.width = canvas.width
+      image.height = canvas.height
+      image.getContext('2d', { alpha: false }).drawImage(canvas, 0, 0)
+      return {
+        canvas: image,
+        view: controls.view(),
+        question: controls.state.seat?.question ?? 'Where did you always sit?',
+        location: document.querySelector('#location h1').textContent,
+      }
+    } finally {
+      if (output?.extended) still()
+      else if (!last) idle()
+    }
   }
   function idle() {
     clearTimeout(cleanup)
@@ -166,6 +198,7 @@ async function init() {
     }
     if (!last) clearTimeout(cleanup)
     draw(t)
+    visit?.moved()
     last = t
     next = (t - next >= settings.interval ? t : next) + settings.interval
     wake()
@@ -192,6 +225,7 @@ async function init() {
       if (test) window.pose = pose
       else {
         ready = true
+        if (targets) visit = visits({ controls, camera, canvas, targets, capture })
         wake()
       }
     }),

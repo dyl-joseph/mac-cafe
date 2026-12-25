@@ -1,11 +1,15 @@
 <link rel="icon" href="data:,">
 <script type="module">
 import {interior} from '/interior.js'
+import {loadDorm} from '/dorm/room190.js'
+import {sunDirection} from '/sun.js'
 import {loadFonts} from '/font.js'
-await loadFonts(true)
-const {room,count,tri,lamps}=interior()
+const dorm=new URLSearchParams(location.search).get('room')==='190'
+if(!dorm) await loadFonts(true)
+const {room,count,tri,lamps,plan}=dorm ? loadDorm() : interior()
+const aperture=dorm ? [plan.width/2,plan.windowZ,plan.window/2,plan.sill,plan.head,plan.height,...sunDirection(plan).toArray()] : []
 await window.stats(room.children.map(o=>[o.userData.start,o.geometry.index.count,o.geometry.attributes.position.count]))
-const data=new ArrayBuffer(8+count*36+tri*12+4+lamps.length*24)
+const data=new ArrayBuffer(8+count*36+tri*12+4+lamps.length*24+aperture.length*4)
 const f=new Float32Array(data), u=new Uint32Array(data)
 u[0]=count;u[1]=tri
 let v=2,t=2+9*count
@@ -25,5 +29,6 @@ for(const o of room.children){
 }
 u[t++]=lamps.length
 f.set(lamps.flat(),t)
+f.set(aperture,t+lamps.length*6)
 window.download(new Blob([data]))
 </script>

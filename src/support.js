@@ -8,7 +8,6 @@ const originZ = -11
 export const ceilingHeight = 3.66
 export const minHeight = 1.32
 const ceiling = ceilingHeight * 1000
-const highestTop = 2.15
 export const bounds = { left: -5.79, right: 10.67, back: -10.58, front: 10.58 }
 
 const heightBits = 12
@@ -37,7 +36,7 @@ function unpack(runs) {
   return grid
 }
 
-export function buildSupport(room) {
+export function buildSupport(room, highestTop = 2.15) {
   const tops = new Uint16Array(width * depth)
   const roofs = new Uint16Array(width * depth).fill(ceiling)
   function record(x, z, y, up) {

@@ -1,0 +1,572 @@
+import './album.css'
+import { film } from './film.js'
+import { crop, expose, finish, lettering, paper, printMm } from './prints.js'
+
+const icon = (path) => `<svg viewBox="0 0 24 24" aria-hidden="true">${path}</svg>`
+const icons = {
+  back: icon('<path d="M19 12H5m6-6-6 6 6 6"/>'),
+  close: icon('<path d="m6 6 12 12M18 6 6 18"/>'),
+  share: icon('<path d="M12 15V3.5M7.5 8 12 3.5 16.5 8M5 12.5V20h14v-7.5"/>'),
+  save: icon('<path d="M12 4v11.5M7.5 11l4.5 4.5 4.5-4.5M5 20h14"/>'),
+  link: icon(
+    '<path d="M10 14a4.2 4.2 0 0 0 6 0l3.2-3.2a4.2 4.2 0 0 0-6-6L12 6M14 10a4.2 4.2 0 0 0-6 0l-3.2 3.2a4.2 4.2 0 0 0 6 6L12 18"/>',
+  ),
+  pin: icon('<path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0z"/><circle cx="12" cy="10" r="2.9"/>'),
+}
+
+const shell = `
+  <section class="album-pages">
+    <div class="album-head">
+      <div>
+        <h2 id="album-title" tabindex="-1">Photo album</h2>
+        <p data-part="count"></p>
+      </div>
+      <button type="button" class="album-round" data-do="close" aria-label="Close album">${icons.close}</button>
+    </div>
+    <p class="album-warning" data-part="warning" hidden></p>
+    <ul data-part="prints"></ul>
+    <p class="album-empty" data-part="empty" hidden>No photos yet. The ones you take around the café will be here.</p>
+  </section>
+  <section class="album-photo" hidden>
+    <div class="album-stage" data-part="stage"></div>
+    <div class="album-panel">
+      <div class="album-bar">
+        <button type="button" class="album-text" data-do="back">${icons.back}All photos</button>
+        <button type="button" class="album-round" data-do="close" aria-label="Close album">${icons.close}</button>
+      </div>
+      <h2 id="album-place" data-part="place" tabindex="-1"></h2>
+      <p data-part="when"></p>
+      <p class="album-warning" data-part="unsaved" hidden></p>
+      <div class="album-fields">
+        <label>Caption
+          <input id="album-caption" name="caption" maxlength="32" autocomplete="off" enterkeyhint="done">
+        </label>
+        <label>Class year
+          <input name="year" inputmode="numeric" maxlength="4" autocomplete="off" enterkeyhint="done" placeholder="Optional" aria-describedby="album-year-help">
+        </label>
+        <p id="album-year-help" data-part="help" hidden>Use a four-digit year, such as 2027.</p>
+      </div>
+      <fieldset class="album-format">
+        <legend>Image shape</legend>
+        <label><input type="radio" name="album-format" value="print" checked><span>Print</span></label>
+        <label><input type="radio" name="album-format" value="story"><span>Story 9:16</span></label>
+      </fieldset>
+      <div class="album-actions">
+        <button type="button" class="album-main" data-do="share" hidden>${icons.share}Share</button>
+        <a class="album-main" data-part="save">${icons.save}Save image</a>
+      </div>
+      <div class="album-spot">
+        <button type="button" class="album-text" data-do="visit">${icons.pin}Go to this spot</button>
+        <button type="button" class="album-text" data-do="copy">${icons.link}Copy link to spot</button>
+        <p>The link opens this view. It leaves out your photo and caption.</p>
+      </div>
+      <p class="album-status" data-part="status" role="status"></p>
+      <div class="album-remove">
+        <button type="button" class="album-text" data-do="ask">Remove photo</button>
+        <div data-part="confirm" hidden>
+          <span>Remove this photo for good?</span>
+          <button type="button" class="album-text" data-do="keep">Keep</button>
+          <button type="button" class="album-text" data-do="remove">Remove</button>
+        </div>
+      </div>
+    </div>
+  </section>`
+
+const moment = (created) =>
+  new Date(created).toLocaleString('en-US', { dateStyle: 'long', timeStyle: 'short' })
+
+const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+
+function printOf(photo, picture) {
+  const print = document.createElement('span')
+  print.className = 'print'
+  picture.classList.add('print-photo')
+  print.append(picture)
+  for (const name of ['title', 'note']) {
+    const line = document.createElement('span')
+    line.className = `print-${name}`
+    print.append(line)
+  }
+  letter(print, photo)
+  return print
+}
+
+async function letter(print, photo) {
+  for (const { name, text, size, y } of await lettering(photo)) {
+    const line = print.querySelector(`.print-${name}`)
+    line.textContent = text
+    line.style.fontSize = `${(size / printMm.width) * 100}cqw`
+    line.style.top = `${(y / printMm.height) * 100}%`
+  }
+}
+
+function pictureOf(entry) {
+  const picture = new Image()
+  picture.decoding = 'async'
+  picture.alt = ''
+  picture.src = entry.url
+  return picture
+}
+
+export function album({ capture, show, copy, visit }) {
+  const button = document.getElementById('album')
+  const latest = document.getElementById('latest')
+  const dialog = document.createElement('dialog')
+  dialog.className = 'album'
+  dialog.setAttribute('aria-labelledby', 'album-title')
+  dialog.innerHTML = shell
+  const tray = document.createElement('aside')
+  tray.className = 'album-tray'
+  tray.innerHTML = '<p role="status"></p>'
+  document.body.append(dialog, tray)
+  for (const root of [dialog, tray])
+    for (const side of ['left', 'top', 'photo'])
+      root.style.setProperty(
+        `--${side}`,
+        `${(printMm[side] / (side === 'top' ? printMm.height : printMm.width)) * 100}%`,
+      )
+
+  const part = (name) => dialog.querySelector(`[data-part="${name}"]`)
+  const control = (name) => dialog.querySelector(`[data-do="${name}"]`)
+  const [pages, page] = dialog.querySelectorAll('section')
+  const { caption, year } = Object.fromEntries(
+    ['caption', 'year'].map((name) => [name, dialog.querySelector(`[name="${name}"]`)]),
+  )
+
+  let entries = []
+  let unread = false
+  let current = null
+  let format = 'print'
+  let file = null
+  let fileUrl = ''
+  let render = 0
+  let flying = null
+  let last = 0
+
+  function add(entry) {
+    entry.url = URL.createObjectURL(entry.photo.blob)
+    entries.push(entry)
+  }
+
+  // A page that is closing may not finish writing the last edit.
+  function store(entry) {
+    entry.changed = true
+    return (entry.writing ??= write(entry))
+  }
+
+  async function write(entry) {
+    while (entry.changed) {
+      entry.changed = false
+      entry.storage = await film.put(entry.photo).then(
+        () => 'saved',
+        () => 'temporary',
+      )
+    }
+    entry.writing = null
+    warn()
+  }
+
+  async function retryAndSync() {
+    await Promise.all(entries.filter((entry) => entry.storage === 'temporary').map(store))
+    const before = entries.filter((entry) => entry.storage === 'saved')
+    try {
+      const photos = await film.all()
+      const known = new Map(entries.map((entry) => [entry.photo.id, entry]))
+      for (const photo of photos) {
+        const entry = known.get(photo.id)
+        if (!entry) add({ photo, storage: 'saved', landed: true })
+        else if (entry !== current && !entry.writing && entry.storage === 'saved') entry.photo = photo
+        known.delete(photo.id)
+      }
+      for (const entry of before) if (known.has(entry.photo.id) && entry !== current) forget(entry)
+      unread = false
+    } catch {
+      unread = true
+    }
+    badge()
+    warn()
+  }
+
+  function forget(entry) {
+    entries = entries.filter((other) => other !== entry)
+    URL.revokeObjectURL(entry.url)
+  }
+
+  function badge() {
+    entries.sort((a, b) => b.photo.created - a.photo.created)
+    const shown = entries.find((entry) => entry.landed)
+    button.hidden = !shown
+    latest.hidden = !shown
+    if (!shown) return latest.removeAttribute('src')
+    latest.alt = ''
+    if (latest.src !== shown.url) latest.src = shown.url
+    button.ariaLabel = `Photo album, ${tally()}`
+  }
+
+  const tally = () => `${entries.length} ${entries.length === 1 ? 'photo' : 'photos'}`
+
+  function warn() {
+    const loose = entries.filter((entry) => entry.storage === 'temporary').length
+    part('warning').hidden = !loose && !unread
+    part('warning').textContent = loose
+      ? `This browser couldn’t keep ${loose === 1 ? 'one of these photos' : `${loose} of these photos`}. Save the image before you close or reload the page.`
+      : 'This browser won’t open its saved photos. New ones may only last until you close the page.'
+    part('unsaved').hidden = current?.storage !== 'temporary'
+    part('unsaved').textContent =
+      'This browser couldn’t save your latest changes. Save the image before you close or reload the page.'
+  }
+
+  function present(entry, picture) {
+    flying?.land()
+    const card = document.createElement('button')
+    card.type = 'button'
+    card.className = 'album-card'
+    card.ariaLabel = 'Open your new photo to add a caption or share it'
+    const print = printOf(entry.photo, picture)
+    const hint = document.createElement('span')
+    hint.className = 'album-hint'
+    hint.textContent = 'Add a caption or share'
+    card.append(print, hint)
+    tray.append(card)
+
+    const wait = card.animate([], still() ? 5200 : 7000)
+    const reasons = new Set()
+    const hold = (reason, held) => {
+      if (held) reasons.add(reason)
+      else reasons.delete(reason)
+      if (flight.landing) return
+      if (reasons.size) wait.pause()
+      else wait.play()
+    }
+    card.onpointerenter = () => hold('pointer', true)
+    card.onpointerleave = card.onpointercancel = () => hold('pointer', false)
+    card.onfocus = () => hold('focus', true)
+    card.onblur = () => hold('focus', false)
+
+    const flight = {
+      landing: false,
+      async land(instant = still()) {
+        if (flight.landing) return
+        flight.landing = true
+        wait.cancel()
+        if (flying === flight) flying = null
+        card.inert = true
+        if (!instant) {
+          button.hidden = false
+          const from = print.getBoundingClientRect()
+          const to = button.getBoundingClientRect()
+          const x = to.x + to.width / 2 - from.x - from.width / 2
+          const y = to.y + to.height / 2 - from.y - from.height / 2
+          hint.style.visibility = 'hidden'
+          await print
+            .animate(
+              [
+                {},
+                { opacity: 1, offset: 0.75 },
+                { transform: `translate(${x}px, ${y}px) scale(${to.width / from.width})`, opacity: 0 },
+              ],
+              { duration: 520, easing: 'cubic-bezier(.55,.05,.2,1)', fill: 'forwards' },
+            )
+            .finished.catch(() => {})
+        }
+        card.remove()
+        entry.landed = true
+        badge()
+      },
+      fail(message) {
+        hint.textContent = message
+        hint.classList.add('album-warning')
+        if (!flight.landing) wait.currentTime = 0
+      },
+    }
+    wait.onfinish = () => flight.land()
+    card.onkeydown = (event) => {
+      if (event.key !== 'Escape') return
+      event.stopPropagation()
+      flight.land()
+    }
+    flying = flight
+    return { card, flight }
+  }
+
+  const announce = (text) => (tray.firstElementChild.textContent = text)
+
+  function take() {
+    const { canvas, view, location, question } = capture()
+    const picture = crop(canvas)
+    last = Math.max(Date.now(), last + 1)
+    const id = `${last.toString(36)}-${Math.random().toString(36).slice(2, 10)}`
+    const photo = { id, created: last, view, location, question, caption: '', year: null, blob: null }
+    const entry = { photo, url: '', storage: 'pending', landed: false }
+    announce('')
+    const { card, flight } = present(entry, picture)
+    const ready = develop(entry, picture, flight)
+    card.onclick = async () => {
+      await ready
+      if (!entry.url || flying !== flight || document.querySelector('dialog[open]')) return
+      flight.land(true)
+      start(entry)
+    }
+  }
+
+  async function develop(entry, picture, flight) {
+    try {
+      entry.photo.blob = await expose(picture)
+    } catch {
+      flight.fail('This photo didn’t come out. Try another.')
+      return announce('This photo didn’t come out. Try another.')
+    }
+    add(entry)
+    badge()
+    keep(entry, flight)
+  }
+
+  async function keep(entry, flight) {
+    await store(entry)
+    if (entry.storage === 'saved') return announce('Photo added to your album.')
+    flight.fail('This browser couldn’t keep the photo. Open it to save the image.')
+    announce('This browser couldn’t keep the photo. Open the album to save the image.')
+  }
+
+  function start(entry) {
+    if (entry) turnTo(entry)
+    else showPages()
+    if (!dialog.open) show(dialog)
+    retryAndSync().then(() => {
+      if (!current) fill()
+    })
+  }
+
+  function fill() {
+    part('count').textContent = entries.length
+      ? `${tally()}, kept only in this browser`
+      : 'Photos stay in this browser'
+    part('empty').hidden = entries.length > 0
+    const focused = part('prints').contains(document.activeElement) && document.activeElement.dataset.id
+    part('prints').replaceChildren(
+      ...entries.map((entry) => {
+        const { id, caption, location, created } = entry.photo
+        const item = document.createElement('li')
+        const tile = document.createElement('button')
+        tile.type = 'button'
+        tile.dataset.id = id
+        tile.ariaLabel = [caption, location, moment(created)].filter(Boolean).join(', ')
+        const picture = pictureOf(entry)
+        picture.loading = 'lazy'
+        tile.append(printOf(entry.photo, picture))
+        tile.onclick = () => {
+          turnTo(entry)
+          part('place').focus({ preventScroll: true })
+        }
+        item.append(tile)
+        return item
+      }),
+    )
+    if (focused) tileOf(focused)?.focus()
+  }
+
+  const tileOf = (id) => part('prints').querySelector(`[data-id="${id}"]`)
+
+  function showPages(from) {
+    leave()
+    pages.hidden = false
+    page.hidden = true
+    dialog.setAttribute('aria-labelledby', 'album-title')
+    fill()
+    warn()
+    const tile = from && tileOf(from.photo.id)
+    if (tile) tile.focus()
+    else if (dialog.open) dialog.querySelector('#album-title').focus()
+  }
+
+  function turnTo(entry) {
+    leave()
+    current = entry
+    const { photo } = entry
+    pages.hidden = true
+    page.hidden = false
+    page.scrollTop = 0
+    dialog.setAttribute('aria-labelledby', 'album-place')
+    part('place').textContent = photo.location
+    part('when').textContent = moment(photo.created)
+    caption.value = photo.caption
+    caption.placeholder = photo.location
+    year.value = photo.year ?? ''
+    checkYear()
+    confirming(false)
+    say('')
+    warn()
+    pose()
+    prepare()
+  }
+
+  function leave() {
+    render++
+    current = null
+    part('stage').replaceChildren()
+    offer(null)
+  }
+
+  function pose() {
+    const stage = part('stage')
+    stage.dataset.format = format
+    if (format === 'print') return stage.replaceChildren(printOf(current.photo, pictureOf(current)))
+    const picture = new Image()
+    picture.className = 'album-story'
+    picture.hidden = true
+    stage.replaceChildren(picture)
+  }
+
+  // Share sheets only open from a tap, so the file has to exist beforehand.
+  async function prepare(delay = 0) {
+    const turn = ++render
+    offer(null)
+    await new Promise((resolve) => setTimeout(resolve, delay))
+    if (turn !== render) return
+    try {
+      const made = await finish(current.photo, format)
+      if (turn === render) offer(made)
+    } catch {
+      if (turn === render) say('This image couldn’t be made. Go back to the album and open the photo again.')
+    }
+  }
+
+  function offer(made) {
+    const save = part('save')
+    const share = control('share')
+    file = made
+    share.disabled = !made
+    save.setAttribute('aria-disabled', String(!made))
+    // A download that has just started may still be reading the previous file.
+    if (fileUrl) setTimeout(URL.revokeObjectURL.bind(URL), 60000, fileUrl)
+    fileUrl = ''
+    if (!made) return save.removeAttribute('href')
+    fileUrl = URL.createObjectURL(made)
+    save.href = fileUrl
+    save.download = made.name
+    share.hidden = !navigator.canShare?.({ files: [made] })
+    const story = part('stage').querySelector('.album-story')
+    if (!story) return
+    story.src = fileUrl
+    story.alt = [current.photo.caption, current.photo.location, current.photo.question]
+      .filter(Boolean)
+      .join(' · ')
+    story.hidden = false
+  }
+
+  function edited() {
+    const print = part('stage').querySelector('.print')
+    if (print) letter(print, current.photo)
+    store(current)
+    prepare(180)
+  }
+
+  function checkYear() {
+    const value = Number(year.value)
+    const right = !year.value || (/^\d{4}$/.test(year.value) && value >= 1890 && value <= 2100)
+    year.ariaInvalid = String(!right)
+    part('help').hidden = right
+    return right
+  }
+
+  function say(text) {
+    part('status').textContent = text
+  }
+
+  function confirming(on) {
+    control('ask').hidden = on
+    part('confirm').hidden = !on
+  }
+
+  const actions = {
+    close: () => dialog.close(),
+    back: () => showPages(current),
+    async share() {
+      try {
+        await navigator.share({ files: [file] })
+      } catch (error) {
+        if (error.name !== 'AbortError') say('Sharing didn’t work here. Save the image instead.')
+      }
+    },
+    visit() {
+      const { view } = current.photo
+      dialog.close()
+      visit(view)
+    },
+    async copy() {
+      const entry = current
+      const copied = await copy(entry.photo.view)
+      if (entry === current) say(copied ? 'Link copied.' : 'The link couldn’t be copied here.')
+    },
+    ask() {
+      confirming(true)
+      control('keep').focus()
+    },
+    keep() {
+      confirming(false)
+      control('ask').focus()
+    },
+    async remove() {
+      const entry = current
+      control('remove').disabled = true
+      entry.changed = false
+      try {
+        await entry.writing
+        await film.remove(entry.photo.id)
+      } catch {
+        if (entry.storage !== 'temporary') {
+          if (entry === current) say('This photo couldn’t be removed. Try again.')
+          return
+        }
+      } finally {
+        control('remove').disabled = false
+      }
+      forget(entry)
+      badge()
+      if (entry === current) showPages()
+      retryAndSync()
+    },
+  }
+
+  dialog.addEventListener('click', (event) => {
+    actions[event.target.closest('[data-do]')?.dataset.do]?.()
+  })
+  dialog.addEventListener('keydown', (event) => {
+    event.stopPropagation()
+    if (event.key === 'Enter' && event.target.matches('.album-fields input')) event.target.blur()
+  })
+  caption.oninput = () => {
+    current.photo.caption = caption.value.trim()
+    edited()
+  }
+  year.oninput = () => {
+    const next = /^\d{4}$/.test(year.value) && checkYear() ? Number(year.value) : null
+    if (year.value.length < 4) part('help').hidden = true
+    if (next === current.photo.year) return
+    current.photo.year = next
+    edited()
+  }
+  year.onchange = checkYear
+  for (const choice of dialog.querySelectorAll('[name="album-format"]'))
+    choice.onchange = () => {
+      format = choice.value
+      say('')
+      pose()
+      prepare()
+    }
+  dialog.addEventListener('close', () => {
+    if (!dialog.open) leave()
+  })
+  paper().then((url) => {
+    for (const root of [dialog, tray]) root.style.setProperty('--paper', `url(${url})`)
+  })
+  retryAndSync()
+
+  return {
+    take,
+    open() {
+      flying?.land(true)
+      start()
+    },
+  }
+}
