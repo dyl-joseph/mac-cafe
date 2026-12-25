@@ -70,7 +70,7 @@ try {
   await page.waitForTimeout(1800)
   await shot('turn')
   await page.keyboard.press('r')
-  await page.waitForTimeout(2200)
+  await page.evaluate(() => new Promise(requestAnimationFrame))
   await shot('reset')
   await page.mouse.click(500, 400)
   await page.waitForTimeout(300)
@@ -78,7 +78,10 @@ try {
   await page.keyboard.press('Escape')
   await page.evaluate(() => document.exitPointerLock())
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.waitForTimeout(1900)
+  await page.waitForFunction(() => {
+    const canvas = document.querySelector('canvas')
+    return canvas.height > canvas.width && getComputedStyle(document.querySelector('nav')).opacity === '1'
+  })
   await shot('mobile')
   await page.getByRole('button', { name: 'Jump' }).click()
   await page.waitForFunction(() => document.body.classList.contains('moving'))
