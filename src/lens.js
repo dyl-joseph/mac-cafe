@@ -1,9 +1,11 @@
 import * as T from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
+import { windowProjection } from './sun.js'
 import { full } from './kit.js'
 import { shadeDrops, shadeTop } from './shades.js'
 
-export function lens(renderer, camera, metering, fast) {
+export function lens(renderer, camera, metering, fast, shared) {
+  const dorm = !!shared.opening
   const packed = !full && renderer.extensions.has('EXT_color_buffer_float')
   const gl = renderer.getContext()
   const format = packed ? gl.R11F_G11F_B10F : gl.RGBA16F
@@ -26,10 +28,13 @@ export function lens(renderer, camera, metering, fast) {
     unproject: { value: new T.Matrix4() },
     eye: { value: camera.position },
     metering: { value: null },
-    leaves: { value: null },
+    leaves: shared.leaves,
+    opening: shared.opening,
+    sunSlope: shared.sunSlope,
+    halfWindow: shared.halfWindow,
   }
   const mat = new T.ShaderMaterial({
-    defines: fast ? { FAST: 1 } : {},
+    defines: { ...(fast && { FAST: 1 }), ...(dorm && { DORM: 1 }) },
     uniforms,
     vertexShader: 'varying vec2 st; void main(){st=uv;gl_Position=vec4(position,1.);}',
     fragmentShader: `
@@ -45,6 +50,28 @@ export function lens(renderer, camera, metering, fast) {
      return .25*(textureLod(frame,uv+stepSize,lod).rgb+textureLod(frame,uv-stepSize,lod).rgb
        +textureLod(frame,uv+vec2(stepSize.x,-stepSize.y),lod).rgb+textureLod(frame,uv-vec2(stepSize.x,-stepSize.y),lod).rgb);
    }
+   #ifdef DORM
+   ${windowProjection}
+   float dust(vec3 rd,float dist){
+     vec3 sun=normalize(vec3(sunSlope,-1.));
+     vec2 delta=rd.xy+rd.z*sunSlope;
+     vec2 q=windowHit(eye);
+     vec2 inv=(2.*step(vec2(0.),delta)-1.)/max(abs(delta),vec2(.00001));
+     vec2 lo=(vec2(opening.x-halfWindow,opening.z)-q)*inv;
+     vec2 hi=(vec2(opening.x+halfWindow,opening.w)-q)*inv;
+     float nearDist=max(0.,max(min(lo.x,hi.x),min(lo.y,hi.y)));
+     float farDist=min(dist,min(max(lo.x,hi.x),max(lo.y,hi.y)));
+     farDist=min(farDist,(eye.z-opening.y)/max(.0001,-rd.z));
+     float len=max(0.,farDist-nearDist);
+     float amount=0.;
+     for(int k=0;k<4;k++){
+       vec2 hit=q+(nearDist+(.125+float(k)*.25)*len)*delta;
+       float coverage=smoothstep(.0,.12,windowEdge(hit));
+       amount+=.25*len*coverage*(textureLod(leaves,canopyUV(hit),4.).r*.83+.17);
+     }
+     return amount*(.0048+.059*pow(max(0.,dot(rd,sun)),9.));
+   }
+   #else
    // Analytically integrate haze inside the six slanted window volumes.
    float dust(vec3 rd,float dist){
      vec3 p=eye;
@@ -78,6 +105,7 @@ export function lens(renderer, camera, metering, fast) {
      }
     return amount*(.0048+.059*pow(max(0.,dot(rd,normalize(vec3(-1.,.42,-.52)))),9.));
    }
+   #endif
    vec3 compress(vec3 x){
     return x/(1.+1.75*x.g);
    }
@@ -155,7 +183,6 @@ export function lens(renderer, camera, metering, fast) {
     },
     render(scene, t, extended = false) {
       uniforms.extended.value = extended
-      uniforms.leaves.value = scene.userData.shared.leaves.value
       renderer.setRenderTarget(target)
       renderer.render(scene, camera)
       uniforms.unproject.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse)

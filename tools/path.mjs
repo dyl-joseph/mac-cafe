@@ -13,7 +13,7 @@ try {
   const { walls, count, tri, floor, packedWalls, lamps, blockedLights } = await page.evaluate(async () => {
     const { interior } = await import('/interior.js')
     const { loadRoom } = await import('/room.js')
-    const { Raycaster, Vector3 } = await import('/@id/three')
+    const { Box3, BufferGeometry, Mesh, Raycaster, Sphere, Vector3 } = await import('/@id/three')
     const { walls, count, tri, room, lamps, support, patches } = interior()
     const packed = await loadRoom()
     if (JSON.stringify(patches) !== JSON.stringify(packed.patches))
@@ -27,8 +27,33 @@ try {
     }
     const isGround = (m) => ['pile', 'maple'].includes(m.material.userData.finish)
     const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0))
+    function raycastChunks(meshes) {
+      const parts = []
+      const point = new Vector3()
+      const size = 3 * 256
+      for (const mesh of meshes) {
+        const { index, attributes } = mesh.geometry
+        for (let start = 0; start < index.count; start += size) {
+          const end = Math.min(start + size, index.count)
+          const box = new Box3()
+          for (let i = start; i < end; i++)
+            box.expandByPoint(point.fromBufferAttribute(attributes.position, index.getX(i)))
+          const part = new BufferGeometry()
+          part.setAttribute('position', attributes.position)
+          part.setIndex(index)
+          part.setDrawRange(start, end - start)
+          part.boundingBox = box
+          part.boundingSphere = box.getBoundingSphere(new Sphere())
+          const section = new Mesh(part, mesh.material)
+          section.matrixWorld.copy(mesh.matrixWorld)
+          parts.push(section)
+        }
+      }
+      return parts
+    }
     const floor = []
-    function sample(ground, mode) {
+    function sample(meshes, mode) {
+      const ground = raycastChunks(meshes)
       for (const x of [-5, 0.5, 5.93, 6.21, 6.55, 8.2, 10.3]) {
         for (const z of [-7, -1.2, 3, 5.45, 5.64, 5.9, 8.3]) {
           ray.ray.origin.set(x, 0.5, z)
@@ -44,9 +69,8 @@ try {
       }
     }
     sample(room.children.filter(isGround), 'source')
-    const compact = packed.room.children.filter(isGround)
-    sample(compact, 'default')
-    const partitions = room.children.filter((m) => m.material.userData.finish === 'wall')
+    sample(packed.room.children.filter(isGround), 'default')
+    const partitions = raycastChunks(room.children.filter((m) => m.material.userData.finish === 'wall'))
     const blockedLights = lamps.filter(([x, y, z, w, d]) => {
       ray.far = Math.hypot(w, d)
       return [-1, 1].some((side) => {
@@ -69,9 +93,10 @@ try {
   const [x, , z, a, , c] = spawn
   const v = { x, z }
   const d = Math.hypot(a - x, c - z)
-  const free = ({ x, z }) =>
-    walls.every(
-      ([x0, z0, x1, z1]) => Math.hypot(Math.max(0, x0 - x, x - x1), Math.max(0, z0 - z, z - z1)) >= 0.2219,
+  const clearance = 0.2219
+  const free = ({ x, z }, nearby = walls) =>
+    nearby.every(
+      ([x0, z0, x1, z1]) => Math.hypot(Math.max(0, x0 - x, x - x1), Math.max(0, z0 - z, z - z1)) >= clearance,
     )
   assert(free(v), 'spawn overlaps furniture')
   for (let i = 0; i < 250; i++) {
@@ -81,6 +106,12 @@ try {
   }
   assert(Math.hypot(v.x - x, v.z - z) > 2.4, 'first steps must be clear')
   // Flood fill a 10 cm grid and verify access to the principal destinations.
+  const rows = new Map()
+  for (let k = -105; k <= 105; k++)
+    rows.set(
+      k,
+      walls.filter(([, z0, , z1]) => Math.max(z0 - k / 10, k / 10 - z1) < clearance),
+    )
   const queue = [[Math.round(x * 10), Math.round(z * 10)]],
     seen = new Set()
   for (let i = 0; i < queue.length; i++) {
@@ -92,7 +123,8 @@ try {
       [u, w + 1],
     ]) {
       const id = j + ',' + k
-      if (j >= -57 && j <= 106 && Math.abs(k) <= 105 && !seen.has(id) && free({ x: j / 10, z: k / 10 })) {
+      const row = rows.get(k)
+      if (row && j >= -57 && j <= 106 && !seen.has(id) && free({ x: j / 10, z: k / 10 }, row)) {
         queue.push([j, k])
         seen.add(id)
       }

@@ -1,5 +1,5 @@
 import { strict as assert } from 'node:assert'
-import { launchBrowser } from './browser.mjs'
+import { launchBrowser, openScene } from './browser.mjs'
 
 const browser = await launchBrowser(['--enable-unsafe-swiftshader'], { graphics: true })
 const page = await browser.newPage({ viewport: { width: 1141, height: 755 }, deviceScaleFactor: 1.25 })
@@ -45,8 +45,7 @@ try {
     : new URL(process.env.URL || 'http://localhost:5174/')
   if (process.env.OFFLINE) await page.context().setOffline(true)
   link.searchParams.set('quality', 'saver')
-  await page.goto(link.href, { timeout: 90000 })
-  await wait(() => window.ready)
+  await openScene(page, link.href)
   const quality = page.getByLabel('Rendering quality')
   assert.equal(await quality.inputValue(), 'saver', 'power-saving link')
   await page.evaluate(() => {
