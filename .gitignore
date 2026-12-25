@@ -4,6 +4,7 @@ research/
 release/
 tools/input.bin
 tools/gi.bin
+tools/gi.bin.sha256
 tools/bake
 tools/stats.json
 tools/usr/
