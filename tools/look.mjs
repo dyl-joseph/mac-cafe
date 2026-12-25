@@ -4,7 +4,10 @@ import { gzipSync } from 'node:zlib'
 fs.mkdirSync('research', { recursive: true })
 const destination = process.env.SHOTS || 'research'
 fs.mkdirSync(destination, { recursive: true })
-const browser = await launchBrowser(['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
+const probe = process.argv[2] === 'probe'
+const browser = await launchBrowser(['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'], {
+  graphics: !probe,
+})
 try {
   const p = await browser.newPage({
     viewport: { width: +process.env.W || 1152, height: +process.env.H || 720 },
@@ -12,7 +15,6 @@ try {
   const start = Date.now()
   p.on('console', (msg) => console.log(Date.now() - start, msg.text().slice(0, 1500)))
   p.on('pageerror', (e) => console.log(e.stack))
-  const probe = process.argv[2] === 'probe'
   await openScene(
     p,
     'http://localhost:5174/?test' + (process.env.FULL ? '&full' : '') + (probe ? '&probe' : ''),

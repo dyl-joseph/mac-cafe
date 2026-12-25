@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { launchBrowser, measurePhoto, openScene } from './browser.mjs'
 
-const browser = await launchBrowser()
+const browser = await launchBrowser([], { graphics: true })
 try {
   const page = await browser.newPage({ viewport: { width: 1152, height: 720 } })
   const errors = []

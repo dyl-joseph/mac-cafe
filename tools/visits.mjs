@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
 import { launchBrowser, measurePhoto } from './browser.mjs'
 
-const browser = await launchBrowser(['--enable-unsafe-swiftshader'])
+const browser = await launchBrowser(['--enable-unsafe-swiftshader'], { graphics: true })
 const offline = process.env.OFFLINE
 const url = offline
   ? new URL(

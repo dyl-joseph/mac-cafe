@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { launchBrowser, openScene } from './browser.mjs'
 
-const browser = await launchBrowser(['--enable-unsafe-swiftshader'])
+const browser = await launchBrowser(['--enable-unsafe-swiftshader'], { graphics: true })
 const page = await browser.newPage({ viewport: { width: 1141, height: 755 }, deviceScaleFactor: 1.25 })
 const failures = []
 page.on('pageerror', (e) => failures.push(e.message))
