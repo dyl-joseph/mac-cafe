@@ -8,15 +8,22 @@ try {
   const error = new Promise((_, reject) => p.on('pageerror', reject))
   p.on('console', (msg) => console.log(msg.text()))
   await p.exposeFunction('stats', (m) => fs.writeFileSync('tools/stats.json', JSON.stringify(m)))
-  await p.exposeFunction('append', (s) => fs.appendFileSync(target + '.tmp', Buffer.from(s, 'base64')))
-  fs.writeFileSync(target + '.tmp', '')
-  await Promise.race([
+  await p.addInitScript(() => {
+    window.download = (blob) => {
+      const link = document.createElement('a')
+      link.href = URL.createObjectURL(blob)
+      link.download = 'scene.bin'
+      link.click()
+    }
+  })
+  const [download] = await Promise.race([
     error,
-    (async () => {
-      await p.goto('http://localhost:5174/tools/' + (pack ? 'pack.html' : 'export.html') + '?full')
-      await p.waitForFunction(() => window.done, null, { timeout: 90000 })
-    })(),
+    Promise.all([
+      p.waitForEvent('download', { timeout: 90000 }),
+      p.goto('http://localhost:5174/tools/' + (pack ? 'pack.html' : 'export.html') + '?full'),
+    ]),
   ])
+  await download.saveAs(target + '.tmp')
   fs.renameSync(target + '.tmp', target)
 } finally {
   fs.rmSync(target + '.tmp', { force: true })

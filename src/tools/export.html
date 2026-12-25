@@ -25,9 +25,5 @@ for(const o of room.children){
 }
 u[t++]=lamps.length
 f.set(lamps.flat(),t)
-for(let i=0;i<data.byteLength;i+=4*1024*1024){
- const bytes=new Uint8Array(data,i,Math.min(4*1024*1024,data.byteLength-i))
- await window.append(bytes.toBase64())
-}
-window.done=true
+window.download(new Blob([data]))
 </script>
