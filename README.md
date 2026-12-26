@@ -165,7 +165,7 @@ Use [full quality](http://localhost:5174/?test&full) to exercise the full mesh a
 
 ### Automated play checks
 
-Run `npm run verify` to check the packed geometry, routes, movement, controls, saved photos, yearbooks, graphics and a minute of Bombadil exploration. It builds the game and opens a private local server. Use `npm run test:geometry`, `npm run test:ui` or `npm run test:bombadil` for one part. Each browser run prints its evidence directory under `research/verify/`. See the [verification guide](.agents/skills/verify-mac-cafe/SKILL.md) for setup, replay and the feature map.
+Run `npm run verify` to check the packed geometry, routes, movement, controls, saved photos, yearbooks, graphics and Bombadil exploration of the café and the standalone yearbook reader. It builds the game and opens a private local server. Use `npm run test:geometry`, `npm run test:ui` or `npm run test:bombadil` for one part. Run `npm run verify -- shelf` to explore just the reader with local scan fixtures. Each browser run prints its evidence directory under `research/verify/`. See the [verification guide](.agents/skills/verify-mac-cafe/SKILL.md) for setup, replay and the feature map.
 
 ### Browser checks
 
