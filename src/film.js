@@ -4,7 +4,10 @@ let database,
 function connect() {
   database ??= new Promise((resolve, reject) => {
     const request = indexedDB.open('mac-cafe-album', 1)
-    request.onupgradeneeded = () => request.result.createObjectStore('photos', { keyPath: 'id' })
+    request.onupgradeneeded = () => {
+      const photos = request.result.createObjectStore('photos', { keyPath: 'id' })
+      photos.createIndex('created', 'created')
+    }
     request.onsuccess = () => {
       const db = request.result
       db.onclose = () => (database = null)
@@ -56,15 +59,61 @@ async function put(photo) {
   needsBytes = true
 }
 
+function decode({ bytes, ...photo }) {
+  if (bytes) photo.blob = new Blob([bytes], { type: 'image/jpeg' })
+  return photo
+}
+
+// Older builds open version 1 explicitly. Their photo IDs start with the creation time.
+function legacyCover(photos, keep) {
+  const keys = photos.getAllKeys()
+  keys.onsuccess = () => {
+    const ids = keys.result
+    if (!ids.length) return
+    if (ids.every((id) => /^[a-z0-9]{8}-[a-z0-9]{0,8}$/.test(id))) {
+      const prefix = ids.at(-1).slice(0, 8)
+      const latest = photos.get(ids.find((id) => id.startsWith(prefix)))
+      latest.onsuccess = () => {
+        if (latest.result.created === parseInt(prefix, 36)) keep(latest.result)
+        else scan()
+      }
+    } else scan()
+  }
+
+  function scan() {
+    const cursor = photos.openCursor()
+    cursor.onsuccess = () => {
+      if (!cursor.result) return
+      keep(cursor.result.value)
+      cursor.result.continue()
+    }
+  }
+}
+
+async function cover() {
+  let newest
+  const count = await run('readonly', (photos) => {
+    newest = undefined
+    if (photos.indexNames.contains('created')) {
+      const latest = photos.index('created').openCursor(null, 'prevunique')
+      latest.onsuccess = () => (newest = latest.result?.value)
+    } else {
+      legacyCover(photos, (photo) => {
+        if (!newest || photo.created > newest.created) newest = photo
+      })
+    }
+    return photos.count()
+  })
+  return { count, photo: newest && decode(newest) }
+}
+
 async function all() {
   const records = await run('readonly', (photos) => photos.getAll())
-  return records.map(({ bytes, ...photo }) => {
-    if (bytes) photo.blob = new Blob([bytes], { type: 'image/jpeg' })
-    return photo
-  })
+  return records.map(decode)
 }
 
 export const film = {
+  cover,
   all,
   put,
   remove: (id) => run('readwrite', (photos) => photos.delete(id)),

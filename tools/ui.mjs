@@ -153,8 +153,16 @@ async function check(browser, touch) {
       await page.waitForTimeout(350)
       const reset = scene(await shot('reset'))
       assert(difference(before, reset) < difference(before, prior) / 2, 'reset did not restore the room')
-      await page.keyboard.press('h')
       const overlay = page.locator('#hud')
+      await page.keyboard.press('Tab')
+      assert(await overlay.locator('button:focus').count())
+      await overlay.evaluate((el) => {
+        window.addEventListener('keydown', () => (window.hiddenFocus = el.contains(document.activeElement)), {
+          once: true,
+        })
+      })
+      await page.keyboard.press('h')
+      assert.equal(await page.evaluate(() => window.hiddenFocus), false, 'release focus before the next key')
       await page.keyboard.press('Tab')
       const hidden = await overlay.evaluate((el) => {
         const box = el.querySelector('#reset').getBoundingClientRect()
@@ -197,6 +205,30 @@ async function check(browser, touch) {
       assert(difference(cafe, scene(await shot('legacy-link-turn'))) > 4, 'café did not turn')
       await page.getByRole('button', { name: 'Take a photo' }).click({ trial: true })
     }
+    await page.goto(page.url() + '#view=1,c0,1.57,0')
+    const stand = page.getByRole('button', { name: 'Stand up' })
+    await stand.waitFor()
+    await page.setViewportSize(touch ? { width: 480, height: 285 } : { width: 740, height: 360 })
+    for (const button of [stand, page.getByRole('button', { name: 'Share seat' })]) {
+      const issues = await button.evaluate((el) => {
+        const b = el.getBoundingClientRect()
+        const problems = []
+        if (b.left < 0 || b.top < 0 || b.right > innerWidth || b.bottom > innerHeight) problems.push('clipped')
+        for (const part of document.querySelectorAll('#location, .instructions, #pad, #notice')) {
+          const r = part.getBoundingClientRect()
+          if (r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top)
+            problems.push(part.id || part.className)
+        }
+        for (const x of [0.15, 0.5, 0.85]) {
+          if (!el.contains(document.elementFromPoint(b.x + x * b.width, b.y + b.height / 2))) problems.push('blocked')
+        }
+        return problems
+      })
+      assert.deepEqual(issues, [], device + ' ' + (await button.innerText()))
+    }
+    if (touch) await stand.tap()
+    else await stand.click()
+    await stand.waitFor({ state: 'hidden' })
     assert.deepEqual(errors, [])
   } catch (error) {
     await shot('failure').catch(() => {})
