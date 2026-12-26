@@ -7,9 +7,29 @@
 <meta property="og:title" content="Mac Café · McConnell Hall, UNT">
 <meta property="og:description" content="Remember this spot? Step inside Mac Café and find your TAMS yearbook.">
 <link rel="icon" href="data:,">
+<script>
+  document.addEventListener('error', function failed({ target }) {
+    if (document.readyState === 'complete' || !target.matches('script[type=module][src], link[rel=stylesheet]')) return
+    document.removeEventListener('error', failed, true)
+    document.documentElement.classList.add('unavailable')
+    document.addEventListener('beforetoggle', event => event.preventDefault(), true)
+    document.addEventListener('DOMContentLoaded', () => document.querySelector('#retry button').focus())
+  }, true)
+</script>
+<style>
+  html:not(.unavailable) #retry, .unavailable body > :not(#retry) { display: none !important }
+  #retry { position: fixed; inset: 0; overflow: auto; padding: 25vh 1em 1em; text-align: center;
+    font: 18px/1.5 system-ui, sans-serif; color: #1f2b27; background: #f7f2e7 }
+  #retry button { margin-top: 1em; padding: .6em 1.2em; border: 0; border-radius: 2em;
+    font: inherit; background: #14392b; color: white; cursor: pointer }
+</style>
 <link rel="stylesheet" href="/style.css">
 </head>
 <body class="loading">
+<div id="retry" role="alert">
+  <strong>Mac Café couldn’t load.</strong><br>Check your connection and try again.<br>
+  <button onclick="location.reload()">Reload page</button>
+</div>
 <div id="still"></div>
 <main id="hud">
  <header>

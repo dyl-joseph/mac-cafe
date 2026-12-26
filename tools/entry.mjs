@@ -1,0 +1,68 @@
+import assert from 'node:assert/strict'
+import { launchBrowser } from './browser.mjs'
+
+const browser = await launchBrowser(['--enable-unsafe-swiftshader'], { graphics: true })
+try {
+  for (const path of ['/?quality=fine', '/yearbooks#book=2025.1']) {
+    const url = new URL(path, process.env.URL)
+    const page = await browser.newPage({
+      viewport: { width: 360, height: 740 },
+      hasTouch: true,
+      isMobile: true,
+    })
+    const errors = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    let blocked
+    let drops = 0
+    let navigations = 0
+    await page.route('**/*', (route) => {
+      const request = route.request()
+      if (new URL(request.url()).origin !== url.origin) {
+        errors.push(request.url())
+        return route.abort()
+      }
+      if (request.isNavigationRequest()) navigations++
+      if (request.url() === blocked) {
+        drops++
+        return route.abort('internetdisconnected')
+      }
+      return route.continue()
+    })
+    await page.goto(url.href)
+    const resources = await page.evaluate(() => [
+      document.querySelector('script[type=module][src]').src,
+      document.querySelector('link[rel=modulepreload]').href,
+      ...Array.from(document.querySelectorAll('link[rel=stylesheet]'), (link) => link.href),
+    ])
+    assert(resources.length >= 3)
+    const retry = page.getByRole('button', { name: 'Reload page' })
+    for (const resource of resources) {
+      blocked = resource
+      drops = 0
+      navigations = 0
+      await page.reload()
+      assert(drops > 0, resource)
+      assert.equal(navigations, 1)
+      assert.equal(await retry.count(), 1, resource)
+      assert(await retry.evaluate((button) => button === document.activeElement))
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+
+      blocked = null
+      await Promise.all([page.waitForEvent('load'), url.hash ? page.keyboard.press('Enter') : retry.tap()])
+      assert.equal(navigations, 2)
+      assert.equal(page.url(), url.href)
+      assert.equal(await retry.count(), 0)
+      if (url.hash) await page.locator('.sheet[data-state="ready"] img').first().waitFor()
+      else {
+        await page.waitForFunction(() => window.ready, null, { timeout: 90000 })
+        await page.getByRole('button', { name: 'Yearbooks' }).tap()
+        await page.locator('.yearbooks .covers').waitFor()
+      }
+      assert.deepEqual(errors, [])
+      console.log('Recovered', path, resource)
+    }
+    await page.close()
+  }
+} finally {
+  await browser.close()
+}
