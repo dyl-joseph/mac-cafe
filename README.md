@@ -50,7 +50,9 @@ Use the repository root as the Vercel project root. [vercel.json](vercel.json) d
 - `app` serves the walkthrough at `/` and the standalone reader at `/yearbooks`. Both use the same yearbook code.
 - `scene` serves the files in `public/` at their existing paths, including `/room.bin`, `/covers/`, `/compact/` and `/font/`.
 
-The browser requests those files directly. Neither service needs a binding. The Python scripts generate assets offline.
+The Vercel build splits `public/room.bin` into individually compressed, content-hashed files under `/assets/` on `app`. After a disconnect, the browser can reuse complete files on reload. Serve these `.dat` files as binary data and keep the contents intact. The browser verifies and decompresses each part. Local builds still load `/room.bin` and portable builds still embed the room.
+
+Neither service needs a binding. The Python scripts generate assets offline.
 
 Run `npx vercel dev --local` after `npm ci` to test both services without a linked project. Open the URL the CLI prints. For a linked project, use `npx vercel dev`.
 
