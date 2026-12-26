@@ -283,7 +283,7 @@ async function books(page) {
   if (other) await other.locator('.yearbooks [data-do=bookmark]').click()
   await control('copy').click()
   const link = await page.evaluate(() => window.copied)
-  if (!offline) assert.equal(new URL(link).hash, '#book=2025.11')
+  if (!offline) assert.equal(link, new URL('/yearbooks#book=2025.11', url).href)
   await control('close').click()
   await page.reload({ timeout: 90000 })
   await ready(page)
@@ -472,7 +472,6 @@ async function touch(seat, book) {
   await at('body:not(.seated)').waitFor({ state: 'attached' })
   if (!offline) {
     await page.goto(book, { timeout: 90000 })
-    await ready(page)
     await at('.yearbooks .source[href$="/m1/11/"]').waitFor()
     await at('.yearbooks [data-do=next]').tap()
     await at('.yearbooks .source[href$="/m1/12/"]').waitFor()
@@ -480,7 +479,32 @@ async function touch(seat, book) {
   console.log('Verified touch, small screens, a fresh visitor, denied storage and the Web Share payload')
 }
 
+async function directShelf() {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true })
+  const requests = []
+  page.on('request', (request) => {
+    if (request.url().startsWith(archive) || /\.bin\b|\/welcome\.jpg/.test(request.url()))
+      requests.push(request.url())
+  })
+  await page.route(archive + '**', (route) => route.abort())
+  await page.goto(new URL('/yearbooks', url).href)
+  assert.equal(await page.title(), 'TAMS yearbooks · Mac Café')
+  const shelf = page.locator('.yearbooks .covers')
+  await shelf.locator('[data-year="2025"]').tap()
+  await page.locator('.sheet[data-state="ready"] img').waitFor()
+  assert.equal(new URL(page.url()).hash, '#book=2025.1')
+  await page.reload()
+  await page.locator('.sheet[data-state="ready"] img').waitFor()
+  await page.goBack()
+  await shelf.waitFor()
+  assert.equal(await page.locator('canvas').count(), 0)
+  assert.deepEqual(requests, [], 'The class picker should open without the room or the archive')
+  await page.close()
+  console.log('Opened the yearbook link, restored the cover on reload and went back to the shelf')
+}
+
 try {
+  if (!offline) await directShelf()
   const { page, link } = await photos()
   const book = await books(page)
   if (!offline && !process.env.LIVE_UNT) {

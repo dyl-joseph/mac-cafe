@@ -694,7 +694,7 @@
     overflow: hidden;
     clip-path: inset(50%);
   }
-  .yearbooks .bar .tool {
+  .yearbooks .bar button.tool {
     padding: 0;
   }
 }

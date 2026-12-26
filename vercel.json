@@ -4,7 +4,11 @@
     "app": {
       "root": ".",
       "framework": "vite",
-      "buildCommand": "npm run build -- --mode vercel"
+      "buildCommand": "npm run build -- --mode vercel",
+      "rewrites": [
+        { "source": "/yearbooks", "destination": "/yearbooks.html" },
+        { "source": "/yearbooks/", "destination": "/yearbooks.html" }
+      ]
     },
     "scene": {
       "root": "public",

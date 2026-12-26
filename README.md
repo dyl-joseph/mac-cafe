@@ -171,7 +171,7 @@ Use the browser developer tools on the running dev server. The console prints th
 | Room, finish carpentry, ceiling and landscape | `hall.js`, `millwork.js`, `ceiling.js`, `outside.js` |
 | Aisle, entrance, AV room and dispenser | `aisle.js`, `booth.js`, `ice.js`, `fixtures.js` |
 | Seats, view links and yearbook table | `furniture.js`, `places.js`, `views.js`, `bookTable.js`, `visits.js` |
-| Photo storage, prints and yearbook reader | `film.js`, `prints.js`, `album.js`, `editions.js`, `yearbookPages.js`, `yearbooks.js` |
+| Photo storage, prints and yearbook reader | `film.js`, `prints.js`, `album.js`, `editions.js`, `yearbookPages.js`, `yearbookReader.js` |
 | Seating, desks and props | `lounge.js`, `tables.js`, `bag.js`, `piano.js` |
 | Global illumination, materials, reflections and contact shadows | `light.js`, `finishes.js`, `motion.js`, `contact.js` |
 | HDR metering, lens effects and dust | `meter.js`, `lens.js`, `motes.js` |

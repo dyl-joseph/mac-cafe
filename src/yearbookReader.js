@@ -252,11 +252,14 @@ function sheet(book, scan, prepared, measured, ready) {
   }
 }
 
-export function yearbooks({ show, copy }) {
+export function yearbooks({ show, copy, updateLink }) {
   const dialog = el('dialog', { className: 'yearbooks', innerHTML: markup })
   dialog.setAttribute('aria-labelledby', 'yearbooks-title')
   const find = (selector) => dialog.querySelector(selector)
   const button = (name) => find(`[data-do="${name}"]`)
+  if (updateLink) {
+    button('close').replaceWith(el('a', { className: 'tool shelf-only', href: '/', textContent: 'Mac Café' }))
+  }
   const frame = find('.frame'),
     desk = find('.desk'),
     spread = find('.spread'),
@@ -295,7 +298,7 @@ export function yearbooks({ show, copy }) {
     if (!dialog.isConnected) document.body.append(dialog)
     if (!dialog.open) show(dialog)
     const wanted = classes.find((entry) => entry.year === year)
-    if (wanted) read(wanted, Number.isFinite(at) ? at : wanted.scan)
+    if (wanted) read(wanted, wanted.junior ? wanted.scan : at ?? wanted.scan)
     else shelve(year)
   }
 
@@ -304,6 +307,7 @@ export function yearbooks({ show, copy }) {
     clear()
     choice = null
     frame.dataset.view = 'shelf'
+    updateLink?.()
     const years = library.map((book) => book.year)
     find('h2').textContent = 'TAMS yearbooks'
     find('.subtitle').textContent =
@@ -314,7 +318,7 @@ export function yearbooks({ show, copy }) {
     covers.replaceChildren(...classes.map((entry) => el('li', {}, cover(entry))))
     listSaved()
     const target = last && find(`[data-year="${last}"]`)
-    const initial = target || find('.saved .row') || find('.cover')
+    const initial = target || find('.saved .row') || frame
     initial.focus({ preventScroll: !target })
     if (!target) find('.shelf').scrollTop = 0
   }
@@ -451,10 +455,13 @@ export function yearbooks({ show, copy }) {
     spread.replaceChildren()
   }
 
+  const linkYear = () => (scan === choice.scan ? choice.year : choice.book.year)
+
   function go(at) {
     const { book } = choice
     const from = scan
     scan = clamp(Math.trunc(at), 1, book.pages)
+    updateLink?.(linkYear(), scan)
     render(slots.length ? Math.sign(scan - from) : 0)
   }
   function leap(at) {
@@ -752,7 +759,7 @@ export function yearbooks({ show, copy }) {
 
   async function share() {
     const at = scan
-    const copied = await copy(`#book=${choice.book.year}.${at}`)
+    const copied = await copy(`#book=${linkYear()}.${at}`)
     say(copied ? `Link to scan ${at} copied` : 'Copying is not available here. Use the UNT link to share.')
   }
 
@@ -809,10 +816,14 @@ export function yearbooks({ show, copy }) {
   }
   addEventListener('keydown', onKey, true)
   dialog.addEventListener('cancel', (event) => {
-    if (!choice || panel.hidden || docked.matches) return
-    event.preventDefault()
-    togglePanel(false)
-    button('panel').focus()
+    if (choice && !panel.hidden && !docked.matches) {
+      event.preventDefault()
+      togglePanel(false)
+      button('panel').focus()
+    } else if (updateLink) {
+      event.preventDefault()
+      if (choice) shelve()
+    }
   })
   dialog.addEventListener('close', () => {
     if (dialog.open) return

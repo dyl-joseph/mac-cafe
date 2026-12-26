@@ -1,41 +1,9 @@
+import { copy, readBook, shareUrl } from './links.js'
 import { album } from './album.js'
-import { yearbooks } from './yearbooks.js'
+import { yearbooks } from './yearbookReader.js'
 import { readView } from './views.js'
 
 const $ = (id) => document.getElementById(id)
-
-function shareUrl(fragment) {
-  if (!/^https?:$/.test(location.protocol)) return null
-  const address = new URL(location.pathname, location.origin)
-  address.hash = fragment
-  return address.href
-}
-
-async function copy(fragment) {
-  const address = shareUrl(fragment)
-  if (!address) return false
-  try {
-    await navigator.clipboard.writeText(address)
-    return true
-  } catch {
-    const field = document.createElement('textarea')
-    field.value = address
-    field.readOnly = true
-    field.style.cssText = 'position:fixed;opacity:0;left:0;top:0;font-size:16px;user-select:text'
-    const focus = document.activeElement
-    const parent = document.querySelector('dialog[open]') ?? document.body
-    parent.append(field)
-    field.select()
-    try {
-      return document.execCommand('copy')
-    } catch {
-      return false
-    } finally {
-      field.remove()
-      focus?.focus({ preventScroll: true })
-    }
-  }
-}
 
 export function visits({ controls, camera, canvas, targets, capture }) {
   const hint = $('aim'),
@@ -84,9 +52,9 @@ export function visits({ controls, camera, canvas, targets, capture }) {
   function follow() {
     const hash = location.hash
     if (!hash) return
-    const match = /^#book=(\d{4})\.(\d{1,4})$/.exec(hash)
-    if (match) {
-      open(Number(match[1]), Number(match[2]))
+    const book = readBook(hash)
+    if (book) {
+      open(book.year, book.scan)
     } else if (hash.startsWith('#view=')) {
       modal()?.close()
       visit(hash)
