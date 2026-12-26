@@ -378,50 +378,6 @@ function iceStation(p, block) {
   block(wallX - 0.107, -2.72, 0.214, 0.324)
 }
 
-function yearbookPoster(p) {
-  const paper = canvas(960, 576, (c, w, h) => {
-    const sky = c.createLinearGradient(0, 0, w, h)
-    sky.addColorStop(0, '#d3eceb')
-    sky.addColorStop(1, '#75b4c9')
-    c.fillStyle = sky
-    c.fillRect(0, 0, w, h)
-    c.fillStyle = '#204561'
-    c.fillRect(0, 406, w, 170)
-    c.font = font(60, 'bold')
-    c.fillText('Our stories, told in', 48, 96)
-    c.fillText('the yearbook.', 48, 166)
-    c.translate(480, 390)
-    for (const s of [-1, 1]) {
-      c.save()
-      c.scale(s, 1)
-      const pages = [
-        '#965636',
-        '#bb9072',
-        '#f5e3be',
-        '#cebfa1',
-        '#ffefd2',
-        '#cdbd9a',
-        '#efe1c9',
-        '#faf3e3',
-      ]
-      for (const [i, color] of pages.entries()) {
-        c.fillStyle = color
-        c.beginPath()
-        c.moveTo(0, -84)
-        c.quadraticCurveTo(133, -158 - i * 7, 307, -111 - i * 4)
-        c.lineTo(371 - i * 5, 93 - i * 6)
-        c.quadraticCurveTo(168, 29 - i * 10, 0, 105 - i * 2)
-        c.fill()
-      }
-      c.restore()
-    }
-    c.font = font(24, 'bold')
-    c.fillStyle = '#ffffff'
-    c.fillText('TAMS', -434, 142)
-  })
-  plane(p, mat(0xffffff, 0.62, 0, { map: paper }), 8.58, 1.759, 0.006, 1.21, 0.726)
-}
-
 function iceWall(p, block) {
   const a = group(p, wallX, 0, 0, -PI / 2)
   plaster(a, butter, radioFace, end, [
@@ -437,7 +393,6 @@ function iceWall(p, block) {
     wainscot(a, (x0 + x1) / 2, 0, x1 - x0)
   wainscot(a, -0.13, 0, 1.94, 0, 0.928)
   iceStation(a, block)
-  yearbookPoster(a)
   serviceDoor(group(a, sideDoor, 0, 0))
   block(wallX - 0.055, sideDoor, 0.11, 1.096, true)
   for (const x of [-7.43, -4.486, -1.447, 2.907, 7.79]) power(a, x, 0.356, 0.042)

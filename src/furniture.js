@@ -1,5 +1,19 @@
 const { PI, sin, cos } = Math
 
+export const bookTable = {
+  x: 10.47,
+  z: 8.5,
+  width: 1.68,
+  depth: 0.8,
+  height: 0.75,
+  signHeight: 1.76,
+  signZ: -0.477,
+  stacks: [
+    { x: -0.49, z: 0.014, yaw: Math.PI / 2, years: [1997, 2004, 2012, 1993] },
+    { x: 0.49, z: 0.063, yaw: -0.09, years: [2015, 2020, 2023] },
+  ],
+}
+
 export function loungeLayout(loungeChair, rand = () => 0.5) {
   // Two banks with a north-south aisle and two full-width cross aisles.
   // Individual modules abut but don't form a perfectly regular grid.

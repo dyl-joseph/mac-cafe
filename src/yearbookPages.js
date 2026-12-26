@@ -33,3 +33,10 @@ export function spreadsOf(book) {
   pair()
   return [...spreads, [book.pages, null]]
 }
+
+export const archive = 'https://digital.library.unt.edu'
+export const recordOf = (book) => `${archive}/ark:/67531/${book.id}/`
+export const scanPage = (book, scan) => `${recordOf(book)}m1/${scan}/`
+export const scanImage = (book, scan, size) =>
+  `${archive}/iiif/ark:/67531/${book.id}/m1/${scan}/full/${size}/0/default.jpg`
+export const previewOf = (book, scan) => scanPage(book, scan) + 'med_res/'

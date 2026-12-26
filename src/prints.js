@@ -1,3 +1,5 @@
+import { font } from './font.js'
+
 export const printMm = { width: 88, height: 107, left: 4.5, top: 6, photo: 79 }
 const lines = {
   title: { size: 9.4, y: 92.6, room: 73 },
@@ -6,11 +8,10 @@ const lines = {
 const tilt = -0.022
 const ink = '#25322f'
 const hand = (size) => `600 ${size}px Caveat, "Bradley Hand", "Segoe Print", cursive`
-const sans = (size, weight) => `${weight} ${size}px "Instrument Sans", sans-serif`
 
 const formats = {
   print: { width: 1408, height: 1712, suffix: '', draw: drawPrint },
-  story: { width: 1080, height: 1920, suffix: '-story', draw: drawStory },
+  social: { width: 1080, height: 1920, suffix: '-social', draw: drawSocial },
 }
 
 function surface(width, height) {
@@ -20,11 +21,20 @@ function surface(width, height) {
   return canvas.getContext('2d')
 }
 
-function encode(canvas, quality) {
+export async function pngOf(url) {
+  const image = new Image()
+  image.src = url
+  await image.decode()
+  const ctx = surface(image.naturalWidth, image.naturalHeight)
+  ctx.drawImage(image, 0, 0)
+  return encode(ctx.canvas, undefined, 'image/png')
+}
+
+function encode(canvas, quality, type = 'image/jpeg') {
   return new Promise((resolve, reject) =>
     canvas.toBlob(
       (blob) => (blob ? resolve(blob) : reject(new Error('The image could not be encoded'))),
-      'image/jpeg',
+      type,
       quality,
     ),
   )
@@ -178,8 +188,8 @@ function windowLight() {
   return soft.canvas
 }
 
-async function drawStory(ctx, photo, picture) {
-  const { width, height } = formats.story
+async function drawSocial(ctx, photo, picture) {
+  const { width, height } = formats.social
   const wall = ctx.createLinearGradient(0, 0, width * 0.4, height)
   wall.addColorStop(0, '#1d4a38')
   wall.addColorStop(0.55, '#133529')
@@ -213,13 +223,13 @@ async function drawStory(ctx, photo, picture) {
   ctx.drawImage(print.canvas, -wide / 2, -tall / 2, wide, tall)
   ctx.restore()
 
-  await Promise.all([document.fonts.load(sans(60, 500)), document.fonts.load(sans(28, 500))]).catch(() => {})
+  await Promise.all([document.fonts.load(font(60, 500)), document.fonts.load(font(28, 500))]).catch(() => {})
   ctx.textAlign = 'center'
   ctx.fillStyle = '#f7f1e3'
-  ctx.font = sans(62, 500)
+  ctx.font = font(62, 500)
   ctx.fillText(photo.question || 'Remember this spot?', width / 2, 1530, width - 140)
   ctx.globalAlpha = 0.72
-  ctx.font = sans(28, 500)
+  ctx.font = font(28, 500)
   ctx.fillText(photo.location + '  ·  McConnell Hall, UNT', width / 2, 1586)
 }
 

@@ -165,7 +165,7 @@ export function walk(camera, canvas, walls, wake = () => {}, support, navigation
     camera.rotation.set(pitch, yaw, 0, 'YXZ')
     camera.updateMatrixWorld()
     dirty = true
-    wake()
+    wake({ relocated: !ease })
     return true
   }
   function stand() {
@@ -177,7 +177,7 @@ export function walk(camera, canvas, walls, wake = () => {}, support, navigation
   function reset() {
     placeAtSpawn()
     dirty = true
-    wake()
+    wake({ relocated: true })
   }
   function jump() {
     if (state.seat) return stand()

@@ -57,7 +57,7 @@ if (new URLSearchParams(location.search).get('room') === '190') document.body.cl
     <span class="on-foot"><kbd>Shift</kbd> Sprint</span>
     <span class="on-foot"><kbd>Space</kbd> Jump</span>
     <span class="sitting"><kbd>C</kbd> Photo</span>
-    <span class="sitting"><kbd>Space</kbd> Stand</span>
+    <span class="sitting"><kbd>E</kbd> Stand up</span>
   </div>
   <span class="touch-tip">Drag to look<br>Tap a seat to sit</span>
   <div id="status"><i></i>Loading scene</div>
@@ -67,7 +67,9 @@ if (new URLSearchParams(location.search).get('room') === '190') document.body.cl
   <svg viewBox="0 0 24 24"><path d="M12 16V4m-6 6 6-6 6 6M5 20h14"/></svg>
  </button>
  <div id="seatActions">
-  <button id="stand" class="glass">Stand up</button>
+  <button id="stand" class="glass" aria-label="Stand up" aria-keyshortcuts="E Space">
+   <kbd aria-hidden="true">E</kbd> Stand up
+  </button>
   <button id="seatLink" class="glass">
    <svg viewBox="0 0 24 24"><path d="m9 15 6-6m-4-3 1-1a5 5 0 1 1 7 7l-2 2m-4 4-1 1a5 5 0 1 1-7-7l2-2"/></svg>
    Share seat

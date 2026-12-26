@@ -1,10 +1,12 @@
 import * as T from 'three'
+import { font } from '../font.js'
 import { box, canvas, group, mat, mesh, plane } from '../kit.js'
 import { X, Y, right, at, points, pairs, fillet, turn, aim, sweep, eased, metric, slab } from './forms.js'
 import { cove, trim, plastic, dark, chrome, steel, screw, wallPlate, toggle, hinge } from './hardware.js'
 import { diffuser, pitch, plaster, wallTile, floorTile } from './surfaces.js'
 import { grabBar, shower, toilet, paperHolder, towelBar, robeHook } from './bath.js'
 import { vanity } from './vanity.js'
+import { printed } from './stationery.js'
 const doorPaint = mat(0xae9787, 0.52, 0, { userData: { finish: 'veneer' } })
 function knob(p, x, y, z) {
   const profile = pairs([
@@ -111,17 +113,17 @@ function pennant(parent) {
 }
 
 function notice(p, plan) {
-  const map = canvas(384, 496, (c, w) => {
+  const map = printed(384, 496, (c, w) => {
     c.fillStyle = '#f6f2e8'
     c.fillRect(0, 0, w, 496)
     c.fillStyle = '#31605a'
     c.fillRect(24, 24, w - 48, 58)
     c.fillStyle = '#fffaf0'
-    c.font = '600 30px sans-serif'
+    c.font = font(30, '600')
     c.textAlign = 'center'
     c.fillText('ROOM LAYOUT', w / 2, 64)
     c.fillStyle = '#393633'
-    c.font = '500 24px sans-serif'
+    c.font = font(24, '500')
     c.fillText('McConnell Hall · Room 190', w / 2, 118)
     const scale = 50,
       ox = 86,
@@ -142,7 +144,7 @@ function notice(p, plan) {
     c.fillStyle = '#f6f2e8'
     c.fillRect(px(hallX) + 4, pz(0) - 4, plan.passage * scale - 8, 8)
     c.fillStyle = '#31605a'
-    c.font = '600 16px sans-serif'
+    c.font = font(16, '600')
     c.fillText('C1', px(plan.width / 2), pz(plan.windowZ / 2))
     c.fillRect(px(0.05), pz(-2.18), 0.95 * scale, 2.13 * scale)
     c.fillRect(px(0.15), pz(plan.windowZ + 0.06), 2.13 * scale, 0.95 * scale)
@@ -361,11 +363,11 @@ export function entry(parent, block, collider, plan) {
     Y,
   )
   const plaque = group(p, center, 1.71, entryDepth + 0.0405)
-  const number = canvas(256, 128, (ctx) => {
+  const number = printed(256, 128, (ctx) => {
     ctx.fillStyle = '#273d34'
     ctx.fillRect(0, 0, 256, 128)
     ctx.fillStyle = '#fffbee'
-    ctx.font = '600 86px sans-serif'
+    ctx.font = font(86, '600')
     ctx.textAlign = 'center'
     ctx.fillText('190', 128, 95)
   })

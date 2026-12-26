@@ -35,6 +35,7 @@ try {
     const play = AudioBufferSourceNode.prototype.start
     let steps = 0
     AudioBufferSourceNode.prototype.start = function (...args) {
+      window.soundContext = this.context
       if (!this.loop && this.buffer.duration < 1) steps++
       return play.apply(this, args)
     }
@@ -91,6 +92,7 @@ try {
   await keyboard.up('Space')
   assert.equal(await audio.getAttribute('aria-pressed'), 'false', 'Space jumps after clicking sound')
   await audio.click()
+  await page.waitForFunction(() => window.soundContext?.state === 'running')
   await keyboard.press('Space')
   await draw(6)
   await keyboard.press('r')
@@ -216,6 +218,8 @@ try {
         [-3.4, 1.35, -4.3, 0.55, 1.35, 'd'],
         [-4.42, 8, -5.07, 0.72, 8, 'piano'],
         [8.2, 8.58, 10.56, 1.76, 8.58, 'books'],
+        [8.9, 7.5, 10.44, 0.95, 8.5, 'books'],
+        [8.9, 9.35, 10.46, 0.84, 8.99, 'books'],
       ]) {
         startAt(x, z, tx, tz)
         camera.lookAt(tx, y, tz)

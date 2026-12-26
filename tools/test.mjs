@@ -71,6 +71,8 @@ const { sourceVertices, imageSizes, textures, support } = withBinary('public/roo
   const length = read(Buffer.alloc(4)).readUInt32LE()
   assert(length <= size - 4, 'truncated room header')
   const header = JSON.parse(read(Buffer.alloc(length)).toString('utf8'))
+  const covers = header.meshes.map(({ material }) => material.userData?.yearbook).filter(Boolean)
+  assert.deepEqual(covers.sort(), [1993, 2023, 2025], 'yearbook covers on the packed study table')
   const sizes = header.imageSizes.concat(header.meshes.flatMap((m) => m.sizes))
   assert.equal(
     sizes.reduce((bytes, n) => bytes + n, 4 + length),
@@ -86,6 +88,7 @@ for (const [name, x, z, height] of [
   ['desk', -4.91, 1.35, 0.75],
   ['backpack', -0.685, -2.481, 0.487],
   ['ice machine', 10.48, -0.49, 2.1],
+  ['yearbook display', 10.15, 8.5, 0.75],
 ]) {
   const { ground, roof } = surfaces.contact(x, z, height, true)
   assert(Math.abs(ground - height) < 0.01, name + ' landing')
