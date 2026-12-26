@@ -13,6 +13,8 @@
     "test:hall": "node tools/hall.mjs",
     "test:paths": "node tools/path.mjs && node tools/routes.mjs",
     "test:power": "node tools/power.mjs",
+    "test:pace": "node tools/pace.mjs",
+    "test:sightlines": "node tools/sightlines.mjs",
     "test:hdr": "node tools/hdr.mjs",
     "test:browser": "node tools/jump.mjs && node tools/check.mjs && node tools/display.mjs",
     "verify": "node tools/verify.mjs",
