@@ -539,6 +539,24 @@ async function directShelf() {
   assert(await shelf.isVisible(), 'Escape on the class picker must not close the page')
   assert.equal(await page.locator('canvas').count(), 0)
   assert.deepEqual(requests, [], 'The class picker should open without the room or the archive')
+  await page.route(archive + '**', (route) => route.fulfill({ path: sample }))
+  for (const [year, scan] of [[2021, 12], [2026, 11]]) {
+    await shelf.locator(`[data-year="${year}"]`).tap()
+    const label = `Class of ${year}, scan ${scan}`
+    const source = await page.locator('.source').getAttribute('href')
+    await page.locator('[data-do=bookmark]').tap()
+    await page.locator('[data-do=shelf]').tap()
+    const saved = page.locator('.saved .row')
+    assert.equal(await saved.locator('span').textContent(), label)
+    assert.equal(await page.locator('.saved .remove').getAttribute('aria-label'), 'Remove bookmark, ' + label)
+    await saved.tap()
+    assert.equal(await page.locator('#yearbooks-title').textContent(), `Class of ${year}`)
+    assert.equal(await page.locator('.source').getAttribute('href'), source)
+    await page.locator('.sheet img').first().waitFor()
+    assert((await page.locator('.sheet img').first().getAttribute('alt')).startsWith(label))
+    await page.locator('[data-do=bookmark]').tap()
+    await page.locator('[data-do=shelf]').tap()
+  }
   await shelf.locator('[data-year="2025"]').tap()
   const toast = page.locator('.yearbooks .toast')
   for (const [width, height, control] of [

@@ -19,7 +19,9 @@ const titleOf = ({ year }) => `Class of ${year}`
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value))
-const named = (book, scan) => `${titleOf(book)}, scan ${scan}`
+const classAt = (book, scan) =>
+  classes.find((entry) => entry.junior && entry.book === book && entry.scan === scan) ?? book
+const named = (book, scan) => `${titleOf(classAt(book, scan))}, scan ${scan}`
 
 const searchable = (text) =>
   text
@@ -387,7 +389,7 @@ export function yearbooks({ show, copy, updateLink }) {
     remove.setAttribute('aria-label', `Remove bookmark, ${named(book, at)}`)
     const link = choice
       ? row(`Scan ${at}`, sectionAt(book, at), () => leap(at))
-      : row(named(book, at), sectionAt(book, at), () => open(book.year, at))
+      : row(named(book, at), sectionAt(book, at), () => open(classAt(book, at).year, at))
     return el('li', {}, link, remove)
   }
 
