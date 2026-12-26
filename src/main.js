@@ -70,10 +70,18 @@ async function init() {
     const model = dorm ? dorm.loadDorm() : await loadRoom()
     scene.add(model.room)
     const yard = outside(scene, breeze, model.plan)
-    const lighting = light(renderer, scene, model, bake)
+    const { sunlight, loaded } = light(renderer, scene, model, bake)
     T.DefaultLoadingManager.itemEnd('room')
-    const [sunlight] = await Promise.all([lighting, decodeImages(model)])
-    return { model, yard, sunlight }
+    const view = bake ? {} : effects(model, yard)
+    await Promise.all([loaded, decodeImages(model), view.post?.compile(scene)])
+    return { model, sunlight, ...view }
+  }
+  function effects(model, yard) {
+    camera.layers.enable(1)
+    scene.add(contactShadows(model.patches))
+    motes(scene, breeze)
+    const post = lens(renderer, camera, meter(renderer), software, scene.userData.shared)
+    return { post, mirrors: reflections(scene, model, yard, renderer) }
   }
   function decodeImages({ images = new Map() }) {
     return Promise.all(Array.from(images.values(), (image) => image.load()))
@@ -84,7 +92,7 @@ async function init() {
     await new Promise((resolve) => canvas.addEventListener('webglcontextrestored', resolve, { once: true }))
     document.documentElement.classList.remove('unavailable')
   }
-  const [{ model, yard, sunlight }] = await Promise.all([loadScene(), textures])
+  const [{ model, sunlight, post, mirrors }] = await Promise.all([loadScene(), textures])
   delete window.macAssets
   async function upload() {
     await decodeImages(model)
@@ -117,11 +125,6 @@ async function init() {
 
   const targets = dorm ? null : places(model.walls)
   const covers = targets && !test ? nearbyCovers(model.room, still) : null
-  camera.layers.enable(1)
-  scene.add(contactShadows(model.patches))
-  motes(scene, breeze)
-  const post = lens(renderer, camera, meter(renderer), software, scene.userData.shared)
-  const mirrors = reflections(scene, model, yard, renderer)
   const output = !test && !software ? display(gl, still) : null
   let settings, cleanup
   let firstFrame = true,

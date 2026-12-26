@@ -42,34 +42,35 @@ function depthMap(renderer, layer, limits, distance, plan) {
   }
 }
 
-async function reflections({ plan, probeUrl }) {
-  const file = probeUrl ?? '/probe.bin'
-  const res = await fetch(window.macAssets?.[file] || (plan ? file : file + '?rev=hall-2'))
-  if (!res.ok) throw Error('Unable to load room reflections')
-  const data = await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+// Shaders depend on the size of each map, so the maps exist before their pixels.
+function reflectionMaps(plan) {
   const maps = {}
-  let start = 0
   for (const [zone, { size }] of Object.entries(plan ? dormProbes(plan) : probes)) {
-    const pixels = 12 * size * size
-    const tex = new T.DataTexture(
-      new Uint32Array(data, start, pixels),
-      3 * size,
-      4 * size,
-      T.RGBFormat,
-      T.UnsignedInt101111Type,
-    )
-    start += pixels * 4
+    const tex = new T.DataTexture(null, 3 * size, 4 * size, T.RGBFormat, T.UnsignedInt101111Type)
     tex.mapping = T.CubeUVReflectionMapping
     tex.minFilter = tex.magFilter = T.LinearFilter
-    tex.needsUpdate = true
     maps[zone] = tex
   }
   return maps
 }
 
+async function loadReflections({ plan, probeUrl }, maps) {
+  const file = probeUrl ?? '/probe.bin'
+  const res = await fetch(window.macAssets?.[file] || (plan ? file : file + '?rev=hall-2'))
+  if (!res.ok) throw Error('Unable to load room reflections')
+  const data = await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+  let start = 0
+  for (const tex of Object.values(maps)) {
+    const pixels = tex.image.width * tex.image.height
+    tex.image.data = new Uint32Array(data, start, pixels)
+    tex.needsUpdate = true
+    start += pixels * 4
+  }
+}
+
 // The bake stores diffuse irradiance / pi. Direct sun and the view-dependent
 // specular lobe are evaluated independently from the current camera.
-export async function light(renderer, scene, model, bake) {
+export function light(renderer, scene, model, bake) {
   const { room, plan } = model
   const shared = (scene.userData.shared = finishes())
   const cafe = plan
@@ -95,7 +96,6 @@ export async function light(renderer, scene, model, bake) {
       interiorRoom: { value: true },
       irradianceGain: { value: bounceGain },
     })
-    await loadIrradiance(model, model.giUrl)
   } else
     for (const [zone, { eye, walls }] of Object.entries(probes)) {
       uniforms[zone] = {
@@ -206,8 +206,10 @@ export async function light(renderer, scene, model, bake) {
     }
     renderer.setRenderTarget(null)
   }
+  const loading = plan ? [loadIrradiance(model, model.giUrl)] : []
   if (!bake) {
-    const maps = await reflections(model)
+    const maps = reflectionMaps(plan)
+    loading.push(loadReflections(model, maps))
     if (plan) {
       scene.environment = maps.bedroom
       shared.hallMap.value = maps.hall
@@ -215,7 +217,7 @@ export async function light(renderer, scene, model, bake) {
       for (const mesh of room.children)
         mesh.material.envMap = maps[mesh.material.userData.probe ?? mesh.userData.zone]
   }
-  return sunlight
+  return { sunlight, loaded: Promise.all(loading) }
 }
 
 export function shootProbe(renderer, scene, plan) {
