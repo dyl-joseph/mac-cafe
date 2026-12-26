@@ -7,6 +7,11 @@ import { travel, spawn } from '../src/walk.js'
 const file = readFileSync(new URL('../public/room.bin', import.meta.url))
 const { walls, support } = JSON.parse(file.toString('utf8', 4, 4 + file.readUInt32LE(0)))
 const field = terrain(support)
+const underMirror = field.contact(7.79, 28.77, 0, true, 1.72)
+assert(
+  underMirror && !underMirror.obstacle && underMirror.roof > 1.72 && underMirror.roof < 2.14,
+  'The lower foyer mirror must leave the floor clear but limit jumps underneath it',
+)
 
 function walkPath(name, points) {
   const [x, z] = points[0]
