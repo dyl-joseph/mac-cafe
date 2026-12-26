@@ -301,7 +301,11 @@ try {
 
   const touch = await room(true)
   await touch.locator('#reset').tap()
+  await go(touch, 'Mac Café', 11.51, 17.36, 0)
+  const warning = touch.getByText('This spot is unavailable.', { exact: true })
+  assert(await warning.isVisible())
   await enterHall(touch, true)
+  assert(await warning.isHidden(), 'The old stair warning still covers reception')
   await go(touch, 'Mail Alcove', 7.23, 15.12, 1.526, -0.045)
   for (const [width, height] of [
     [390, 844],
