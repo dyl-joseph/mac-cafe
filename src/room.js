@@ -47,6 +47,25 @@ export async function loadIrradiance(model, path) {
   }
 }
 
+async function loadRoomParts({ size, parts }) {
+  const room = new Uint8Array(size)
+  await Promise.all(
+    parts.map(async ({ url, integrity, offset }) => {
+      const response = await fetch(url, { integrity })
+      if (!response.ok) throw Error('Unable to load the room')
+      await response.body.pipeThrough(new DecompressionStream('gzip')).pipeTo(
+        new WritableStream({
+          write(bytes) {
+            room.set(bytes, offset)
+            offset += bytes.length
+          },
+        }),
+      )
+    }),
+  )
+  return room.buffer
+}
+
 export async function loadRoom(canvas) {
   const fonts = loadFonts(full).catch((error) => console.warn('Unable to load scene font', error))
   if (full) {
@@ -54,8 +73,9 @@ export async function loadRoom(canvas) {
     return sourceRoom()
   }
   const url = window.macAssets?.['/room.bin'] || '/room.bin?rev=gallery-paint-1'
+  const manifest = import.meta.env.ROOM_PARTS
   const [data] = await Promise.all([
-    loadBinary(url, 'Unable to load the room'),
+    manifest ? loadRoomParts(manifest) : loadBinary(url, 'Unable to load the room'),
     MeshoptDecoder.ready,
     fonts,
   ])
