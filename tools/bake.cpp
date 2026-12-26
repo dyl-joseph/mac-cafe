@@ -68,11 +68,17 @@ struct Vert{V p,n,c;};
 struct Tri{unsigned a,b,c;};
 struct Lamp{V p;float width,depth,area;};
 RTCScene scene;
-inline RTCRay ray(V p,V d,float len=64){
- return {p.x,p.y,p.z,.00045f,d.x,d.y,d.z,0,len,~0u,0,0};
+unsigned cafeEnd, indoorEnd;
+struct Door{float x,z,radius;};
+Door garden;
+struct Room{float left,right,back,front;};
+Room games;
+
+inline RTCRay ray(V p,V d,unsigned i,float len=64){
+ return {p.x,p.y,p.z,.00045f,d.x,d.y,d.z,0,len,i<indoorEnd?1u:~0u,0,0};
 }
-inline bool clear(V p,V d,float len=64){
- auto r=ray(p,d,len);
+inline bool clear(V p,V d,unsigned i,float len=64){
+ auto r=ray(p,d,i,len);
  rtcOccluded1(scene,&r);
  return r.tfar>0;
 }
@@ -82,11 +88,23 @@ Window opening{};
 unsigned char leaves[512][3072];
 // A ray escaping through the shared edges of two walls, the floor or the
 // ceiling must never sample outdoor sky. Test it on the window plane.
-inline bool aperture(V p,V d){
+inline bool aperture(V p,V d,unsigned i){
  if(opening.radius>0){
    if(d.z>=-.00001f)return false;
    const V hit=p+d*max(0.f,(opening.z-p.z)/d.z);
    return fabsf(hit.x-opening.x)<=opening.radius && hit.y>=opening.sill && hit.y<=opening.head;
+ }
+ if(i>=indoorEnd)return true;
+ if(i>=cafeEnd){
+   if(d.z>.00001f){
+     const V h=p+d*((games.front-p.z)/d.z);
+     if(h.y>=0 && h.y<2.97f && fabsf(h.x-9.15f)<.96f)return true;
+     if(h.y>.68f && h.y<2.75f &&
+       (fabsf(h.x+1.72f)<.79f||fabsf(h.x-1.44f)<.79f||fabsf(h.x-4.6f)<.79f))return true;
+   }
+   if(d.x>=-.00001f)return false;
+   const V h=p+d*((garden.x-p.x)/d.x);
+   return fabsf(h.z-garden.z)<garden.radius && h.y>=0 && h.y<2.65f;
  }
  if(d.x>=-.00001f)return false;
  if(p.x<=-6.101f)return true;
@@ -96,13 +114,26 @@ inline bool aperture(V p,V d){
  if(fabsf(h.z-(bay*3.66f-9.15f))>(bay?.944f:.984f))return false;
  return h.y>=(bay?.675f:-.002f)&&h.y<=(bay?2.945f:2.765f);
 }
-inline V emittedFrom(V p,V n){
+inline V emittedFrom(V p,V n,unsigned i){
  if(opening.radius>0){
    V o=p+n*.0015f;
    o.y=clamp(o.y,.0005f,opening.ceiling-.0005f);
    return o;
  }
  V o=p+n*.003f;
+ if(i>=indoorEnd)return o;
+ if(i>=cafeEnd){
+   o.y=max(.001f,o.y);
+   if(p.y<=2.9801f)o.y=min(o.y,2.978f);
+   if(p.z>=games.back-.0001f && p.z<=games.front+.0001f){
+     o.z=min(o.z,games.front-.002f);
+     if(p.x>=games.left-.0001f && p.x<=games.right+.0001f){
+       o.x=clamp(o.x,games.left+.002f,games.right-.002f);
+       o.z=max(o.z,games.back+.002f);
+     }
+   }
+   return o;
+ }
  o.y=clamp(o.y,.001f,3.658f);
  if(p.z<=10.9801f)o.z=clamp(o.z,-10.978f,10.978f);
  if(p.x<=10.9801f)o.x=min(o.x,10.978f);
@@ -110,7 +141,8 @@ inline V emittedFrom(V p,V n){
  return o;
 }
 // Foliage on the exterior glazing plane. Same projection as the material shaders.
-float transmission(V p){
+float transmission(V p,unsigned i){
+ if(i>=cafeEnd)return 1;
  if(opening.radius>0){
    V hit=p+opening.sun*((opening.z-p.z)/opening.sun.z);
    p={-6.1f,hit.y,opening.x-hit.x+1.83f};
@@ -134,25 +166,55 @@ int main(int argc,char** argv){
  const auto geometrySize=8+N*sizeof(Vert)+M*sizeof(Tri);
  unsigned count;
  if(fseek(in,geometrySize,SEEK_SET)||fread(&count,4,1,in)!=1||!count||
-    bytes!=geometrySize+4+count*sizeof(Lamp)+(dorm?sizeof(Window):0)){
+    bytes!=geometrySize+4+count*sizeof(Lamp)+(dorm?sizeof(Window):sizeof(Door)+sizeof(Room)+8)){
    fprintf(stderr,"Incomplete scene export. Run %s again.\n",dorm?"npm run bake:dorm":"node tools/export.mjs");return 3;
  }
  vector<Lamp> lamps(count);
  if(fread(lamps.data(),sizeof(Lamp),count,in)!=count)return 3;
- if(dorm && fread(&opening,sizeof(Window),1,in)!=1)return 3;
+ if(dorm){
+   if(fread(&opening,sizeof(Window),1,in)!=1)return 3;
+   cafeEnd=indoorEnd=N;
+ }else{
+   if(fread(&garden,sizeof(Door),1,in)!=1||garden.radius<=0)return 3;
+   if(fread(&games,sizeof(Room),1,in)!=1||games.left>=games.right||games.back>=games.front)return 3;
+   if(fread(&cafeEnd,4,1,in)!=1||fread(&indoorEnd,4,1,in)!=1||cafeEnd>indoorEnd||indoorEnd>N)return 3;
+ }
  const V sun=dorm?opening.sun:V{-1,.42,-.52}.unit();
  fseek(in,8,SEEK_SET);
  vector<Vert> v(N);vector<Tri> f(M);
- fread(v.data(),sizeof(Vert),N,in);fread(f.data(),sizeof(Tri),M,in);fclose(in);
+ if(fread(v.data(),sizeof(Vert),N,in)!=N||fread(f.data(),sizeof(Tri),M,in)!=M)return 3;
+ fclose(in);
  auto dev=rtcNewDevice(nullptr);
- scene=rtcNewScene(dev);auto geo=rtcNewGeometry(dev,RTC_GEOMETRY_TYPE_TRIANGLE);
- for(Tri& t:f){
+ if(!dev)return 4;
+ if(indoorEnd<N && !rtcGetDeviceProperty(dev,RTC_DEVICE_PROPERTY_RAY_MASK_SUPPORTED)){
+   fprintf(stderr,"The hall lighting bake needs Embree with ray masks enabled.\n");
+   return 4;
+ }
+ scene=rtcNewScene(dev);
+ unsigned split=0;
+ for(unsigned i=0;i<M;i++){
+   Tri& t=f[i];
    if(t.a>=N||t.b>=N||t.c>=N)return 4;
+   const bool indoor=t.a<indoorEnd;
+   if(indoor!=(t.b<indoorEnd)||indoor!=(t.c<indoorEnd)||(indoor && i!=split)){
+     fprintf(stderr,"Expected indoor triangles before exterior geometry. Re-export the scene.\n");
+     return 4;
+   }
+   if(indoor)split++;
    if(v[t.a].c.x<0)t.b=t.c=t.a;
  }
- rtcSetSharedGeometryBuffer(geo,RTC_BUFFER_TYPE_VERTEX,0,RTC_FORMAT_FLOAT3,v.data(),0,sizeof(Vert),N);
- rtcSetSharedGeometryBuffer(geo,RTC_BUFFER_TYPE_INDEX,0,RTC_FORMAT_UINT3,f.data(),0,sizeof(Tri),M);
- rtcCommitGeometry(geo);rtcAttachGeometry(scene,geo);rtcReleaseGeometry(geo);rtcCommitScene(scene);
+ auto add=[&](unsigned id,unsigned start,unsigned length){
+   auto geo=rtcNewGeometry(dev,RTC_GEOMETRY_TYPE_TRIANGLE);
+   rtcSetSharedGeometryBuffer(geo,RTC_BUFFER_TYPE_VERTEX,0,RTC_FORMAT_FLOAT3,v.data(),0,sizeof(Vert),N);
+   rtcSetSharedGeometryBuffer(geo,RTC_BUFFER_TYPE_INDEX,0,RTC_FORMAT_UINT3,f.data()+start,0,sizeof(Tri),length);
+   rtcSetGeometryMask(geo,1u<<id);
+   rtcCommitGeometry(geo);
+   rtcAttachGeometryByID(scene,geo,id);
+   rtcReleaseGeometry(geo);
+ };
+ add(0,0,split);
+ if(split<M)add(1,split,M-split);
+ rtcCommitScene(scene);
  vector<V> energy(N),old(N),work(N);
  vector<float> weight(N);
  vector<V> seq(samples);
@@ -168,7 +230,7 @@ int main(int argc,char** argv){
  // Direct irradiance from the ceiling diffusers. Kept separate from sunlight.
  #pragma omp parallel for schedule(dynamic,256)
  for(int i=0;i<lightCount;i++){
-  auto [p,n,c]=v[i];p=emittedFrom(p,n); float power=0;
+  auto [p,n,c]=v[i];p=emittedFrom(p,n,i); float power=0;
   for(auto l:lamps){
    // Integrate the rectangular area of each ceiling panel. A staggered grid
    // suppresses the hard point-source shadows below the chair legs.
@@ -181,33 +243,42 @@ int main(int argc,char** argv){
     V d=mid-p;float r2=d.dot(d);
     if(d.y<=0||r2>48||n.dot(d)<=0)continue;
     float r=sqrtf(r2);
-    if(clear(p,d*(1/r),r-.01f))power+=(l.area/taps)*n.dot(d)*d.y/(r2*(r2+l.area*.22f));
+    if(clear(p,d*(1/r),i,r-.01f))power+=(l.area/taps)*n.dot(d)*d.y/(r2*(r2+l.area*.22f));
    }
   }
-  energy[i]=V{.96f,.985f,1.f}*(power*1.02f);
+  const V diffuser=(i>=cafeEnd && i<indoorEnd)?V{1.15f,.985f,.81f}:V{.96f,.985f,1.f};
+  energy[i]=diffuser*(power*1.02f);
  }
  if(!start)fprintf(stderr,"lights %.2f\n",omp_get_wtime()-t0);
  for(int pass=start;pass<3;pass++){
   #pragma omp parallel for schedule(dynamic,64)
   for(int i=0;i<(int)N;i++){
-   auto [p,n,c]=v[i]; p=emittedFrom(p,n);
+   auto [p,n,c]=v[i]; p=emittedFrom(p,n,i);
    float angle=(i*0x97654321u)*1.462918e-9f;
    V tx=n.cross(fabsf(n.z)<.8?V{0,0,1}:V{1,0,0}).unit();
    V x=tx*cosf(angle)+n.cross(tx)*sinf(angle),y=n.cross(x);
    V light={};
    for(V q:seq){
     V d=x*q.x+y*q.y+n*q.z;
-    RTCRayHit h;h.ray=ray(p,d);h.hit.geomID=RTC_INVALID_GEOMETRY_ID;
+    RTCRayHit h;h.ray=ray(p,d,i);h.hit.geomID=RTC_INVALID_GEOMETRY_ID;
     rtcIntersect1(scene,&h);
     if(h.hit.geomID==RTC_INVALID_GEOMETRY_ID){
-     if(!pass && aperture(p,d))light=light+(d.y>0?V{1.74f,2.28f,3.16f}:V{.98f,1.01f,.78f});
+     if(!pass && aperture(p,d,i)){
+       V daylight=d.y>0?V{1.74f,2.28f,3.16f}:V{.98f,1.01f,.78f};
+       if(i>=cafeEnd && i<indoorEnd){
+         const float sky=clamp((d.y-.14f)*2.5f,0.f,1.f);
+         const V glow=d.z>0?V{1.48f,1.096f,.77f}:V{2.46f,1.68f,.99f};
+         daylight=daylight*(sky*.69f)+glow*(1-sky);
+       }
+       light=light+daylight;
+     }
     }else{
-     auto t=f[h.hit.primID];
+     auto t=f[h.hit.primID+(h.hit.geomID?split:0)];
      if(pass==0){
       V normal=V{h.hit.Ng_x,h.hit.Ng_y,h.hit.Ng_z}.unit();
       float k=normal.dot(sun);
-      if(k>0 && normal.dot(d)<0 && aperture(p+d*h.ray.tfar,sun) && clear(p+d*h.ray.tfar+normal*.002f,sun))
-        light=light+v[t.a].c*beam*(k*transmission(p+d*h.ray.tfar));
+      if(k>0 && normal.dot(d)<0 && aperture(p+d*h.ray.tfar,sun,t.a) && clear(p+d*h.ray.tfar+normal*.002f,sun,i<cafeEnd?i:indoorEnd))
+        light=light+v[t.a].c*beam*(k*transmission(p+d*h.ray.tfar,t.a));
      }else{
       float a=h.hit.u,b=h.hit.v;
       light=light+(old[t.a]*(1-a-b)+old[t.b]*a+old[t.c]*b)*v[t.a].c;

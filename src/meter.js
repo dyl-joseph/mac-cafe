@@ -33,7 +33,7 @@ export function meter(renderer) {
     }
     float key=exp2(total/count);
     float adaptation=mix(.567,.395,smoothstep(.034,.078,key));
-    float goal=clamp(1.43*pow(.155/key,adaptation),.69,2.58);
+    float goal=clamp(1.43*pow(.155/key,adaptation),.51,2.58);
     float old=texture2D(history,vec2(.5)).r;
     float gain=mix(old,goal,1.-exp(-dt*(goal>old?2.65:6.2)));
     gl_FragColor=vec4(gain,key,0.,1.);

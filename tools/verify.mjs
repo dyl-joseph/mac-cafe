@@ -59,6 +59,7 @@ if (task === 'all' || task === 'paths') {
     env.MAC_CAFE_PORT = String(source.httpServer.address().port)
     console.log('Source routes on port', env.MAC_CAFE_PORT)
     await node('path')
+    await node('routes')
   } finally {
     await source.close()
     delete env.MAC_CAFE_PORT
@@ -75,7 +76,7 @@ async function checkBuild() {
     console.log('Private build', env.URL)
     await node('ui', task === 'ui' || task === 'all' ? 'play' : 'doctor')
     if (task === 'all') {
-      for (const name of ['jump', 'check', 'visits', 'display', 'power']) await node(name)
+      for (const name of ['jump', 'check', 'visits', 'display', 'power', 'hall']) await node(name)
     }
     if (task === 'hdr' || task === 'visits') await node(task)
     if (task === 'all' || task === 'bombadil') {

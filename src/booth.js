@@ -129,7 +129,7 @@ function door(p, radio) {
     box(p, bronze, s * 0.451, 1.026, -0.013, 0.018, 2.052, 0.064)
   }
   box(p, trim, 0, 2.082, 0.003, 1.022, 0.056, 0.106)
-  box(p, bronze, 0, 1.027, -0.076, 0.914, 2.054, 0.028)
+  box(p, bronze, 0, 1.04, -0.068, 0.96, 2.08, 0.052)
   box(p, steel, 0, 0.005, 0.003, 0.921, 0.01, 0.139)
   const board = (x, y, w, h) => {
     const g = new T.BoxGeometry(w, h, 0.048, Math.ceil(w / 0.077), Math.ceil(h / 0.077), 1)

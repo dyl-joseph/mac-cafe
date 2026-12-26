@@ -120,7 +120,7 @@ try {
     }
   })
   const quality = page.getByLabel('Rendering quality')
-  assert.equal(await quality.inputValue(), software || compact ? 'saver' : 'balanced')
+  assert.equal(await quality.inputValue(), 'fine')
   assert((await read()).frames > 0, 'the room must draw before it goes idle')
   await quiet('Starting view')
   await page.keyboard.press('h')
@@ -242,10 +242,7 @@ try {
   await page.waitForTimeout(1500)
   assert((await read()).frames > beforeLoss, 'the room must redraw after context restoration')
   await quiet('Restored graphics')
-  assert.equal(
-    await page.evaluate(() => document.querySelector('canvas').getContext('webgl2').getError()),
-    0,
-  )
+  assert.equal(await page.evaluate(() => document.querySelector('canvas').getContext('webgl2').getError()), 0)
   assert.deepEqual(errors, [])
   console.log(
     'Idle checks passed after loading, turning, hiding, returning, resizing, jumping and WebGL recovery',

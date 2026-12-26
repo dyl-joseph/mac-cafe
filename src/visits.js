@@ -18,7 +18,11 @@ export function visits({ controls, camera, canvas, targets, capture }) {
     notice.textContent = text
     notice.hidden = false
     clearTimeout(hideNotice)
-    hideNotice = setTimeout(() => (notice.hidden = true), time)
+    remind()
+    hideNotice = setTimeout(() => {
+      notice.hidden = true
+      remind()
+    }, time)
   }
   function seatHint() {
     if (touch.matches) return
@@ -116,9 +120,10 @@ export function visits({ controls, camera, canvas, targets, capture }) {
       reminder = undefined
       remaining -= performance.now() - start
     }
-    if (document.hidden || modal() || remaining <= 0) return
+    if (document.hidden || modal() || !notice.hidden || remaining <= 0) return
     start = performance.now()
     reminder = setTimeout(() => {
+      reminder = undefined
       remaining = 0
       notify(touch.matches ? 'Tap the camera to take a photo.' : 'Press C to take a photo.', 5200)
       if (!reduced.matches)

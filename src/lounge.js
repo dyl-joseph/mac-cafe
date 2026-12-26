@@ -45,11 +45,18 @@ function art(w, h, paint) {
   return tex
 }
 
-function weave(type) {
+export function weave(type, palette) {
   const seat = type === 'seat'
   const rand = randomStream(seat ? 891 : 149)
   const size = seat ? 512 : 1024
-  const [r, g, b] = seat ? [107, 112, 124] : [121, 138, 108]
+  const {
+    dye: [r, g, b],
+    edge,
+    piping,
+  } = palette ??
+  (seat
+    ? { dye: [107, 112, 124], edge: '#43454f', piping: '#6c707b' }
+    : { dye: [121, 138, 108], edge: '#515b43', piping: '#778360' })
   const map = art(size, size, (ctx) => {
     const image = ctx.createImageData(size, size)
     const warp = Float32Array.from({ length: size }, () => (rand() - 0.5) * 27)
@@ -89,9 +96,9 @@ function weave(type) {
     }
     ctx.putImageData(image, 0, 0)
     ctx.scale(size / 1024, size / 1024)
-    ctx.fillStyle = seat ? '#43454f' : '#515b43'
+    ctx.fillStyle = edge
     ctx.fillRect(0, 0, 24, 1024)
-    ctx.fillStyle = seat ? '#6c707b' : '#778360'
+    ctx.fillStyle = piping
     ctx.fillRect(5, 0, 14, 1024)
     for (let y = 0; y < 1024; y += 6) {
       ctx.fillStyle = seat ? '#989aa2' : rand() > 0.5 ? '#ccd0ad' : '#a7b68c'
@@ -116,7 +123,7 @@ function weave(type) {
 
 // Cross section of a bolster, sweeping up its front, across the top,
 // down the back, and underneath. The piping is part of the section.
-function bolster(w, h, d, r, type, offset) {
+export function bolster(w, h, d, r, type, offset) {
   const p = [],
     uv = [],
     idx = []
@@ -380,14 +387,7 @@ export function lounge(scene, block) {
     const h = tableWidth ? 0.338 : 0.196
     mesh(
       base,
-      bolster(
-        w - 0.023,
-        h,
-        d - 0.033,
-        tableWidth ? 0.047 : 0.049,
-        tableWidth ? 'support' : 'frame',
-        rand(),
-      ),
+      bolster(w - 0.023, h, d - 0.033, tableWidth ? 0.047 : 0.049, tableWidth ? 'support' : 'frame', rand()),
       cloth,
       0,
       0.06 + h / 2,

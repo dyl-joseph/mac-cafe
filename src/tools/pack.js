@@ -107,11 +107,7 @@ function simplify({ geometry, material, userData }, gi) {
       12,
     ),
     mapped
-      ? encoder.encodeVertexBuffer(
-          encoder.encodeFilterExp(coords, count, 8, 16, 'SharedComponent'),
-          count,
-          8,
-        )
+      ? encoder.encodeVertexBuffer(encoder.encodeFilterExp(coords, count, 8, 16, 'SharedComponent'), count, 8)
       : new Uint8Array(),
     encoder.encodeVertexBuffer(new Uint8Array(normals.buffer), count, 4),
     encoder.encodeVertexBuffer(bounce, count, 4),
@@ -120,12 +116,7 @@ function simplify({ geometry, material, userData }, gi) {
   return { streams, count, indices: high.length }
 }
 
-const [response] = await Promise.all([
-  fetch('/gi.bin'),
-  encoder.ready,
-  simplifier.ready,
-  loadFonts(true),
-])
+const [response] = await Promise.all([fetch('/gi.bin'), encoder.ready, simplifier.ready, loadFonts(true)])
 const gi = new Uint8Array(await response.arrayBuffer())
 const { room, count, walls, support, patches } = interior()
 if (gi.length !== count * 3) throw Error('Rebake lighting before packing the room')
@@ -135,7 +126,12 @@ const imageSizes = parts.map((bytes) => bytes.length)
 const meshes = room.children.map((o, i) => {
   const { streams, ...header } = simplify(o, gi)
   parts.push(...streams)
-  return { ...header, material: materials[i], sizes: streams.map((bytes) => bytes.length) }
+  return {
+    ...header,
+    zone: o.userData.zone,
+    material: materials[i],
+    sizes: streams.map((bytes) => bytes.length),
+  }
 })
 const header = new TextEncoder().encode(
   JSON.stringify({ sourceVertices: count, walls, support, patches, textures, imageSizes, meshes }),

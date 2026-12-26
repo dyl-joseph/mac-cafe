@@ -94,3 +94,48 @@ export const desks = layouts.map(([x, z, yaw, locations], id) => {
   }
   return { x, z, yaw, tall, chairs }
 })
+
+export function hallSeats(seat) {
+  const half = PI / 2
+  function row(key, x, z, yaw, count, width, style) {
+    for (let i = 0; i < count; i++) {
+      const step = (i - (count - 1) / 2) * width
+      seat(key + i, x + step * cos(yaw), z - step * sin(yaw), yaw + PI, { width, ...style })
+    }
+  }
+  const couch = { height: 0.47, depth: 0.789, back: 0.175 }
+  row('s1', 3.216, 32.598, half, 3, 0.737, couch)
+  row('s2', 4.804, 33.942, PI, 3, 0.737, couch)
+  row('s3', 6.804, 32.956, -half, 2, 0.737, couch)
+  row('s4', 4.82, 26.902, 0, 4, 0.737, couch)
+  for (const [id, x, z] of [
+    ['o1', 4.514, 32.45],
+    ['o2', 5.277, 32.62],
+    ['o3', 4.963, 31.862],
+  ])
+    seat(id, x, z, Math.atan2(x - 6.855, z - 33.993), {
+      height: 0.43,
+      width: 0.56,
+      depth: 0.56,
+      back: 0,
+      question: 'Who had the next turn?',
+    })
+  seat('papasan', 3.396, 29.657, 1.009 + PI, { width: 0.8, height: 0.4 })
+  seat('upright', -2.776, 29.222, half + 0.062, {
+    width: 0.47,
+    height: 0.47,
+    depth: 0.45,
+    back: 0.06,
+    question: 'What did you play here?',
+  })
+  row('lobby', 10.491, 29.865, -half, 3, 0.663, {
+    height: 0.47,
+    depth: 0.52,
+    back: 0,
+    question: 'Who were you waiting for?',
+  })
+  const bench = { height: 0.43, depth: 0.66, back: 0.11 }
+  row('court', -6.978, 9.15, -half, 3, 0.63, bench)
+  row('west', 6.78, 37.455, half, 3, 0.63, bench)
+  row('east', 11.52, 37.455, -half, 3, 0.63, bench)
+}

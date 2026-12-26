@@ -1,3 +1,5 @@
+import { campus } from './campus.js'
+import { gardenShrubs } from './planting.js'
 import { font } from './font.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -268,12 +270,9 @@ function quad(parent) {
   }
 }
 export function outside(scene, breeze, plan) {
-  const parent = group(scene, -6.1, 0, 0)
-  if (plan) {
-    parent.position.set(plan.width / 2, 0, plan.windowZ)
-    parent.rotation.y = plan.courtyardYaw
-    parent.translateZ(-1.83)
-  }
+  if (!plan) return campus(scene, breeze, nearTrees)
+  const parent = group(scene, plan.width / 2, 0, plan.windowZ, plan.courtyardYaw)
+  parent.translateZ(-1.83)
   parent.name = 'Campus'
   sky(parent)
   lawn(parent)
@@ -284,7 +283,7 @@ export function outside(scene, breeze, plan) {
 }
 // Real branches in front of the distant photographed canopy. Each spray
 // starts at a twig tip. The trunk, roots and crown are two draw calls per grove.
-function nearTrees(parent, breeze) {
+function nearTrees(parent, breeze, trees, hedge = false) {
   const V = T.Vector3
   const v = (x, y, z) => new V(x, y, z)
   const sun = v(-1, 0.42, -0.52).normalize()
@@ -376,11 +375,12 @@ function nearTrees(parent, breeze) {
     }
     return spline
   }
-  for (const [x, z, size] of [
+  const grove = trees ?? [
     [-6.78, -6.53, 1.08],
     [-5.96, 2.62, 0.92],
     [-6.24, 12.05, 1.21],
-  ]) {
+  ]
+  for (const [x, z, size] of grove) {
     const base = v(x, -0.11, z)
     const top = base.clone().add(v(0.24 * random(), 3.44 * size, -0.35))
     const trunk = limb(
@@ -444,17 +444,49 @@ function nearTrees(parent, breeze) {
     }
   }
   // Staggered clusters of clipped foundation planting by the window sills.
-  for (let t = 0; t < 15; t++) {
-    const z = -6.67 + 1.27 * t
-    const h = 0.64 + 0.33 * random()
-    const radius = 0.63 + 0.15 * random()
-    const x = -(1.17 + random() * 0.22)
-    for (let n = 0; n < 136; n++) {
+  if (!trees) {
+    for (let t = 0; t < 15; t++) {
+      const z = -6.67 + 1.27 * t
+      const h = 0.64 + 0.33 * random()
+      const radius = 0.63 + 0.15 * random()
+      const x = -(1.17 + random() * 0.22)
+      shrub(x, z, radius, h, 136)
+    }
+  }
+  const planting = []
+  if (hedge) {
+    for (let j = 0; j < 12; j++)
+      planting.push([
+        -7.27 - 0.22 * random(),
+        -6.75 + 1.216 * j,
+        0.63 + 0.15 * random(),
+        0.64 + 0.33 * random(),
+      ])
+    planting.push(...gardenShrubs)
+  }
+  for (const [x, z, radius, h] of planting) {
+    for (let j = 0; j < 6; j++) {
+      const theta = j * 2.4
+      const root = v(x, 0.012, z)
+      const stem = root
+        .clone()
+        .add(v(0.234 * radius * Math.cos(theta), 0.275 * h, 0.231 * radius * Math.sin(theta)))
+      const tip = root
+        .clone()
+        .add(v(0.822 * radius * Math.cos(theta), 0.602 * h, 0.827 * radius * Math.sin(theta)))
+      limb([root, stem, tip], 0.021, 4, 5)
+    }
+    shrub(x, z, radius, h, 193)
+  }
+  function shrub(x, z, radius, h, count) {
+    for (let n = 0; n < count; n++) {
       const r = random() ** 0.52
       const a = 2.4 * n
       const dx = r * radius * Math.cos(a),
         dz = r * radius * Math.sin(a)
-      const y = h * (1 - 0.51 * r ** 3) * (0.72 + random() * 0.32)
+      const y = trees
+        ? h * (1 - 0.57 * r ** 3) * (0.54 + random() * 0.52)
+        : h * (1 - 0.51 * r ** 3) * (0.72 + random() * 0.32)
       const dir = v(
         dx + 0.24 * random() - 0.12,
         0.44 + random() * 0.44,
@@ -475,7 +507,7 @@ function nearTrees(parent, breeze) {
   }
   const bark = texture('bark.webp')
   bark.wrapS = bark.wrapT = T.RepeatWrapping
-  batch(wood, basic({ map: bark, vertexColors: true, side: T.DoubleSide }))
+  batch(wood, basic({ map: bark, vertexColors: true, side: T.DoubleSide })).layers.enable(3)
   const leaves = basic({
     map: texture('branch.webp'),
     vertexColors: true,
@@ -504,6 +536,7 @@ function nearTrees(parent, breeze) {
     )
   }
   const crown = batch(cards, leaves)
+  crown.layers.enable(4)
   if (!breeze) return
   crown.onBeforeRender = () => {
     if (leaves.userData.time) leaves.userData.time.value = performance.now() * 0.001

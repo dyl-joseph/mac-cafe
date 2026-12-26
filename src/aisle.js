@@ -94,63 +94,6 @@ function returnAir(p, x) {
   for (let i = -1; i < 2; i++) box(a, bronze, 0.311 * i, 0, 0.019, 0.009, 0.155, 0.021)
 }
 
-function lobby(p) {
-  const paint = mat(0xe2d5b3, 0.89)
-  const teal = mat(0x586d72, 0.71)
-  const lamp = mat(0xe9ded2, 0.56, 0, { emissive: 0xffefda, emissiveIntensity: 3.5 })
-  box(p, paint, 0, 1.53, -4.13, 3.3, 3.06, 0.14)
-  box(p, paint, 0, 2.923, -2.02, 3.23, 0.09, 4.18)
-  for (const s of [-1, 1]) {
-    const a = group(p, s * 1.45, 0, -2.05, (-s * PI) / 2)
-    const offset = s * 1.14
-    box(a, paint, 0, 2.55, -0.051, 4.14, 0.82, 0.1)
-    for (const [l, r] of [
-      [-2.07, offset - 0.51],
-      [offset + 0.51, 2.07],
-    ]) {
-      const center = (l + r) / 2
-      box(a, paint, center, 1.07, -0.051, r - l, 2.14, 0.1)
-      box(a, teal, center, 0.55, 0.003, r - l, 1.1, 0.015)
-      box(a, edge, center, 1.12, 0.026, r - l, 0.043, 0.055)
-      box(a, rubber, center, 0.049, 0.023, r - l, 0.098, 0.028)
-    }
-    reveal(a, offset, 0.008, 1.02, 2.14, bronze)
-    const recess = group(a, offset, 0, 0)
-    for (const i of [-1, 1]) box(recess, bronze, 0.542 * i, 1.07, -0.33, 0.067, 2.14, 0.67)
-    box(recess, s > 0 ? teal : rubber, 0, 1.099, -0.659, 1.123, 2.2, 0.06)
-    box(recess, rubber, 0, 2.176, -0.33, 1.05, 0.06, 0.67)
-    box(recess, oak, 0, -0.024, -0.38, 1.05, 0.044, 0.54)
-    if (s < 0) {
-      const notices = group(a, 0.6, 1.78, 0.023)
-      box(notices, edge, 0, 0, 0, 2.16, 1.08, 0.046)
-      box(notices, ivory, 0, 0, 0.023, 2.112, 1.032, 0.009)
-      for (const [x, y, angle, color] of [
-        [-0.78, 0.18, -0.018, teal],
-        [-0.41, -0.09, 0.074, matte],
-        [-0.05, 0.21, 0.008, bronze],
-        [0.34, 0.075, -0.036, alarm],
-        [0.77, 0.17, -0.085, teal],
-        [0.68, -0.24, 0.041, bronze],
-      ]) {
-        const paper = group(notices, x, y, 0.03)
-        paper.rotation.z = angle
-        box(paper, white, 0, 0, 0, 0.264, 0.349, 0.003)
-        box(paper, color, 0, 0.078, 0.002, 0.222, 0.102, 0.002)
-        for (let i = 0; i < 5; i++) box(paper, matte, 0, -0.008 - i * 0.018, 0.002, 0.218, 0.006, 0.002)
-        stud(paper, bronze, 0, 0.158, 0.004, 0.006, 0.007)
-      }
-    }
-  }
-  for (const z of [-1.02, -3.07]) {
-    box(p, porcelain, 0, 2.845, z, 1.24, 0.07, 0.34)
-    box(p, lamp, 0, 2.804, z, 1.2, 0.017, 0.3).userData.lampArea = 0.3
-  }
-  box(p, teal, 0, 0.55, -4.05, 3.06, 1.1, 0.026)
-  box(p, edge, 0, 1.12, -4.035, 3.06, 0.043, 0.055)
-  box(p, rubber, 0, 0.049, -4.032, 3.06, 0.098, 0.028)
-  box(p, wood(0xc6905f, 1.2, 2.4), 0, -0.046, -2.045, 3.2, 0.09, 4.15)
-}
-
 function veneer(p, i, y, w, h, glazed = false) {
   const g = new T.BoxGeometry(w, h, 0.056, glazed ? 34 : 13, glazed ? 77 : 29, 1)
   const { position, uv } = g.attributes
@@ -178,8 +121,8 @@ function veneer(p, i, y, w, h, glazed = false) {
 }
 
 function entryDoor(p, i) {
-  const a = group(p, i * 0.96, 0, 0)
-  const hinge = i === -1 ? -1 : 1
+  const hinge = i <= 0 ? -1 : 1
+  const a = i === 0 ? group(p, -0.48, 0, -0.48, PI / 2) : group(p, i * 0.96, 0, 0)
   veneer(a, i, 1.0695, 0.947, 2.091, true)
   for (const side of [-1, 1]) {
     for (const z of [0.023, -0.035]) {
@@ -190,7 +133,7 @@ function entryDoor(p, i) {
     box(a, bronze, 0, 1.541 + side * 0.299, -0.006, 0.618, 0.014, 0.048)
   }
   plane(a, clear, 0, 1.541, -0.006, 0.607, 0.598)
-  plane(a, clear, 0, 2.385, -0.032, 0.945, 0.41)
+  plane(p, clear, i * 0.96, 2.385, -0.032, 0.945, 0.41)
   const hx = -hinge * 0.371
   for (const y of [0.265, 1.067, 1.9]) {
     box(a, matte, 0.437 * hinge, y, 0.024, 0.04, 0.116, 0.006)
@@ -235,7 +178,6 @@ function entryDoor(p, i) {
 }
 
 function entry(a) {
-  lobby(a)
   reveal(a, 0, 0.032, span, 2.575, doorframe)
   box(a, steel, 0, 0.003, -0.016, span, 0.006, 0.125)
   box(a, doorframe, 0, 2.157, -0.025, span, 0.076, 0.116)
@@ -254,7 +196,7 @@ function entry(a) {
 
 function serviceDoor(a) {
   reveal(a, 0, 0.033, 0.944, 2.134, doorframe)
-  box(a, rubber, 0, 1.067, -0.06, 0.953, 2.134, 0.049)
+  box(a, rubber, 0, 1.086, -0.04, 1.02, 2.172, 0.078)
   box(a, steel, 0, 0.004, -0.016, 0.944, 0.008, 0.125)
   veneer(a, 2, 1.07, 0.933, 2.118)
   for (const y of [0.265, 1.067, 1.9]) cylinder(a, steel, 0.469, y, 0.031, 0.008, 0.125, 12)
@@ -413,7 +355,9 @@ export function entranceWall(front, block) {
 
   const a = group(front, -entrance, 0, 0)
   entry(a)
-  block(entrance, end - 0.081, span, 0.162, true)
+  for (const side of [-1, 1]) block(entrance + side * 0.96, end - 0.081, 0.96, 0.162, true)
+  block(entrance + 0.48, end + 0.48, 0.1, 0.96, true)
+  block(entrance + 0.48, end + 0.85, 0.28, 0.1, true)
   switches(group(a, -1.66, 0, 0))
   clock(a)
   recycling(group(a, 1.91, 0, 0.383, -0.073))

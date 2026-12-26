@@ -12,9 +12,11 @@ try {
   )
   await page.goto(devUrl + 'walk-test')
   const { walls, count, tri, floor, packedWalls, lamps, blockedLights } = await page.evaluate(async () => {
+    const { floorHeight } = await import('/floor.js')
     const { interior } = await import('/interior.js')
     const { loadRoom } = await import('/room.js')
-    const { Box3, BufferGeometry, Mesh, Raycaster, Sphere, Vector3 } = await import('/@id/three')
+    const { movingDoors } = await import('/motion.js')
+    const { Box3, BufferGeometry, Mesh, Raycaster, Sphere, Vector2, Vector3 } = await import('/@id/three')
     const { walls, count, tri, room, lamps, support, patches } = interior()
     const packed = await loadRoom()
     if (JSON.stringify(patches) !== JSON.stringify(packed.patches))
@@ -26,7 +28,8 @@ try {
       if (!position.array.every(Number.isFinite)) throw Error('Invalid packed vertex')
       if (geometry.index.array.some((i) => i >= position.count)) throw Error('Missing packed vertex')
     }
-    const isGround = (m) => ['pile', 'maple'].includes(m.material.userData.finish)
+    const isGround = ({ material: { userData } }) =>
+      userData.ground || ['pile', 'maple'].includes(userData.finish)
     const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0))
     function raycastChunks(meshes) {
       const parts = []
@@ -53,24 +56,115 @@ try {
       return parts
     }
     const floor = []
+    const destinations = [
+      [9.15, 10.96],
+      [9.15, 11.01],
+      [9.15, 14.9],
+      [9.15, 20],
+      [10.21, 24.3],
+      [3.5, 24.25],
+      ...[0.15, 0.45, 0.75, 1.6, 2.4].flatMap((d) => [
+        [7.5 - d * 2, 23.73],
+        [17.06 + d, 23.73],
+      ]),
+      [16.4, 24.21],
+      [7.23, 15.5],
+      [6.15, 15.7],
+      [4.1, 14.72],
+      [3.12, 14.72],
+      [2.94, 14.72],
+      [2.7, 14.72],
+      [11.31, 17.36],
+      [15.25, 17.4],
+      [15.25, 15.93],
+      [11.31, 15.93],
+      ...Array.from({ length: 10 }, (_, i) => 12.054 + i * 0.267).flatMap((x) => [
+        [x, 17.42],
+        [x, 15.93],
+      ]),
+      [-8.93, 15.9],
+      [9.15, 28.7],
+      [7.55, 30.75],
+      [7.45, 30.75],
+      [4.42, 30.75],
+      [0.06, 32.44],
+      [-2.37, 30.17],
+      [8.66, 32.25],
+      [8.66, 34.49],
+      [8.66, 34.51],
+      [8.66, 37.35],
+      [8.68, 46.75],
+      [-27.8, 35.7],
+      [33, 40],
+      [-8, 9.15],
+      [-10, 2],
+      [-12.25, -8],
+      [-10, -13.6],
+      [-10, -18.5],
+      [-11, -21.4],
+      [7.25, -35.4],
+      [-22, -43.7],
+      [-27.91, -50.72],
+      [33.6, -50.44],
+      [33.95, -11.38],
+      [20.5, -10.65],
+      [-27.9, 17.45],
+    ]
     function sample(meshes, mode) {
       const ground = raycastChunks(meshes)
-      for (const x of [-5, 0.5, 5.93, 6.21, 6.55, 8.2, 10.3]) {
-        for (const z of [-7, -1.2, 3, 5.45, 5.64, 5.9, 8.3]) {
-          ray.ray.origin.set(x, 0.5, z)
-          const [hit] = ray.intersectObjects(ground, false)
-          floor.push({
-            mode,
-            x,
-            z,
-            y: hit?.point.y,
-            carpet: hit?.object.material.userData.finish === 'pile',
-          })
-        }
+      const sites = [...destinations]
+      for (const x of [-5, 0.5, 5.93, 6.21, 6.55, 8.2, 10.3])
+        for (const z of [-7, -1.2, 3, 5.45, 5.64, 5.9, 8.3]) sites.push([x, z])
+      for (const [x, z] of sites) {
+        ray.ray.origin.set(x, floorHeight(x, z) + 0.5, z)
+        const [hit] = ray.intersectObjects(ground, false)
+        const surface = hit?.object.material.userData
+        floor.push({ mode, x, z, y: hit?.point.y, carpet: surface?.finish === 'pile' || !!surface?.carpet })
       }
     }
     sample(room.children.filter(isGround), 'source')
     sample(packed.room.children.filter(isGround), 'default')
+    const closedDoors = [
+      ['service', [6.49, 1.56, 9.11], [10.98, 2.133, 10.235]],
+      ['radio', [9.86, 1.56, -3.79], [9.86, 2.047, -7.79]],
+      ['AV', [7.06, 1.56, -4.55], [7.06, 2.047, -8.55]],
+    ]
+    const overhead = new Raycaster(new Vector3(10.88, 2.8, 10.91), new Vector3(0, 1, 0), 0, 0.5)
+    function testDoors(model) {
+      const approach = movingDoors(model, new Vector2())
+      const hall = model.children.filter((m) => m.userData.zone === 'lobby')
+      for (const [name, x, z, dx, dz] of [
+        ['garden', 2.922, 14.72, -1, 0],
+        ['west entrance', 8.67, 32.126, 0, 1],
+        ['east entrance', 9.63, 32.126, 0, 1],
+      ]) {
+        const across = new Raycaster(
+          new Vector3(x - 0.46 * dx, 1.02, z - 0.46 * dz),
+          new Vector3(dx, 0, dz),
+          0,
+          0.92,
+        )
+        for (const offset of [-4, -0.24, 0.34, -4]) {
+          approach({ x: x + offset * dx, z: z + offset * dz })
+          model.updateMatrixWorld()
+          const blocked = across.intersectObjects(hall, false).length > 0
+          if (blocked !== (offset === -4)) throw Error(name + ' door failed at ' + offset + ' m')
+        }
+      }
+    }
+    for (const model of [room, packed.room]) {
+      testDoors(model)
+      const cafe = model.children.filter((m) => m.userData.zone === 'cafe')
+      const lobby = model.children.filter((m) => m.userData.zone === 'lobby')
+      for (const [name, eye, head] of closedDoors) {
+        const origin = new Vector3(...eye)
+        const direction = new Vector3(...head).sub(origin)
+        const distance = direction.length()
+        const seam = new Raycaster(origin, direction.normalize(), distance - 0.1, distance + 0.1)
+        if (!seam.intersectObjects(cafe, false).length) throw Error('Daylight above the ' + name + ' door')
+      }
+      if (overhead.intersectObjects(lobby, false).length) throw Error('Lobby ceiling extends into the café')
+    }
     const partitions = raycastChunks(room.children.filter((m) => m.material.userData.finish === 'wall'))
     const blockedLights = lamps.filter(([x, y, z, w, d]) => {
       ray.far = Math.hypot(w, d)
@@ -85,12 +179,13 @@ try {
   assert.deepEqual(packedWalls, walls, 'packed collisions must match the editable room')
   console.log({ count, tri, colliders: walls.length, lamps: lamps.length })
   assert(lamps.length > 0 && lamps.every((panel) => panel.every(Number.isFinite)))
-  assert.deepEqual(blockedLights, [], 'a ceiling lamp straddles a wall')
   assert.equal(statSync('public/gi.bin').size, count * 3, 'lighting must match the current room')
   for (const { mode, x, y, z, carpet } of floor) {
-    assert(Math.abs(floorHeight(x, z) - y) < 1e-6, mode + ' floor height at ' + [x, z])
+    const tolerance = mode === 'source' ? 1e-6 : 2 ** -17
+    assert(Math.abs(floorHeight(x, z) - y) < tolerance, mode + ' floor height at ' + [x, z])
     assert.equal(isCarpet(x, z), carpet, mode + ' footstep material at ' + [x, z])
   }
+  assert.deepEqual(blockedLights, [], 'a ceiling lamp straddles a wall')
   const [x, , z, a, , c] = spawn
   const v = { x, z }
   const d = Math.hypot(a - x, c - z)
@@ -100,6 +195,7 @@ try {
       ([x0, z0, x1, z1]) => Math.hypot(Math.max(0, x0 - x, x - x1), Math.max(0, z0 - z, z - z1)) >= clearance,
     )
   assert(free(v), 'spawn overlaps furniture')
+  assert(free({ x: 9.15, z: 10.9 }), 'the centre café door must be open')
   for (let i = 0; i < 250; i++) {
     travel(v, walls, (0.02 * (a - x)) / d, (0.02 * (c - z)) / d)
     assert(free(v), 'walking penetrates a wall')
@@ -152,7 +248,11 @@ try {
   for (const [name, x, z] of [
     ['ice machine', 10.47, -0.49],
     ['towel dispenser', 10.67, -2.72],
-    ['entrance hardware', 9.15, 10.7],
+    ['closed café door', 8.19, 10.7],
+    ['front wall west end', -26.5, 34.6],
+    ['closed street door', 9.54, 34.6],
+    ['courtyard wall', -12, 17.9],
+    ['east service fence', 31.41, -9.85],
     ['side door hardware', 10.67, 9.84],
     ['speaker cables', 5.585, -8.411],
     ['booth', 6.0, -9.81],

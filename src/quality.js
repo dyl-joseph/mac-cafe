@@ -9,7 +9,7 @@ export function quality(software, full, test, onChange) {
   const select = document.getElementById('quality')
   const key = 'mac-cafe-quality'
   for (const [id, preset] of Object.entries(presets)) select.add(new Option(preset.name, id))
-  select.value = full ? 'fine' : software || compact ? 'saver' : 'balanced'
+  select.value = 'fine'
   if (!test && !full) {
     try {
       const saved = localStorage.getItem(key)

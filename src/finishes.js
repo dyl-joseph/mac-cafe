@@ -1,3 +1,5 @@
+import { mailBay, gardenHinge, smittyBounds } from './floor.js'
+import { picnicSites } from './planting.js'
 import * as T from 'three'
 import { tex } from './kit.js'
 import { windowProjection } from './sun.js'
@@ -8,7 +10,9 @@ export function finishes() {
   const map = tex('transmission.png', 1, 1, false)
   map.wrapS = map.wrapT = T.ClampToEdgeWrapping
   return {
+    picnicCenters: { value: picnicSites.flatMap(([x, z]) => [x, z]) },
     leaves: { value: map },
+    doorNormal: { value: new T.Vector2(1, 0) },
     hems: { value: shadeDrops.map((drop) => shadeTop - drop) },
     faults: { value: tex('patina.jpg', 1, 1, false) },
     coat: { value: tex('varnish.jpg', 1, 1, false) },
@@ -19,7 +23,7 @@ export function finishes() {
   }
 }
 
-export const bounceGain = 'vec3(1.65,1.87,2.08)'
+export const bounceGain = new T.Vector3(1.65, 1.87, 2.08)
 
 const transmittance = `
  uniform highp sampler2DShadow sunDepth;
@@ -52,6 +56,20 @@ const transmittance = `
  }
 
  uniform sampler2D leaves;
+ uniform bool cafeWindows, interiorRoom;
+ uniform vec2 doorNormal;
+ float roomSun(vec3 pt){
+   vec2 hit = pt.yz+vec2(.42,-.52)*(pt.x-(${mailBay.left}));
+   if(hit.x>=2.65 || abs(hit.y-${mailBay.door})>=${mailBay.radius}) return 0.;
+   vec2 start=pt.xz-vec2(${gardenHinge.x},${gardenHinge.z});
+   vec2 slope=vec2(1.,.52);
+   float t=dot(start,doorNormal)/dot(slope,doorNormal);
+   float u=dot(start-t*slope,vec2(-doorNormal.y,doorNormal.x));
+   float y=pt.y+.42*t;
+   if(t<.036 || u<0. || u>1.058 || y>2.145) return 1.;
+   float edge=min(.36-abs(u-.529),.445-abs(y-1.506));
+   return smoothstep(-.016,.016,edge);
+ }
  float canopy(vec3 pt){
   #ifdef DORM
   vec2 hit=windowHit(pt);
@@ -83,6 +101,45 @@ const surface = {
   diffuseColor.rgb *= 1.+.19*grain.x + .87*wear;
   roughnessFactor=clamp(roughnessFactor+.21*grain.x-.09*wear,.22,.54);
   `,
+  blades: `
+    float bunch = texture2D(faults,wp.xz*.425).g;
+    float shade = fract(sin(dot(floor(wp.xz*117.),vec2(73.21,18.44)))*4823.87);
+    diffuseColor.rgb *= mix(vec3(.29,.52,.36),vec3(1.19,1.12,.927),.49*bunch+.21*shade+.32*smoothstep(0.,.05,wp.y));
+  `,
+  mulch: `
+    float fibers = texture2D(faults,wp.zx*1.41).g;
+    float grit = dot(diffuseColor.rgb,vec3(.27,.65,.08));
+    diffuseColor.rgb=vec3(.102,.061,.034)*(.23+grit*4.54)*(.53+.87*fibers);
+  `,
+  turf: `
+    vec3 thatch = texture2D(faults,wp.xz*.071).rgb;
+    float seed = texture2D(faults,wp.zx*.017+thatch.r*.075).g;
+    vec3 other = texture2D(map, mat2(.68,-.94,.94,.68)*vMapUv + .53).rgb;
+    float blade = texture2D(faults,wp.xz*1.51).g;
+    diffuseColor.rgb=mix(diffuseColor.rgb,diffuse*other,.28);
+    diffuseColor.rgb*=vec3(.68,.868,.85)*(.38+.87*thatch.g+.25*seed+.41*(blade-.48));
+    diffuseColor.rgb*=mix(vec3(1.16,.98,.82),vec3(.76,1.02,.98),smoothstep(.25,.82,seed));
+    float closest = 100.;
+    for(int i=0;i<${picnicSites.length};i++) closest=min(closest,distance(wp.xz,picnicCenters[i]));
+    float dust=1.-smoothstep(1.36,2.39,closest+1.4*(blade-.5)+2.2*(thatch.g-.55));
+    vec3 soil = vec3(.072,.046,.029)*(.22+1.5*blade)*(.47+1.1*other.g);
+    diffuseColor.rgb=mix(diffuseColor.rgb,soil,.89*dust);
+  `,
+  paving: `
+    vec2 st=wp.xz/1.88+vec2(.15,.38);
+    vec2 d=abs(fract(st+.5)-.5);
+    vec2 aa=max(fwidth(st),vec2(.0006));
+    vec2 seam=(1.-smoothstep(vec2(.0013),aa+.0025,d))*.0025/(aa+.0025);
+    vec2 edge=step(vec2(.003),d)*(1.-smoothstep(vec2(.004),aa+.006,d))*.006/(aa+.006);
+    vec2 slab=floor(st+.5);
+    float tint=fract(sin(dot(slab,vec2(78.92,92.141)))*1868.4965);
+    float spots=texture2D(faults,wp.zx*.26).g;
+    diffuseColor.rgb*=vec3(.89,.91,.99)*(.85+.099*tint+.18*spots-.77*max(seam.x,seam.y)+.13*max(edge.x,edge.y));
+  `,
+  road: `
+    float dirt=texture2D(faults,wp.xz*.084).r;
+    diffuseColor.rgb*=.63+.42*dirt;
+  `,
   lacquer: `
   vec2 varnish=texture2D(coat,vMapUv*1.27+wp.xz*.076).rg-.5;
   roughnessFactor=clamp(.045+.91*roughnessFactor+.31*varnish.x+.15*varnish.y,.26,.56);
@@ -97,12 +154,16 @@ const surface = {
  `,
   shade: `
   float through=clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.);
-  vec2 weave=wp.zy*vec2(390.,512.);
+  vec2 weave=(cafeWindows ? wp.zy : wp.xy)*vec2(390.,512.);
   vec2 attenuation=1.-smoothstep(vec2(.08),vec2(.46),fwidth(weave));
   vec2 yarn=sin(weave*6.283185)*attenuation;
   float mesh=1.+.21*yarn.x+.25*yarn.y;
-  diffuseColor.a=1.-.044*mesh*pow(through,1.48);
+  diffuseColor.a=1.-(cafeWindows ? .044 : 1.-opacity)*mesh*pow(through,1.48);
   diffuseColor.rgb*=1.+.12*(yarn.x+yarn.y);
+  if(!cafeWindows){
+    float thread=texture2D(map,vMapUv).r;
+    totalEmissiveRadiance*=mix(.82,1.09,thread)*(1.+.19*(yarn.x+yarn.y));
+  }
   totalEmissiveRadiance+=vec3(.011,.014,.018)*mesh*through;
  `,
   wall: `
@@ -118,7 +179,7 @@ const surface = {
   float seam=0.;
   paint=mix(vec3(.866,.55,.5),paint,.54);
   #else
-  float seam=1.-smoothstep(0.,.033,abs(wp.y-1.20));
+  float seam=cafeWindows ? 1.-smoothstep(0.,.033,abs(wp.y-1.20)) : 0.;
   #endif
   float smudge=(1.-smoothstep(.34,.52,paint.g))*(foot+.3*seam+.14);
   diffuseColor.rgb*=clamp(.986+(paint.r-.866)*.86-smudge*.23-.11*seam-.18*foot-marks*.08,.46,1.1);
@@ -155,7 +216,7 @@ const surface = {
   vec3 haze=texture2D(faults,vec2(abs(inverseTransformDirection(normal,viewMatrix).x)>.5 ? wp.z : wp.x,wp.y)*vec2(.74,.47)).rgb;
   float grazing=1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.);
   roughnessFactor=.067+.105*haze.g;
-  diffuseColor.a=clamp(.19+.44*pow(grazing,3.)+.23*(haze.g-.5)+.3*max(0.,haze.b-.7),.11,.66);
+  diffuseColor.a=clamp(opacity+.41*pow(grazing,3.)+.14*(haze.g-.5)+.21*max(0.,haze.b-.7),.05,.6);
  `,
   window: `
   #ifdef DORM
@@ -172,7 +233,57 @@ const surface = {
   diffuseColor.a=clamp(.062+.27*pow(clamp(1.-abs(dot(normal,normalize(vViewPosition))),0.,1.),3.)+.064*stain+max(0.,dirt.b-.6)*.43,.05,.6);
  `,
 }
+const smittyReflection = `
+    vec3 r=reflect(normalize(wp-cameraPosition),inverseTransformDirection(normal,viewMatrix));
+    float t=(${smittyBounds.front}-wp.z)/max(.05,r.z);
+    vec2 pane=wp.xy+r.xy*t;
+    float center=1.44+3.16*clamp(round((pane.x-1.44)/3.16),-1.,1.);
+    vec2 inset=vec2(.70,.98)-abs(pane-vec2(center,1.68));
+    float margin=min(inset.x,inset.y);
+    float grazing=1.-clamp(dot(normal,geometryViewDir),0.,1.);
+`
 const finish = {
+  trophy: `
+    vec3 n=inverseTransformDirection(normal,viewMatrix);
+    vec3 r=reflect(normalize(wp-cameraPosition),n);
+    float t=(2.94-wp.y)/max(.054,r.y);
+    vec2 hit=wp.xz+t*r.xz;
+    vec2 d=abs(hit-vec2(9.15,17.71));
+    float glow=length(d-vec2(.7065,1.06));
+    float strip=exp(-440.*pow(abs(r.x+.51*r.z),2.))*max(0.,r.x);
+    outgoingLight+=diffuseColor.rgb*(.39*strip+.88*(1.-smoothstep(.04,.67,glow))*max(0.,r.y));
+  `,
+  basin: `
+    vec3 r=reflect(normalize(wp-cameraPosition),inverseTransformDirection(normal,viewMatrix));
+    float t=(wp.x-${mailBay.left})/max(.09,-r.x);
+    vec2 d=abs(wp.yz+t*r.yz-vec2(1.506,${mailBay.door}))-vec2(.447,.362);
+    float opening=1.-smoothstep(-.26,.59,max(d.x,d.y));
+    outgoingLight+=vec3(1.,.92,.81)*opening*.19*max(0.,-r.x);
+  `,
+  keycap: `
+    vec3 r=reflect(normalize(wp-cameraPosition),inverseTransformDirection(normal,viewMatrix));
+    float edge=1.-clamp(dot(normal,geometryViewDir),0.,1.);
+    float strips=exp(-386.*pow(abs(r.z-.31*r.x),2.))+.62*exp(-334.*pow(abs(r.z+.8*r.x),2.));
+    diffuseColor.a+=.37*pow(edge,3.);
+    outgoingLight+=vec3(1.,.94,.88)*(.9*strips+.22*edge)*max(0.,r.x);
+  `,
+  ebony: `${smittyReflection}
+    float blur=.026+.065*t;
+    float window=smoothstep(-blur,blur,margin)*smoothstep(.03,.28,r.z);
+    outgoingLight+=vec3(1.,.849,.665)*window*(.024+.258*pow(grazing,4.));
+  `,
+  beverage: `
+    vec3 n=inverseTransformDirection(normal,viewMatrix);
+    vec3 r=reflect(normalize(wp-cameraPosition),n);
+    float strips=exp(-210.*pow(abs(r.z-.61*r.x),2.))+.55*exp(-118.*pow(abs(r.z+.86*r.x),2.));
+    float lip=pow(max(0.,n.y),3.);
+    outgoingLight+=vec3(1.,.95,.86)*(.29*strips*max(0.,r.x)+lip*(.11+.18*max(0.,r.x)));
+  `,
+  tableTennis: `${smittyReflection}
+    float blur=.06+.102*t;
+    float window=smoothstep(-blur,blur,margin)*smoothstep(.1,.45,r.z);
+    outgoingLight+=vec3(1.,.87,.71)*window*(.064+.386*pow(grazing,4.));
+  `,
   pull: `
   vec3 r=reflect(normalize(wp-cameraPosition),inverseTransformDirection(normal,viewMatrix));
   bool hall=wp.z>10.98;
@@ -221,8 +332,8 @@ const finish = {
   float skylight=max(0.,.55*wn.y-.74*wn.z+.21);
   float fade=clamp(1.-.09*(wp.z-opening.y),.0,1.);
   #else
-  float skylight=max(0.,.55*wn.y-.74*wn.x+.21);
-  float fade=clamp(.55-.09*wp.x,.0,1.);
+  float skylight=max(0.,.55*wn.y+.74*(cafeWindows ? -wn.x : wn.z)+.21);
+  float fade=clamp(cafeWindows ? .55-.09*wp.x : .93-.096*(${smittyBounds.front}-wp.z),.0,1.);
   #endif
   vec3 nap=mix(vec3(.92,.96,1.),diffuseColor.rgb,.47);
   outgoingLight+=nap*edge*edge*(.27*bounce+.049*skylight*fade);
@@ -231,7 +342,7 @@ const finish = {
   outgoingLight+=reflectedLight.indirectSpecular*(1./diffuseColor.a-1.);
  `,
   maple: `
-  bool raised=wp.y>.24;
+  bool raised=cafeWindows && wp.y>.24;
   if(cameraPosition.y>0. && (raised ? textureSize(stageImage,0).x>1 : wp.y<.05 && textureSize(reflected,0).x>1)){
     vec3 wn=inverseTransformDirection(normal,viewMatrix);
     vec3 incident=wp-cameraPosition;
@@ -265,7 +376,7 @@ const finish = {
 export function applySurface(shader, m, shared) {
   const kind = m.userData.finish
   Object.assign(shader.uniforms, shared)
-  const declarations = `uniform float hems[6];uniform sampler2D faults,coat,reflected,stageImage;uniform mat4 mirrorProjection,stageProjection;`
+  const declarations = `uniform vec2 picnicCenters[${picnicSites.length}];uniform float hems[6];uniform sampler2D faults,coat,reflected,stageImage;uniform mat4 mirrorProjection,stageProjection;`
   shader.fragmentShader =
     declarations +
     (shared.opening
@@ -278,7 +389,7 @@ export function applySurface(shader, m, shared) {
         '#include <lights_fragment_begin>',
         T.ShaderChunk.lights_fragment_begin.replace(
           'getDirectionalLightInfo( directionalLight, directLight );',
-          'getDirectionalLightInfo( directionalLight, directLight ); float light = canopy(wp); if(receiveShadow && light>0.)light *= sunlight(inverseTransformDirection(nonPerturbedNormal,viewMatrix)); directLight.color *= light;',
+          'getDirectionalLightInfo( directionalLight, directLight ); float light = cafeWindows ? canopy(wp) : (interiorRoom ? roomSun(wp) : 1.); if(receiveShadow && light>0.)light *= sunlight(inverseTransformDirection(nonPerturbedNormal,viewMatrix)); directLight.color *= light*(interiorRoom?vec3(1.):vec3(.661,.743,.828));',
         ),
       )
       .replace(

@@ -16,7 +16,7 @@ function indices(bytes, count, vertices) {
 async function sourceRoom() {
   const { interior } = await import('./interior.js')
   const model = interior()
-  await loadIrradiance(model, '/gi.bin?rev=gallery-paint-1')
+  await loadIrradiance(model, '/gi.bin?rev=hall-2')
   return model
 }
 
@@ -35,11 +35,11 @@ export async function loadIrradiance(model, path) {
 
 export async function loadRoom(canvas) {
   const fonts = loadFonts(full).catch((error) => console.warn('Unable to load scene font', error))
-  if (full) {
+  if (full && import.meta.env.MODE !== 'dorm') {
     await fonts
     return sourceRoom()
   }
-  const response = await fetch(window.macAssets?.['/room.bin'] || '/room.bin?rev=gallery-paint-1')
+  const response = await fetch(window.macAssets?.['/room.bin'] || '/room.bin?rev=hall-2')
   if (!response.ok) throw Error('Unable to load the room')
   const [data] = await Promise.all([response.arrayBuffer(), MeshoptDecoder.ready, fonts])
   let at = 4
@@ -69,8 +69,10 @@ export async function loadRoom(canvas) {
   const room = new T.Group()
   let vertices = 0,
     tri = 0
-  for (const { count, material, indices } of meshes) {
-    room.add(roomMesh(new T.BufferGeometry(), materials.parse(material)))
+  for (const { count, material, indices, zone } of meshes) {
+    const mesh = roomMesh(new T.BufferGeometry(), materials.parse(material))
+    mesh.userData.zone = zone
+    room.add(mesh)
     vertices += count
     tri += indices / 3
   }

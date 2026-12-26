@@ -307,7 +307,7 @@ body.clean #hud {
     gap: 5px;
   }
   h1 {
-    font-size: 38px;
+    font-size: clamp(28px, 13vw - 12px, 38px);
   }
   #hud header {
     top: max(16px, env(safe-area-inset-top));
@@ -326,10 +326,11 @@ body.clean #hud {
     font-size: 13px;
   }
   .touch-tip {
+    flex: none;
     text-align: right;
     line-height: 1.45;
     display: block;
-    font-size: 13px;
+    font-size: clamp(11px, 3.1vw, 13px);
   }
   .loading .touch-tip {
     display: none;
