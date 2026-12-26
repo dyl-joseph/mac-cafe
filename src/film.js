@@ -65,12 +65,14 @@ function decode({ bytes, ...photo }) {
 }
 
 // Older builds open version 1 explicitly. Their photo IDs start with the creation time.
+const appId = (id) => typeof id === 'string' && /^[a-z0-9]{8}-[a-z0-9]{0,8}$/.test(id)
+
 function legacyCover(photos, keep) {
   const keys = photos.getAllKeys()
   keys.onsuccess = () => {
     const ids = keys.result
     if (!ids.length) return
-    if (ids.every((id) => /^[a-z0-9]{8}-[a-z0-9]{0,8}$/.test(id))) {
+    if (ids.every(appId)) {
       const prefix = ids.at(-1).slice(0, 8)
       const latest = photos.get(ids.find((id) => id.startsWith(prefix)))
       latest.onsuccess = () => {
@@ -107,6 +109,49 @@ async function cover() {
   return { count, photo: newest && decode(newest) }
 }
 
+// Refresh the cover and loaded prints in the same snapshot as the ordered keys.
+function list(loaded) {
+  return run('readonly', (photos) => {
+    const result = []
+    const indexed = photos.indexNames.contains('created')
+    const start = indexed ? photos.count() : photos.getAllKeys()
+    start.onsuccess = () => {
+      if ((indexed ? start.result : start.result.length) <= 24) {
+        const all = photos.getAll()
+        all.onsuccess = () => result.push(...all.result.map(decode))
+        return
+      }
+      if (!indexed && start.result.every(appId)) {
+        for (const id of start.result) result.push({ id, created: parseInt(id.slice(0, 8), 36) })
+        read()
+        return
+      }
+      const scan = indexed ? photos.index('created').openKeyCursor() : photos.openCursor()
+      scan.onsuccess = () => {
+        const cursor = scan.result
+        if (!cursor) return read()
+        result.push({ id: cursor.primaryKey, created: indexed ? cursor.key : cursor.value.created })
+        cursor.continue()
+      }
+    }
+
+    function read() {
+      const first = result.reduce((a, b) => (!a || b.created > a.created ? b : a), null)
+      for (const photo of result) {
+        if (photo !== first && !loaded.has(photo.id)) continue
+        const request = photos.get(photo.id)
+        request.onsuccess = () => Object.assign(photo, decode(request.result))
+      }
+    }
+    return { result }
+  })
+}
+
+async function get(id) {
+  const photo = await run('readonly', (photos) => photos.get(id))
+  return photo && decode(photo)
+}
+
 async function all() {
   const records = await run('readonly', (photos) => photos.getAll())
   return records.map(decode)
@@ -114,6 +159,8 @@ async function all() {
 
 export const film = {
   cover,
+  list,
+  get,
   all,
   put,
   remove: (id) => run('readwrite', (photos) => photos.delete(id)),

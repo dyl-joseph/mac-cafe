@@ -138,6 +138,57 @@ async function check(schema) {
   assert(await picture.evaluate((img) => img.isConnected), 'returning to the list replaced a photo')
   await start()
   await badge(3, 1)
+  if (schema === 'new') {
+    await other.evaluate(async () => {
+      const { film } = await import('/film.js')
+      const photo = (await film.all()).find((p) => p.id === 'extra')
+      await Promise.all(
+        Array.from({ length: 160 }, (_, i) => {
+          const created = photo.created + i + 1
+          return film.put({ ...photo, created, id: created.toString(36) + '-a', caption: 'Print ' + (i + 1) })
+        }),
+      )
+    })
+    await page.setViewportSize({ width: 860, height: 640 })
+    await page.locator('#album').click()
+    const prints = page.locator('[data-id]')
+    await prints.nth(162).waitFor({ state: 'attached' })
+    await prints.nth(4).locator('img').waitFor()
+    assert.equal(await prints.count(), 163)
+    assert((await page.evaluate(() => window.records)) < 80, 'opening the list read distant photos')
+    const oldest = prints.last()
+    await oldest.press('Enter')
+    await page.locator('[data-part=save][href]').waitFor()
+    assert.equal(await page.locator('#album-caption').inputValue(), 'Seat 1')
+    await page.locator('[data-do=back]').click()
+    assert(await oldest.evaluate((el) => el === document.activeElement))
+    await prints.nth(4).locator('img').waitFor({ state: 'detached' })
+    await page.evaluate(() => {
+      const encode = HTMLCanvasElement.prototype.toBlob
+      window.exports = 0
+      HTMLCanvasElement.prototype.toBlob = function (callback, type, quality) {
+        if (type === 'image/jpeg') window.exports++
+        return encode.call(this, callback, type, quality)
+      }
+    })
+    const download = page.locator('[data-part=save][href]')
+    async function exported() {
+      const url = await download.evaluate((link) => link.href)
+      return page.evaluate(async (url) => {
+        const file = await (await fetch(url)).arrayBuffer()
+        return [...new Uint8Array(await crypto.subtle.digest('SHA-256', file))]
+      }, url)
+    }
+    await prints.first().press('Enter')
+    assert.equal(await page.locator('#album-caption').inputValue(), 'Print 160')
+    const initial = await exported()
+    await page.locator('[data-do=back]').click()
+    await prints.first().press('Enter')
+    assert.deepEqual(await exported(), initial)
+    assert.equal(await page.evaluate(() => window.exports), 1, 'reopening encoded the same photo twice')
+    await page.locator('#album-caption').fill('Edited again')
+    assert.notDeepEqual(await exported(), initial)
+  }
   await context.close()
 }
 
@@ -146,7 +197,7 @@ try {
   await once(server.httpServer, 'listening')
   for (const schema of ['new', 'legacy', 'unsorted']) await check(schema)
   assert.deepEqual(errors, [])
-  console.log('Album badge, mixed photo formats, reload and cross-tab changes passed')
+  console.log('Album cover, mixed formats, reload, large lists and cross-tab changes passed')
 } finally {
   await browser.close()
   await server.close()
