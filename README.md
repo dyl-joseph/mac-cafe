@@ -1,6 +1,6 @@
 # Mac Café • McConnell Hall, UNT
 
-Start in Mac Café. Choose **Enter McConnell Hall** above the café name to go straight to reception. To walk there, follow the wood aisle through the middle door. Turn right for the mail alcove or left for the main stairwell. Continue past the front desk to the foyer and Smitty.
+Start in Mac Café. Choose **Enter McConnell Hall** above the café name to go straight to reception. To walk there, follow the wood aisle through the middle door. Turn right for the mail alcove or keep going past the front desk to the foyer and Smitty.
 
 [Open Mac Café](https://mac-cafe.vercel.app/) · [Enter McConnell Hall](https://mac-cafe.vercel.app/#hall) · [Browse TAMS yearbooks](https://mac-cafe.vercel.app/yearbooks) · [Interior guide and reference footage](docs/McConnell.md)
 
@@ -200,7 +200,7 @@ npm run capture -- -2.64,1.56,-5.11,-4.60,2.85,-10.12 7.4,1.49,6.18,10.4,1.33,10
 
 The path test traces rays down to the rendered floor, compares them to the player’s height and footstep material, and checks access to the main destinations. It also checks that light panels clear the walls and that the packed and editable rooms agree on support heights and contact shadows. The browser suite tests jumping, landing, key repeat, focus, touch, sound, movement, pointer lock and reset. The capture command saves the opening view and both supplied poses in `research/`.
 
-The hall check walks through the café door, mail alcove, main stairs, foyer, vestibule and Smitty. It opens standing and seated views, checks touch controls, rejects links into closed areas and compares reception brightness before and after a visit to the vestibule. It samples the café ceiling for mottling, compares the restroom doors with the plaster beside them, and checks the door glass and Smitty shades for glare. Set `UHD=1` on hardware WebGL to require 3840 × 2160 draws while walking. Set `SHOTS=research/hall` to save images. Set `OFFLINE=1` to test the portable file or `OFFLINE=1 FULL=1` for the full edition.
+The hall check walks through the café door, mail alcove, foyer, vestibule and Smitty. It opens standing and seated views, checks touch controls, rejects links into closed areas and compares reception brightness before and after a visit to the vestibule. It samples the café ceiling for mottling, compares the restroom doors with the plaster beside them, and checks the door glass and Smitty shades for glare. Set `UHD=1` on hardware WebGL to require 3840 × 2160 draws while walking. Set `SHOTS=research/hall` to save images. Set `OFFLINE=1` to test the portable file or `OFFLINE=1 FULL=1` for the full edition.
 
 The visits test takes a photo from a seat, copies and downloads both image formats, reloads the album, checks a shared link in a fresh browser and tries blocked storage. It checks the yearbook table and its lighting, search, progress rings, page turns during loading, slow previews, high-resolution scans, retries and bookmarks across tabs. The test also opens the standalone reader without any scene downloads and checks that the covers work with UNT blocked. By default a local image stands in for inside pages. Set `LIVE_UNT=1` to request the real scans or `OFFLINE=1` to check the portable file and the reader’s offline message. Use `OFFLINE=full` for the full-size build. The test intercepts sharing and clipboard calls so it never posts or overwrites your clipboard.
 
@@ -278,7 +278,7 @@ For changes to material parameters, UVs or canvas artwork, rebuild the probe and
 
 The lounge uses the green modular seating from STEMpede and the newer ceiling and display wall from the fall 2026 newsletter. The modeled ceiling is 3.66 m high, the writing surfaces are 0.75 m high and the camera stands 1.56 m above the floor. Two 13.5 cm risers lead up to the stage. The [floor module](src/floor.js) defines both the visible step edges and the heights used for walking and landing.
 
-The main stairwell is beside the front desk. The mail alcove occupies one bay opposite the stair approach. Two restroom doors flank a recessed display opposite reception. A separate door serves the foyer restroom near Smitty. In the cross hall, a ramp rises on the Smitty side and three shallow steps rise on the other side. The door at the upper landing and both residential entrances stay closed. See the [reference notes](docs/McConnell.md#photographs-footage-and-estimates) for which parts of the layout were inferred.
+The main stair door stays closed beside the front desk. Across the hall, the mail alcove occupies one bay. Two restroom doors flank a recessed display opposite reception. In the cross hall, a ramp rises on the Smitty side and three shallow steps rise on the other side. Both residential entrances stay closed. See the [reference notes](docs/McConnell.md#photographs-footage-and-estimates) for which parts of the layout were inferred.
 
 The three café doors span the end of the aisle and the middle one stands open. At the opposite end, the amateur radio wall projects about 76 cm beyond the AV door. The projection, ice machine, labels and equipment behind the AV shutter are estimates from oblique views.
 

@@ -14,11 +14,11 @@ Look up at the smooth [plaster ceiling](https://mac-cafe.vercel.app/#view=1,-1.2
 | --- | --- |
 | ![Weekly board and trophy case on the way to reception](McConnell/hall.jpg) | ![Oak cubbies, drinking fountains and transom door](McConnell/mail.jpg) |
 
-Across the hall, the [stair entrance](https://mac-cafe.vercel.app/#view=1,9.11,17.38,0,-1.576,-0.055) sits between the weekly board and the desk. Follow the handrails to the [turn in the stairs](https://mac-cafe.vercel.app/#view=1,15.39,15.93,1.59,1.5708,0.182) and the closed door on the upper landing. Back downstairs, the [trophy cabinet](https://mac-cafe.vercel.app/#view=1,10.21,17.65,0,1.511,-0.114) stands beside the first of [two restroom doors](https://mac-cafe.vercel.app/#view=1,9.22,24.31,0,0.418,-0.046). Both doors face reception. The [screen in the recess](https://mac-cafe.vercel.app/#view=1,10.38,20.3,0,1.563,-0.083) reflects the counter as you walk past.
+Across the hall, the [closed stair door](https://mac-cafe.vercel.app/#view=1,8.61,16.31,0,-2.075,-0.134) sits between the weekly board and the desk. The [trophy cabinet](https://mac-cafe.vercel.app/#view=1,10.21,17.65,0,1.511,-0.114) stands beside the first of [two restroom doors](https://mac-cafe.vercel.app/#view=1,9.22,24.31,0,0.418,-0.046). Both doors face reception. The [screen in the recess](https://mac-cafe.vercel.app/#view=1,10.38,20.3,0,1.563,-0.083) reflects the counter as you walk past.
 
-| Main stairwell | Restroom doors |
+| Stair entrance | Restroom doors |
 | --- | --- |
-| ![Open stair door and stone flight just before the desk](McConnell/main-stairs.jpg) | ![Two oak doors and a dark recessed display reflecting reception](McConnell/kiosk.jpg) |
+| ![Closed oak stair door just before the desk](McConnell/main-stairs.jpg) | ![Two oak doors and a dark recessed display reflecting reception](McConnell/kiosk.jpg) |
 
 ## From reception to Smitty
 
@@ -32,7 +32,7 @@ Follow the [counter](https://mac-cafe.vercel.app/#view=1,12.26,23.54,0,-0.29,-0.
 | --- | --- |
 | ![Framed world map at the foot of the ramp](McConnell/map.jpg) | ![Stone steps and handrails just past reception](McConnell/stairs.jpg) |
 
-Return to the desk and head toward the [foyer](https://mac-cafe.vercel.app/#view=1,9.06,23.02,0,2.966,-0.025). Pass a separate restroom door on the right. The [bench](https://mac-cafe.vercel.app/#view=1,lobby1,1.88,-0.045) faces the [divided glass doors](https://mac-cafe.vercel.app/#view=1,8.8,30.75,0,1.5708,-0.03) to Smitty. Walk through the inner entrance doors to look back down the hall from the [vestibule](https://mac-cafe.vercel.app/#view=1,8.93,33.78,0,-0.019,-0.019).
+Return to the desk and head toward the [foyer](https://mac-cafe.vercel.app/#view=1,9.06,23.02,0,2.966,-0.025). Look for the [two convex mirrors](https://mac-cafe.vercel.app/#view=1,10.15,26.59,0,2.065,-0.015) above the dedication plaque on the right. The [bench](https://mac-cafe.vercel.app/#view=1,lobby1,1.88,-0.045) faces the [divided glass doors](https://mac-cafe.vercel.app/#view=1,8.8,30.75,0,1.5708,-0.03) to Smitty. Walk through the inner entrance doors to look back down the hall from the [vestibule](https://mac-cafe.vercel.app/#view=1,8.93,33.78,0,-0.019,-0.019).
 
 | Foyer bench | Vestibule |
 | --- | --- |
@@ -56,10 +56,10 @@ The images above are renders. The [first-floor map](https://tams.unt.edu/sites/d
 | Approach | [2019 entry sequence](https://www.youtube.com/watch?v=PcIQqQOoHmY&t=8s), [2025 café approach](https://www.youtube.com/watch?v=pph66VwiIQk&t=92s) | Divided café doors, ochre and blue paint, chair rail and corridor sightlines |
 | Restroom wall | [TBO at 2:33](https://www.youtube.com/watch?v=c4HNUpRn0GU&t=153s), [fall 2026 TAMS photographs, p. 6](https://tams.unt.edu/alumni/slice_of_pie/fall_2026_newsletter.pdf#page=6) | The photo shows the ViewSonic display, both restroom signs, wood doors and metal kick plates. The earlier video shows the trophy cabinet and handrail. |
 | Mail alcove | [Door and fountains at 1:52](https://www.youtube.com/watch?v=Njnt9HC3zho&t=112s), [looking back at 1:58](https://www.youtube.com/watch?v=Njnt9HC3zho&t=118s) | One bay with three shelf banks, a domed bin, mirror, mat, transom, heater and offset door. Cubby numbers stand in for personal labels. |
-| Main stairwell | [UNT at 0:20](https://www.youtube.com/watch?v=Njnt9HC3zho&t=20s), [TAMS handbook, p. 76](https://tams.unt.edu/studentlife/forms/handbook.pdf#page=76), [noticeboard locations](https://tams.unt.edu/studentlife/advertising.html) | Open stair doorway and pale first treads beside the desk. The stair return, step count and upper landing are inferred. |
+| Main stairwell | [UNT at 0:20](https://www.youtube.com/watch?v=Njnt9HC3zho&t=20s), [TAMS handbook, p. 76](https://tams.unt.edu/studentlife/forms/handbook.pdf#page=76), [noticeboard locations](https://tams.unt.edu/studentlife/advertising.html) | The footage locates the stair entrance beside the desk. The walkthrough keeps this door closed. |
 | Reception | [UNT at 0:17](https://www.youtube.com/watch?v=Njnt9HC3zho&t=17s), [packages at 0:24](https://www.youtube.com/watch?v=Njnt9HC3zho&t=24s), [October 2025, p. 5](https://tams.unt.edu/alumni/slice_of_pie/oct_2025_newsletter_2.pdf#page=5), [December 2025, p. 11](https://tams.unt.edu/alumni/slice_of_pie/dec_2025_newsletter.pdf#page=11) | Curved oak desk and soffit, open staff gap, stone counter, clock wall, service window, monitors, kettle and parcels |
 | Cross hall | [2023 ramp at 3:04](https://www.youtube.com/watch?v=_O9rXGYa0A4&t=184s), [ramp at 1:22](https://www.youtube.com/watch?v=Njnt9HC3zho&t=82s), [steps at 1:26](https://www.youtube.com/watch?v=Njnt9HC3zho&t=86s) | A continuous ramp on the Smitty side, three steps beyond the counter and sloped handrails |
-| Foyer | [Foyer at 0:35](https://www.youtube.com/watch?v=Njnt9HC3zho&t=35s), [turn toward Smitty at 0:38](https://www.youtube.com/watch?v=Njnt9HC3zho&t=38s) | Convex mirrors, a restroom by the entrance, a bench beneath the display cases and glazed doors. The map uses [Natural Earth outlines](https://www.naturalearthdata.com/downloads/50m-cultural-vectors/50m-admin-0-countries-2/). |
+| Foyer | [Foyer at 0:35](https://www.youtube.com/watch?v=Njnt9HC3zho&t=35s), [turn toward Smitty at 0:38](https://www.youtube.com/watch?v=Njnt9HC3zho&t=38s) | Convex mirrors, a bench beneath the display cases and glazed doors. The map uses [Natural Earth outlines](https://www.naturalearthdata.com/downloads/50m-cultural-vectors/50m-admin-0-countries-2/). |
 | Smitty | [2016 MHA video](https://www.youtube.com/watch?v=6zcWk2enClE&t=7s), [UNT tour at 0:39](https://www.youtube.com/watch?v=Njnt9HC3zho&t=39s), [table tennis at 0:43](https://www.youtube.com/watch?v=Njnt9HC3zho&t=43s) | The 2020 layout guides the game tables, roller shades, seating, TV, piano and vending wall. |
 
 The restroom doors are about 3.2 m apart, center to center, based on the apparent widths of their frames. The display stands about 1.9 m tall, slightly inside the recess. The door height and shelf depth in the tour suggest a 4.4 m mail bay, including the entry piers. These are estimates from images. The grounds remain provisional.
