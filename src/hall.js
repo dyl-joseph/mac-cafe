@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { tex, mat, wood, easedBox, box, mesh, cylinder, group, plane, canvas } from './kit.js'
+import { tex, mat, wood, easedBox, box, mesh, cylinder, group, plane, canvas, windowGlass } from './kit.js'
 import { board, profile, trimWindow, shade } from './millwork.js'
 import {
   blue,
@@ -30,8 +30,6 @@ import { shadeDrops } from './shades.js'
 const PI = Math.PI,
   H = 3.66,
   L = 10.98
-const glass = mat(0xc8def0, 0.15, 0.32, { transparent: true, opacity: 0.135, depthWrite: false })
-glass.userData.finish = 'window'
 
 function windowBay(p, i) {
   const door = i === 0,
@@ -96,7 +94,7 @@ function windowBay(p, i) {
     box(p, steel, 1.21, 1.53, 0.079, 0.069, 0.016, 0.016)
     label(p, 1.21, 1.571, 0.077, 0.068, 0.02, '#bd2919', '#fff', ['FIRE'], 172)
   }
-  plane(p, glass, 0, (b + t) / 2, -0.17, w, t - b)
+  plane(p, windowGlass, 0, (b + t) / 2, -0.17, w, t - b)
   board(p, 0, 3.063, 0.049, w + 0.18, 0.23, 0.13, 7 - i)
   box(p, tawny, 0, 2.944, 0.052, w + 0.18, 0.018, 0.137)
   shade(p, w, i, shadeDrops[i])

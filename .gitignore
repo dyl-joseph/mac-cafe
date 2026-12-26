@@ -4,6 +4,8 @@ research/
 release/
 tools/input.bin
 tools/gi.bin
+tools/dorm-input.bin
+tools/dorm-gi.bin
 tools/bake
 tools/stats.json
 tools/usr/

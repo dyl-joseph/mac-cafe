@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite'
+import { devPort } from './tools/dev.mjs'
 
 export default defineConfig(({ mode }) => ({
   root: 'src',
@@ -11,7 +12,7 @@ export default defineConfig(({ mode }) => ({
     chunkSizeWarningLimit: 850,
   },
   server: {
-    port: 5174,
+    port: devPort,
     strictPort: true,
     hmr: false,
     watch: { ignored: ['**/research/**', '**/release/**'] },

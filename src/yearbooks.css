@@ -1,0 +1,758 @@
+.yearbooks {
+  --paper: #f7f2e7;
+  --edge: #ded5c1;
+  --ink: #1d2622;
+  --soft: #59625b;
+  --pine: #0c4630;
+  --amber: #965608;
+  --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: var(--paper);
+  color: var(--ink);
+  font:
+    400 15px/1.4 'Instrument Sans',
+    sans-serif;
+  text-shadow: none;
+  touch-action: pan-x pan-y;
+}
+.yearbooks::backdrop {
+  background: #0d1a14;
+}
+.yearbooks [hidden],
+.yearbooks [data-view='shelf'] .book-only,
+.yearbooks [data-view='book'] .shelf-only {
+  display: none !important;
+}
+.yearbooks .frame {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  outline: none;
+}
+.yearbooks[open] .frame {
+  animation: yearbooks-in 0.26s ease-out;
+}
+@keyframes yearbooks-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+.yearbooks button {
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.yearbooks button:active {
+  transform: none;
+}
+.yearbooks svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  stroke-width: 1.7;
+}
+.yearbooks a {
+  color: var(--pine);
+  text-underline-offset: 3px;
+}
+.yearbooks :is(p, a, input, output) {
+  user-select: text;
+  -webkit-user-select: text;
+}
+.yearbooks ul {
+  list-style: none;
+  padding: 0;
+}
+.yearbooks :focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+.yearbooks h3 {
+  font:
+    600 13px/1.3 'Instrument Sans',
+    sans-serif;
+  color: var(--soft);
+}
+
+.yearbooks .bar,
+.yearbooks .foot {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  padding: 7px max(14px, env(safe-area-inset-right)) 7px max(14px, env(safe-area-inset-left));
+}
+.yearbooks .bar {
+  padding-top: max(7px, env(safe-area-inset-top));
+  border-bottom: 1px solid var(--edge);
+}
+.yearbooks .foot {
+  padding-bottom: max(7px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--edge);
+}
+.yearbooks .tool {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 44px;
+  height: 44px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background 0.15s;
+}
+.yearbooks .tool:is(:hover, :focus-visible, [aria-expanded='true']) {
+  background: #0c463014;
+}
+.yearbooks .tool:active {
+  background: #0c463026;
+}
+.yearbooks .tool[aria-disabled='true'] {
+  opacity: 0.32;
+  cursor: default;
+  background: none;
+}
+.yearbooks [data-do='bookmark'][aria-pressed='true'] {
+  color: var(--amber);
+}
+.yearbooks [data-do='bookmark'][aria-pressed='true'] svg {
+  fill: currentColor;
+}
+.yearbooks .heading {
+  flex: 1;
+  min-width: 0;
+  padding: 0 10px;
+}
+.yearbooks h2 {
+  font: 500 21px/1.15 var(--serif);
+  letter-spacing: -0.01em;
+}
+.yearbooks .heading > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.yearbooks .subtitle {
+  font-size: 13px;
+  color: var(--soft);
+}
+.yearbooks .subtitle.junior {
+  color: var(--amber);
+  font-weight: 600;
+}
+
+.yearbooks .shelf {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: clamp(20px, 4vw, 52px) max(clamp(16px, 5vw, 76px), env(safe-area-inset-left)) 40px;
+}
+.yearbooks .shelf > * {
+  max-width: 1240px;
+  margin-inline: auto;
+}
+.yearbooks .missing:empty {
+  display: none;
+}
+.yearbooks .missing {
+  margin-bottom: 22px;
+  font-weight: 600;
+  color: var(--amber);
+}
+.yearbooks .covers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(132px, 42%), 1fr));
+  gap: 30px clamp(16px, 2.4vw, 32px);
+}
+.yearbooks .cover {
+  display: block;
+  width: 100%;
+  border-radius: 4px;
+  outline-offset: 6px;
+}
+.yearbooks .cover:is(:hover, :focus-visible) {
+  background: none;
+}
+.yearbooks .cover :is(strong, small) {
+  display: block;
+}
+.yearbooks .cover strong {
+  margin-top: 12px;
+  font-weight: 600;
+}
+.yearbooks .cover small {
+  font-size: 13px;
+  color: var(--soft);
+}
+.yearbooks .board {
+  --cloth: #0c4630;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  aspect-ratio: 0.785;
+  padding: 13% 11% 9% 17%;
+  border-radius: 2px 5px 5px 2px;
+  color: #ecc98b;
+  background:
+    linear-gradient(90deg, #0003, #fff1 4%, #0004 8%, #fff0 11%),
+    repeating-linear-gradient(0deg, #fff0 0 1px, #ffffff0a 1px 2px),
+    repeating-linear-gradient(90deg, #fff0 0 1px, #0000000d 1px 2px), var(--cloth);
+  box-shadow:
+    inset -1px -1px #0003,
+    2px 1px 0 #ebe3d1,
+    3px 2px 0 #cfc5b0,
+    4px 10px 18px #1d262233;
+  transition:
+    transform 0.2s ease-out,
+    box-shadow 0.2s ease-out;
+}
+.yearbooks li:nth-child(3n) .board {
+  --cloth: #1f302b;
+}
+.yearbooks li:nth-child(3n + 1) .board {
+  --cloth: #1b5a40;
+}
+.yearbooks .cover:is(:hover, :focus-visible) .board {
+  transform: translateY(-4px) rotate(-0.6deg);
+  box-shadow:
+    inset -1px -1px #0003,
+    2px 1px 0 #ebe3d1,
+    3px 2px 0 #cfc5b0,
+    6px 16px 26px #1d262240;
+}
+.yearbooks .board i {
+  font: italic 400 15px/1.2 var(--serif);
+}
+.yearbooks .board b {
+  font: 400 clamp(32px, 3.4vw, 44px) / 1 var(--serif);
+  font-variant-numeric: lining-nums;
+  letter-spacing: -0.03em;
+}
+.yearbooks .junior .board {
+  color: var(--pine);
+  background: #efe7d5;
+  border: 1.5px dashed #0c463080;
+  box-shadow: none;
+}
+.yearbooks .junior:is(:hover, :focus-visible) .board {
+  box-shadow: 4px 10px 18px #1d262222;
+}
+.yearbooks .junior small {
+  color: var(--amber);
+}
+.yearbooks .saved {
+  margin-bottom: 24px;
+}
+.yearbooks .saved ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+  column-gap: 20px;
+  max-height: 25dvh;
+  overflow-y: auto;
+  margin-top: 8px;
+}
+.yearbooks .shelf .credit {
+  margin-top: 44px;
+  padding-top: 16px;
+  border-top: 1px solid var(--edge);
+}
+.yearbooks .credit {
+  font-size: 13px;
+  color: var(--soft);
+}
+
+.yearbooks .reader {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.yearbooks .panel {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  width: 300px;
+  border-right: 1px solid var(--edge);
+}
+.yearbooks .find {
+  padding: 16px 16px 10px;
+}
+.yearbooks label {
+  display: block;
+  margin-bottom: 7px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.yearbooks .field {
+  position: relative;
+}
+.yearbooks .field svg {
+  position: absolute;
+  left: 11px;
+  top: 12px;
+  color: var(--soft);
+  pointer-events: none;
+}
+.yearbooks input[type='search'] {
+  width: 100%;
+  height: 44px;
+  padding: 0 10px 0 38px;
+  border: 1px solid #a49c89;
+  border-radius: 8px;
+  background: #fffdf8;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+}
+.yearbooks .found {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 8px 20px;
+}
+.yearbooks .found :is(h3, .hint) {
+  margin: 14px 8px 4px;
+}
+.yearbooks .hint {
+  font-size: 13px;
+  color: var(--soft);
+}
+.yearbooks .rows li {
+  display: flex;
+}
+.yearbooks .row {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 6px 8px;
+  border-radius: 7px;
+}
+.yearbooks .row small {
+  flex: none;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--soft);
+}
+.yearbooks .row span {
+  overflow-wrap: anywhere;
+}
+.yearbooks :is(.row, .remove, .fulltext):is(:hover, :focus-visible) {
+  background: #0c463012;
+}
+.yearbooks .row[aria-current] {
+  background: #0c46301c;
+  color: var(--pine);
+  font-weight: 600;
+}
+.yearbooks .remove {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 7px;
+  color: var(--soft);
+}
+.yearbooks .remove svg {
+  width: 16px;
+}
+.yearbooks .fulltext {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 10px 8px 4px;
+  padding: 11px 12px;
+  border: 1px solid #0c463059;
+  border-radius: 8px;
+  font-weight: 500;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.yearbooks .desk {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #f7f2e780 transparent;
+  background: radial-gradient(ellipse at 50% 40%, #2a5442, #173a2b 75%);
+}
+.yearbooks .desk:focus-visible {
+  outline: 2px solid #f7f2e799;
+  outline-offset: -5px;
+}
+.yearbooks .desk.zoomed {
+  overflow: auto;
+  cursor: grab;
+}
+.yearbooks .desk.zoomed:active {
+  cursor: grabbing;
+}
+.yearbooks .spread {
+  position: relative;
+  flex: none;
+  display: flex;
+  margin: auto;
+  perspective: 4200px;
+}
+.yearbooks .zoomed .spread {
+  border: 20px solid transparent;
+}
+.yearbooks :is(.sheet, .empty) {
+  position: relative;
+  flex: none;
+  width: var(--page);
+  aspect-ratio: var(--ratio);
+}
+.yearbooks .joined {
+  width: calc(var(--page) * 2);
+  aspect-ratio: calc(var(--ratio) * 2);
+}
+.yearbooks .zoomed .empty {
+  display: none;
+}
+.yearbooks .sheet {
+  background: #f1eadb;
+  box-shadow: 0 8px 26px #06150e59;
+}
+.yearbooks .sheet img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.yearbooks .note {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px;
+  text-align: center;
+  color: var(--soft);
+}
+.yearbooks [data-state='ready'] .note,
+.yearbooks [data-state='loading'] .note div {
+  display: none;
+}
+.yearbooks [data-state='loading'] .note {
+  font: 400 19px/1.3 var(--serif);
+  animation: yearbooks-wait 1.5s ease-in-out infinite alternate;
+}
+@keyframes yearbooks-wait {
+  to {
+    opacity: 0.4;
+  }
+}
+.yearbooks .note div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 18px;
+}
+.yearbooks .plain {
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 8px;
+  background: var(--pine);
+  color: #fffdf8;
+  font-weight: 600;
+}
+.yearbooks .plain:is(:hover, :focus-visible) {
+  background: #08331f;
+}
+
+@media (min-width: 900px) and (min-height: 520px) and (orientation: landscape) {
+  .yearbooks .sheet::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(90deg, #1a120640, #1a12060f 3%, #1a120600 8%);
+  }
+  .yearbooks .verso::after {
+    transform: scaleX(-1);
+  }
+  .yearbooks .joined::after {
+    background: linear-gradient(90deg, #1a120600 46%, #1a120624 50%, #1a120600 54%);
+  }
+  .yearbooks .verso img {
+    object-position: right;
+  }
+  .yearbooks .recto img {
+    object-position: left;
+  }
+  .yearbooks .spread > .sheet {
+    --left: calc(1px + var(--read) * 5px);
+    --right: calc(6px - var(--read) * 5px);
+  }
+  .yearbooks .spread > .verso {
+    box-shadow:
+      calc(var(--left) * -0.5) 1px 0 #d9cfba,
+      calc(var(--left) * -1) 2px 0 #b9ae97,
+      -4px 12px 30px #06150e66;
+  }
+  .yearbooks .spread > .recto {
+    box-shadow:
+      calc(var(--right) * 0.5) 1px 0 #d9cfba,
+      var(--right) 2px 0 #b9ae97,
+      4px 12px 30px #06150e66;
+  }
+}
+.yearbooks .leaf {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 50%;
+  height: 100%;
+  transform-origin: right;
+  transform-style: preserve-3d;
+}
+.yearbooks .leaf.ahead {
+  left: 50%;
+  transform-origin: left;
+}
+.yearbooks .leaf .sheet {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.yearbooks .leaf .sheet:last-child {
+  transform: rotateY(180deg);
+}
+
+.yearbooks .foot {
+  gap: 6px;
+}
+.yearbooks .count {
+  min-width: 172px;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.yearbooks .scrub {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: 1 1 140px;
+  max-width: 420px;
+  min-width: 60px;
+  height: 44px;
+  margin: 0 6px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--pine) var(--at), #c9bfa9 0) center / 100% 3px no-repeat;
+  cursor: pointer;
+  touch-action: none;
+}
+.yearbooks .scrub::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 20px;
+  height: 20px;
+  border: 3px solid var(--paper);
+  border-radius: 50%;
+  background: var(--pine);
+  box-shadow: 0 0 0 1px var(--pine);
+}
+.yearbooks .scrub::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 3px solid var(--paper);
+  border-radius: 50%;
+  background: var(--pine);
+  box-shadow: 0 0 0 1px var(--pine);
+}
+.yearbooks .zoom {
+  display: flex;
+  align-items: center;
+}
+.yearbooks .level {
+  width: 58px;
+  padding: 0;
+  font-variant-numeric: tabular-nums;
+}
+.yearbooks .foot .credit {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+  font-size: 12px;
+  line-height: 1.35;
+}
+.yearbooks .source {
+  font-weight: 600;
+}
+
+.yearbooks .toast {
+  position: absolute;
+  left: 50%;
+  bottom: calc(80px + env(safe-area-inset-bottom));
+  max-width: calc(100% - 32px);
+  width: max-content;
+  transform: translateX(-50%);
+  padding: 11px 18px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: #fffdf8;
+  font-size: 14px;
+  font-weight: 500;
+  box-shadow: 0 6px 20px #0003;
+}
+.yearbooks .toast:empty {
+  visibility: hidden;
+}
+
+@media (max-width: 1099px) {
+  .yearbooks .bar .tool span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .yearbooks .bar .tool {
+    padding: 0;
+  }
+}
+@media (max-width: 899px) {
+  .yearbooks .panel {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    width: 100%;
+    border: 0;
+    background: var(--paper);
+  }
+  .yearbooks .toast {
+    bottom: calc(150px + env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 899px) and (min-height: 481px) {
+  .yearbooks .foot {
+    display: grid;
+    grid-template-columns: 44px 1fr auto 44px;
+    gap: 0 4px;
+    padding-inline: 8px;
+  }
+  .yearbooks [data-do='previous'],
+  .yearbooks [data-do='next'] {
+    grid-row: 1;
+  }
+  .yearbooks .scrub {
+    grid-area: 1 / 2 / 2 / 4;
+    max-width: none;
+  }
+  .yearbooks [data-do='next'] {
+    grid-column: 4;
+  }
+  .yearbooks .count {
+    grid-area: 2 / 1 / 3 / 3;
+    min-width: 0;
+    padding-left: 12px;
+    text-align: left;
+  }
+  .yearbooks .zoom {
+    grid-area: 2 / 3 / 3 / 5;
+  }
+  .yearbooks .foot .credit {
+    grid-area: 3 / 1 / 4 / 5;
+    align-items: flex-start;
+    padding: 5px 12px 3px;
+    text-align: left;
+  }
+}
+@media (max-width: 599px) {
+  .yearbooks .bar {
+    gap: 0;
+    padding-inline: 4px;
+  }
+  .yearbooks .heading {
+    padding: 0 4px;
+  }
+  .yearbooks [data-view='shelf'] .heading {
+    padding-left: 12px;
+  }
+  .yearbooks h2 {
+    font-size: 18px;
+  }
+}
+@media (max-width: 379px) {
+  .yearbooks [data-view='book'] .heading > * {
+    white-space: normal;
+    font-size: 12px;
+    line-height: 1.15;
+  }
+  .yearbooks [data-view='book'] h2 {
+    font-size: 16px;
+  }
+}
+@media (hover: none) {
+  .yearbooks .tool:hover:not(:focus-visible, [aria-expanded='true'], :active) {
+    background: none;
+  }
+}
+@media (max-height: 480px) {
+  .yearbooks .bar,
+  .yearbooks .foot {
+    padding-block: 0;
+  }
+  .yearbooks .foot {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .yearbooks .count {
+    min-width: 104px;
+  }
+  .yearbooks .foot .credit {
+    flex-basis: 100%;
+    flex-direction: row;
+    gap: 10px;
+    padding-bottom: 5px;
+    font-size: 11px;
+  }
+  .yearbooks .toast {
+    bottom: 80px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .yearbooks *,
+  .yearbooks[open] .frame {
+    animation: none !important;
+    transition: none !important;
+  }
+}
