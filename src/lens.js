@@ -79,7 +79,13 @@ export function lens(renderer, camera, metering, fast, shared) {
      p.yz+=vec2(.42,-.52)*p.x;
      vec3 dir=rd+vec3(0.,.42,-.52)*rd.x;
      vec3 d=(2.*step(vec3(0.),dir)-1.)/max(abs(dir),vec3(1.e-6));
-     if(dir.x>=0.&&p.x>6.6) return 0.;
+     // Enclose all six shafts in sheared space, even with the shades fully raised.
+     vec3 lo=(vec3(.035,.09-.12,-10.15)-p)*d;
+     vec3 hi=(vec3(6.6,${shadeTop}+.13,10.15)-p)*d;
+     vec3 entry=min(lo,hi),exitTime=max(lo,hi);
+     float enter=max(max(0.,entry.x),max(entry.y,entry.z));
+     float leave=min(min(dist,exitTime.x),min(exitTime.y,exitTime.z));
+     if(leave<=enter) return 0.;
      float amount=0.;
      for(int i=0;i<6;i++){
        float z=float(i)*3.66-9.15;
