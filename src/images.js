@@ -5,18 +5,24 @@ const band = 1 << 19
 
 // Copies about half a million pixels at a time, because sending a 4K image in one
 // call holds up the next frame.
-async function upload(renderer, view, pixels, current) {
+async function upload(renderer, view, pixels, current, uploaded) {
   const { width, height } = pixels
   const { source, generateMipmaps } = view
   source.data = pixels
   source.dataReady = false
-  renderer.initTexture(view)
-  source.data = null
-  source.dataReady = true
+  try {
+    renderer.initTexture(view)
+  } finally {
+    source.data = null
+    source.dataReady = true
+  }
+  // Three can give views with different repeats the same GPU texture.
+  const { __webglTexture: texture } = renderer.properties.get(view)
+  if (uploaded.has(texture)) return
+  uploaded.add(texture)
   const gl = renderer.getContext()
   const target = gl.TEXTURE_2D
   const format = new T.WebGLUtils(gl, renderer.extensions).convert(view.format)
-  const { __webglTexture: texture } = renderer.properties.get(view)
   const rows = Math.max(1, Math.floor(band / width))
   for (let y = 0; y < height && current(); y += rows) {
     const count = Math.min(rows, height - y)
@@ -54,10 +60,18 @@ export function sceneImage(open) {
       premultiplyAlpha: 'none',
       colorSpaceConversion: 'none',
     })
-    await turn()
-    if (current()) source.needsUpdate = true
-    for (const view of views) if (current()) await upload(renderer, view, pixels, current)
-    pixels.close()
+    try {
+      await turn()
+      if (!current()) return
+      source.needsUpdate = true
+      const uploaded = new Set()
+      for (const view of views) {
+        if (!current()) break
+        await upload(renderer, view, pixels, current, uploaded)
+      }
+    } finally {
+      pixels.close()
+    }
   }
 
   return {
