@@ -2,7 +2,7 @@ import { launchBrowser } from './browser.mjs'
 import { devUrl } from './dev.mjs'
 import assert from 'node:assert/strict'
 import { statSync } from 'node:fs'
-import { floorHeight, isCarpet } from '../src/floor.js'
+import { floorHeight } from '../src/floor.js'
 import { travel, spawn } from '../src/walk.js'
 const browser = await launchBrowser()
 try {
@@ -119,8 +119,7 @@ try {
       for (const [x, z] of sites) {
         ray.ray.origin.set(x, floorHeight(x, z) + 0.5, z)
         const [hit] = ray.intersectObjects(ground, false)
-        const surface = hit?.object.material.userData
-        floor.push({ mode, x, z, y: hit?.point.y, carpet: surface?.finish === 'pile' || !!surface?.carpet })
+        floor.push({ mode, x, z, y: hit?.point.y })
       }
     }
     sample(room.children.filter(isGround), 'source')
@@ -181,10 +180,9 @@ try {
   console.log({ count, tri, colliders: walls.length, lamps: lamps.length })
   assert(lamps.length > 0 && lamps.every((panel) => panel.every(Number.isFinite)))
   assert.equal(statSync('public/gi.bin').size, count * 3, 'lighting must match the current room')
-  for (const { mode, x, y, z, carpet } of floor) {
+  for (const { mode, x, y, z } of floor) {
     const tolerance = mode === 'source' ? 1e-6 : 2 ** -17
     assert(Math.abs(floorHeight(x, z) - y) < tolerance, mode + ' floor height at ' + [x, z])
-    assert.equal(isCarpet(x, z), carpet, mode + ' footstep material at ' + [x, z])
   }
   assert.deepEqual(blockedLights, [], 'a ceiling lamp straddles a wall')
   const [x, , z, a, , c] = spawn

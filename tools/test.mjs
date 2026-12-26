@@ -6,7 +6,7 @@ import { mock } from 'node:test'
 import { gzipSync, gunzipSync } from 'node:zlib'
 import { build } from 'vite'
 import { roomParts } from '../src/roomParts.js'
-import { floorHeight, isCarpet } from '../src/floor.js'
+import { floorHeight } from '../src/floor.js'
 import { terrain } from '../src/support.js'
 import { plan } from '../src/dorm/plan.js'
 import { sunDirection } from '../src/sun.js'
@@ -42,16 +42,12 @@ assert.deepEqual(
   east.map((d) => Math.round(floorHeight(17.06 + d, 23.73) * 1000)),
   [0, 148, 296, 444, 444],
 )
-assert.equal(isCarpet(17.82, 23.73), false)
-assert.equal(isCarpet(18.41, 23.73), true)
 assert.equal(floorHeight(18.8, 26.2), 0)
 const west = [7.5, 6.22, 4.94, 3.66, 2.38, 1.45]
 assert.deepEqual(
   west.map((x) => Math.round(floorHeight(x, 23.73) * 1000)),
   [0, 111, 222, 333, 444, 444],
 )
-assert.equal(isCarpet(3, 23.73), false)
-assert.equal(isCarpet(1.45, 23.73), true)
 const stair = [
   [11.43, 17.4],
   [12.06, 17.4],
@@ -65,12 +61,6 @@ assert.deepEqual(
   stair.map(([x, z]) => Math.round(floorHeight(x, z) * 1000)),
   [0, 159, 795, 1590, 1590, 1749, 3180],
 )
-assert.equal(isCarpet(-5, 1), true)
-assert.equal(isCarpet(7, 1), false)
-assert.equal(isCarpet(0, 6), false)
-assert.equal(isCarpet(3, 31), true)
-assert.equal(isCarpet(9, 31), false)
-assert.equal(isCarpet(-10, -5), false)
 for (const path of [
   [
     [0, 5.45],

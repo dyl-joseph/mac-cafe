@@ -92,13 +92,6 @@ export function floorHeight(x, z) {
   return 0
 }
 
-export function isCarpet(x, z) {
-  if (inSmitty(x, z)) return true
-  if (onRamp(x, z)) return x <= ramp.high
-  if (distanceUpStairs(x, z) >= lobbySteps.count * lobbySteps.tread) return true
-  return x >= cafe.left && x < aisleX && z >= cafe.back && z < tread.front
-}
-
 export const lobbyBays = [
   [7.5, 10.8, 10.98, 22.7],
   [mailBay.left, mailBay.right, mailBay.back, mailBay.front],

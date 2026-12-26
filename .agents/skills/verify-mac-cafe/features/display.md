@@ -10,7 +10,7 @@ A quality choice controls the image dimensions. Moving and stopping should not c
 
 ## How to get to it (user POV)
 
-Open Rendering quality next to the sound button. Choose a setting, reload, resize or follow a link with `?quality=fine` or `?quality=saver`.
+Open Rendering quality at the top right. Choose a setting, reload, resize or follow a link with `?quality=fine` or `?quality=saver`.
 
 ## Driving it with Playwright
 

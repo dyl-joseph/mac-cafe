@@ -8,7 +8,7 @@ import { entry } from './entry.js'
 import { bed } from './bed.js'
 import { chair, desk, dresser, table } from './furniture.js'
 import { study } from './study.js'
-import { decor, onRug } from './decor.js'
+import { decor } from './decor.js'
 import { inch, plan } from './plan.js'
 import giUrl from './gi.bin?url'
 import probeUrl from './probe.bin?url'
@@ -72,7 +72,6 @@ export function loadDorm() {
     navigation: {
       start,
       ceiling: plan.height,
-      carpet: onRug,
     },
   }
 }

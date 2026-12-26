@@ -180,9 +180,6 @@ async function check(browser, touch) {
         await page.keyboard.press('f')
         await page.waitForFunction(() => !document.fullscreenElement)
       }
-      await page.keyboard.press('m')
-      await page.getByRole('button', { name: 'Mute sound', pressed: true }).click()
-      await page.getByRole('button', { name: 'Enable sound', pressed: false }).waitFor()
       await quality.selectOption('balanced')
       await page.goto(origin, { timeout: 90000 })
       await page.waitForFunction(() => window.ready, null, { timeout: 90000 })
@@ -238,7 +235,7 @@ async function check(browser, touch) {
     await context.close()
   }
 }
-const browser = await launchBrowser(['--mute-audio', '--enable-unsafe-swiftshader'], { graphics: true })
+const browser = await launchBrowser(['--enable-unsafe-swiftshader'], { graphics: true })
 try {
   await check(browser, false)
   if (!doctor) await check(browser, true)

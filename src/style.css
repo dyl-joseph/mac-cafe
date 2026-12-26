@@ -167,13 +167,10 @@ svg {
 }
 [hidden],
 .collapse,
-:fullscreen .expand,
-.sound,
-[aria-pressed='true'] .muted {
+:fullscreen .expand {
   display: none;
 }
-:fullscreen .collapse,
-[aria-pressed='true'] .sound {
+:fullscreen .collapse {
   display: block;
 }
 h1 {

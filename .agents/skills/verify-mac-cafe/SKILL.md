@@ -1,6 +1,6 @@
 ---
 name: verify-mac-cafe
-description: Verify Mac Café's WebGL walkthrough in Chromium. Use after changes to movement, the room, rendering, sound, touch controls, startup or yearbooks, and to reproduce a Bombadil failure.
+description: Verify Mac Café's WebGL walkthrough in Chromium. Use after changes to movement, the room, rendering, touch controls, startup or yearbooks, and to reproduce a Bombadil failure.
 ---
 
 # Verify Mac Café
