@@ -65,8 +65,10 @@ try {
     await page.close()
   }
   const page = await browser.newPage()
-  await page.goto(new URL('/', process.env.URL).href)
+  await page.goto(new URL('/#hall', process.env.URL).href)
   await page.waitForFunction(() => window.loaded, null, { timeout: 90000 })
+  const place = page.locator('#location h1')
+  const start = await place.innerText()
   for (const delay of [0, 60, 300]) {
     await page.evaluate(async (delay) => {
       const canvas = document.querySelector('canvas')
@@ -77,6 +79,8 @@ try {
         const lost = event('webglcontextlost')
         loss.loseContext()
         await lost
+        if (!document.querySelector('#status').getClientRects().length)
+          throw Error('Show the loading screen while the room cannot draw')
         await wait(50)
         const restored = event('webglcontextrestored')
         loss.restoreContext()
@@ -85,7 +89,8 @@ try {
       }
       await wait(1000)
     }, delay)
-    await page.waitForFunction(() => !document.body.classList.contains('loading'), null, { timeout: 20000 })
+    await page.locator('#status').waitFor({ state: 'hidden', timeout: 20000 })
+    assert.equal(await place.innerText(), start)
   }
   await page.close()
   console.log('Recovered from a second context loss during the first recovery')
