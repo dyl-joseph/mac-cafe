@@ -115,8 +115,7 @@ try {
     const gl = document.querySelector('canvas').getContext('webgl2')
     const ext = gl.getExtension('WEBGL_debug_renderer_info')
     return {
-      software:
-        ext && /swiftshader|llvmpipe|software/i.test(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)),
+      software: ext && /swiftshader|llvmpipe|software/i.test(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)),
       compact: matchMedia('(pointer: coarse)').matches || navigator.deviceMemory <= 4,
     }
   })
@@ -244,6 +243,34 @@ try {
   assert((await read()).frames > beforeLoss, 'the room must redraw after context restoration')
   await quiet('Restored graphics')
   assert.equal(await page.evaluate(() => document.querySelector('canvas').getContext('webgl2').getError()), 0)
+  await page.close()
+  if (!software && !process.env.OFFLINE) {
+    for (const [query, picked] of [
+      ['', 'saver'],
+      ['?quality=fine', 'fine'],
+    ]) {
+      const slow = await browser.newPage({ viewport: { width: 640, height: 400 } })
+      await slow.addInitScript(() => {
+        const gl = WebGL2RenderingContext.prototype
+        const { fenceSync, getSyncParameter } = gl
+        const started = new WeakMap()
+        gl.fenceSync = function (...args) {
+          const fence = fenceSync.apply(this, args)
+          started.set(fence, performance.now())
+          return fence
+        }
+        gl.getSyncParameter = function (fence, name) {
+          return performance.now() - started.get(fence) < 60
+            ? this.UNSIGNALED
+            : getSyncParameter.call(this, fence, name)
+        }
+      })
+      await openScene(slow, new URL(query, process.env.URL || devUrl).href)
+      assert.equal(await slow.getByLabel('Rendering quality').inputValue(), picked, 'slow graphics ' + query)
+      await slow.close()
+    }
+    console.log('Slow graphics open in Power saver unless the link asks for more')
+  }
   assert.deepEqual(errors, [])
   console.log(
     'Idle checks passed after loading, turning, hiding, returning, resizing, jumping and WebGL recovery',

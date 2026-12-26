@@ -145,7 +145,7 @@ async function init() {
   let settings, cleanup
   let firstFrame = true,
     resetExposure = false
-  const fit = quality(software, full, test, resize)
+  const { fit, lighten } = quality(software, full, test, resize)
   let viewWidth, viewHeight, density, resolution, resizing
 
   function scheduleResize() {
@@ -327,6 +327,24 @@ async function init() {
     delete window.macAssets
     window.loaded = true
   }
+  async function frameTime() {
+    const start = performance.now()
+    draw(0)
+    const done = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+    gl.flush()
+    while (!gl.isContextLost() && gl.getSyncParameter(done, gl.SYNC_STATUS) !== gl.SIGNALED)
+      await new Promise((resolve) => setTimeout(resolve))
+    gl.deleteSync(done)
+    return performance.now() - start
+  }
+  // One slow frame can be another program's doing, so only three in a row count.
+  // Browsers slow the timers of a hidden page, which would make any computer look slow.
+  async function keepsUp() {
+    for (let i = 0; i < 3; i++)
+      if (document.hidden || gl.isContextLost() || (await frameTime()) < settings.interval) return true
+    return false
+  }
+  if (!test) while (!(await keepsUp()) && lighten());
   await waitForGraphics()
   document.body.classList.remove('loading')
   window.ready = true

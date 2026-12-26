@@ -12,7 +12,7 @@ import { viewLink } from '../src/views.js'
 const roots = [resolve(process.env.DIST || 'dist'), resolve(process.env.PUBLIC || 'public')]
 const rounds = Number(process.env.ROUNDS || 1)
 const megabits = Number(process.env.MBPS || 0)
-const mode = process.env.QUALITY || 'fine'
+const mode = process.env.QUALITY
 const types = {
   '.html': 'text/html',
   '.js': 'text/javascript',
@@ -37,7 +37,7 @@ const server = createServer((req, res) => {
   res.end(cache.get(file))
 })
 await new Promise((done) => server.listen(0, '127.0.0.1', done))
-const url = `http://127.0.0.1:${server.address().port}/?quality=${mode}`
+const url = `http://127.0.0.1:${server.address().port}/${mode ? '?quality=' + mode : ''}`
 
 const south = Math.PI,
   west = Math.PI / 2
@@ -171,6 +171,7 @@ async function visit() {
         megabytes: files.reduce((sum, f) => sum + (f.encodedBodySize || 0), 0) / 1e6,
         blocked: work.tasks.reduce((sum, [, d]) => sum + d, 0),
         longest: Math.max(0, ...work.tasks.map(([, d]) => d)),
+        quality: document.getElementById('quality').value,
         hdr: !!document.querySelector('canvas[aria-hidden]'),
         canvas: [document.querySelector('canvas').width, document.querySelector('canvas').height].join('x'),
         gl: work.gl,
@@ -207,9 +208,9 @@ const runs = []
 for (let i = 0; i < rounds; i++) {
   const run = await visit()
   runs.push(run)
-  const { ready, downloaded, megabytes, blocked, longest, canvas, gl, hdr } = run.load
+  const { ready, downloaded, megabytes, blocked, longest, canvas, gl, hdr, quality } = run.load
   console.log(
-    `ready ${round(ready)} ms, last download ${round(downloaded)}, ${round(megabytes)} MB, blocked ${round(blocked)}, longest task ${round(longest)}, ${canvas}${hdr ? ' HDR' : ''}`,
+    `ready ${round(ready)} ms, last download ${round(downloaded)}, ${round(megabytes)} MB, blocked ${round(blocked)}, longest task ${round(longest)}, ${quality} ${canvas}${hdr ? ' HDR' : ''}`,
   )
   if (process.env.VERBOSE) console.log(gl)
   for (const [name, frames] of Object.entries(run.legs)) {

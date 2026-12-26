@@ -10,24 +10,30 @@ export function quality(software, full, test, onChange) {
   const key = 'mac-cafe-quality'
   for (const [id, preset] of Object.entries(presets)) select.add(new Option(preset.name, id))
   select.value = 'fine'
+  let chosen = test || full || software
   if (!test && !full) {
     try {
       const saved = localStorage.getItem(key)
-      if (Object.hasOwn(presets, saved)) select.value = saved
+      if (Object.hasOwn(presets, saved)) choose(saved)
     } catch {}
     const requested = new URLSearchParams(location.search).get('quality')
-    if (Object.hasOwn(presets, requested)) select.value = requested
+    if (Object.hasOwn(presets, requested)) choose(requested)
+  }
+  function choose(id) {
+    select.value = id
+    chosen = true
   }
   select.disabled = false
   select.addEventListener('change', () => {
     select.blur()
+    chosen = true
     try {
       if (!test && !full) localStorage.setItem(key, select.value)
     } catch {}
     onChange()
   })
 
-  return (width, height) => {
+  function fit(width, height) {
     let settings
     for (const option of select.options) {
       const { name, pixels, rate } = presets[option.value]
@@ -46,4 +52,13 @@ export function quality(software, full, test, onChange) {
     }
     return settings
   }
+
+  // Moves to the next lighter mode unless the visitor picked one.
+  function lighten() {
+    if (chosen || !select.selectedIndex) return false
+    select.selectedIndex--
+    onChange()
+    return true
+  }
+  return { fit, lighten }
 }
