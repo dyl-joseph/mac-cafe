@@ -128,6 +128,14 @@ async function check(schema) {
     await page.locator('[data-id]').evaluateAll((tiles) => tiles.map((tile) => tile.ariaLabel.split(',')[0])),
     ['New', 'Seat 2', 'Seat 1'],
   )
+  const tile = page.locator('[data-id="extra"]')
+  const picture = await tile.locator('img').elementHandle()
+  await tile.press('Enter')
+  await page.locator('#album-caption').fill('Edited')
+  await page.locator('[data-do=back]').click()
+  assert(await tile.evaluate((el) => el === document.activeElement))
+  assert.match(await tile.getAttribute('aria-label'), /^Edited,/)
+  assert(await picture.evaluate((img) => img.isConnected), 'returning to the list replaced a photo')
   await start()
   await badge(3, 1)
   await context.close()
