@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { gzipSync } from 'node:zlib'
 import { createServer } from 'vite'
 import { checkDorm } from './check-dorm.mjs'
-import { launchBrowser } from './browser.mjs'
+import { downloadScene, launchBrowser } from './browser.mjs'
 
 const server = await createServer({
   cacheDir: '../node_modules/.vite-dorm',
@@ -17,12 +17,8 @@ const server = await createServer({
   },
 })
 async function bake(page, origin, samples) {
-  const chunks = []
-  await page.exposeFunction('append', (s) => chunks.push(Buffer.from(s, 'base64')))
   await page.exposeFunction('stats', () => {})
-  await page.goto(origin + 'tools/export.html?room=190&full')
-  await page.waitForFunction(() => window.done)
-  writeFileSync('tools/dorm-input.bin', Buffer.concat(chunks))
+  await downloadScene(page, origin + 'tools/export.html?room=190&full', 'tools/dorm-input.bin')
   execFileSync('bash', ['tools/bake.sh', samples, '--dorm'], { stdio: 'inherit' })
   await page.goto(origin + '?room=190&probe')
   await page.waitForFunction(() => !!window.probe, null, { timeout: 90000 })

@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs'
+import { existsSync, renameSync, rmSync } from 'node:fs'
 import { chromium } from 'playwright-core'
 
 export function launchBrowser(args = [], { graphics = false } = {}) {
@@ -42,4 +42,25 @@ export async function openScene(page, url, { navigationTimeout = 90000, readyTim
     null,
     { timeout: readyTimeout },
   )
+}
+
+export async function downloadScene(page, url, target) {
+  await page.addInitScript(() => {
+    window.download = (blob) => {
+      const link = document.createElement('a')
+      link.href = URL.createObjectURL(blob)
+      link.download = 'scene.bin'
+      link.click()
+    }
+  })
+  try {
+    const [download] = await Promise.race([
+      new Promise((_, reject) => page.once('pageerror', reject)),
+      Promise.all([page.waitForEvent('download', { timeout: 90000 }), page.goto(url)]),
+    ])
+    await download.saveAs(target + '.tmp')
+    renameSync(target + '.tmp', target)
+  } finally {
+    rmSync(target + '.tmp', { force: true })
+  }
 }
