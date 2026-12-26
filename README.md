@@ -6,7 +6,7 @@ Start in Mac Café. Walk down the wood aisle and through the middle door into Mc
 
 This independent Three.js reconstruction combines [campus tours and event photos](#reference-photographs). The furniture placement, room dimensions, sunlight and view outside are estimates. The grounds remain provisional.
 
-[Run locally](#run-locally) · [Controls](#controls) · [Photos](#photos-and-seat-links) · [Yearbooks](#tams-yearbooks) · [Views of the room](#views-of-the-room) · [Rebuild lighting](#rebuilding-the-lighting)
+[Run locally](#run-locally) · [Controls](#controls) · [Photos](#photos) · [Yearbooks](#tams-yearbooks) · [Views of the room](#views-of-the-room) · [Rebuild lighting](#rebuilding-the-lighting)
 
 ## Run locally
 
@@ -81,9 +81,7 @@ Enable [Web Analytics](https://vercel.com/docs/analytics/quickstart) in the proj
 
 The system’s reduced-motion setting turns off walking sway, leaf motion, the opening fade, shutter flash and page turns. Press Space near an object and steer over its top. The jump adjusts for nearby height and the camera ducks under low ceilings. You can land on seats, desk tops, props, the piano and the ice machine. Step off to drop back down. Reset cancels a jump. Walls and posts stay solid. The courtyard door opens as you approach. The equipment is decorative.
 
-## Photos and seat links
-
-Pick a couch, study chair, foyer bench or piano seat. Use **Share seat** to invite a friend to that seat facing the same way. They can look around or stand up and walk away. No sign-in is required.
+## Photos
 
 After 30 seconds of exploring, a hint points out the camera. The timer pauses while a dialog or another notice is visible. Press **C** or tap the camera anytime. The photo develops on screen and slips into the album beside the camera. Tap a print to add a caption and class year, revisit the spot or remove the photo.
 

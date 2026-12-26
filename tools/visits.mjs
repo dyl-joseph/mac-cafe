@@ -431,8 +431,6 @@ async function touch(seat, book) {
   const at = (selector) => page.locator(selector)
   if (!offline) {
     await at('#stand').waitFor()
-    await at('#seatLink').tap()
-    assert.equal(await page.evaluate(() => window.shared), seat)
     await at('#reset').tap()
   }
   assert(await at('#album').isHidden())
@@ -554,9 +552,11 @@ async function directShelf() {
   })
   await page.goto(new URL('/yearbooks?resize#book=2025.1', url).href)
   await page.setViewportSize({ width: 1280, height: 740 })
-  const clipped = await page.locator('.foot button, .foot input').evaluateAll((controls) =>
-    controls.filter((el) => el.getBoundingClientRect().bottom > innerHeight).map((el) => el.ariaLabel),
-  )
+  const clipped = await page
+    .locator('.foot button, .foot input')
+    .evaluateAll((controls) =>
+      controls.filter((el) => el.getBoundingClientRect().bottom > innerHeight).map((el) => el.ariaLabel),
+    )
   assert.deepEqual(clipped, [], 'Keep page controls inside the viewport while the reader opens')
   await page.close()
   console.log('Opened the yearbook link, restored the cover on reload and went back to the shelf')
