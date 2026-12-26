@@ -22,7 +22,10 @@ import { visits } from './visits.js'
 
 if (import.meta.env.MODE === 'vercel') inject()
 
+const arrivals = document.getElementById('arrivals')
+
 function retry(message) {
+  arrivals.close()
   if (message) document.querySelector('#retry span').textContent = message
   document.documentElement.classList.add('unavailable')
   document.querySelector('#retry button').focus()
@@ -43,7 +46,8 @@ async function init() {
     document.querySelector('h1').textContent = 'Room 190'
     document.querySelector('.touch-tip').textContent = 'Drag to look'
     document.getElementById('destination').hidden = !!window.macAssets
-  }
+  } else if (!test && !full && !location.hash && !search.has('room') && openZones.includes('lobby'))
+    arrivals.showModal()
   let renderer
   try {
     renderer = new T.WebGLRenderer({
@@ -98,7 +102,8 @@ async function init() {
       ...model.navigation,
       interact: (e) => visit?.interact(e),
     })
-    const opening = !test && targets && readView(location.hash, targets.seats)
+    // The native dialog also accepts a destination while the model downloads.
+    const opening = !test && targets && readView(location.hash || arrivals.returnValue, targets.seats)
     if (opening) controls.restore(opening)
     const { x, z } = camera.position
     if (stream) await stream.load(test ? stream.missing : [zoneAt(x, z) ?? 'cafe'])
@@ -289,7 +294,8 @@ async function init() {
     resetExposure = false
     visit?.moved()
     last = t
-    next = (t - next >= settings.interval ? t : next) + settings.interval
+    const interval = arrivals.open ? Math.max(settings.interval, 1000 / 30) : settings.interval
+    next = (t - next >= interval ? t : next) + interval
     wake()
   }
   controls.update(0)
@@ -369,7 +375,10 @@ async function init() {
   if (test) window.pose = pose
   else {
     ready = true
-    if (targets) visit = visits({ controls, camera, canvas, targets, capture })
+    if (targets) {
+      document.getElementById('chooseRoom').hidden = !openZones.includes('lobby')
+      visit = visits({ controls, camera, canvas, targets, capture })
+    }
     wake()
   }
   loadOtherRooms().catch(fail)

@@ -1,7 +1,7 @@
 import { copy, readBook } from './links.js'
 import { album } from './album.js'
 import { yearbooks } from './yearbookReader.js'
-import { readView } from './views.js'
+import { isDestination, readView } from './views.js'
 
 const $ = (id) => document.getElementById(id)
 
@@ -59,16 +59,35 @@ export function visits({ controls, camera, canvas, targets, capture }) {
   const photos = album({ show, copy, visit, capture })
   const open = yearbooks({ show, copy })
   $('enterHall').onclick = () => visit('#hall')
+  const arrivals = $('arrivals')
+  let previous = '#cafe'
+  $('chooseRoom').onclick = () => {
+    previous = controls.view()
+    show(arrivals)
+    controls.reset()
+  }
+  function arrive(hash) {
+    if (hash === '#yearbooks') return open()
+    if (arrivals.open && hash === '#cafe') return arrivals.close()
+    modal()?.close()
+    if (hash === '#cafe') controls.reset()
+    else visit(hash)
+  }
+  arrivals.onsubmit = (event) => {
+    event.preventDefault()
+    arrive(event.submitter.value)
+  }
+  arrivals.oncancel = (event) => {
+    event.preventDefault()
+    arrive(previous)
+  }
   function follow() {
     const hash = location.hash
     if (!hash) return
     const book = readBook(hash)
     if (book) {
       open(book.year, book.scan)
-    } else if (hash === '#hall' || hash.startsWith('#view=')) {
-      modal()?.close()
-      visit(hash)
-    }
+    } else if (isDestination(hash) || hash.startsWith('#view=')) arrive(hash)
   }
   window.addEventListener('hashchange', follow)
   function target(e) {
@@ -174,7 +193,9 @@ export function visits({ controls, camera, canvas, targets, capture }) {
       } else interact()
     }
   })
-  follow()
+  if (arrivals.open) show(arrivals)
+  if (location.hash) follow()
+  else if (arrivals.returnValue) arrive(arrivals.returnValue)
   remind()
   return {
     interact,

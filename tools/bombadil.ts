@@ -13,7 +13,7 @@ const room = extract(({ document, window, lastAction }) => {
   const height = window.innerHeight
   const bounds = canvas?.getBoundingClientRect()
   const clipped = [
-    ...document.querySelectorAll('#destination, #enterHall, #hud nav button, #quality, #pad, #jump, #seatActions button'),
+    ...document.querySelectorAll('#destination, #enterHall, #arrivals button, #hud nav button, #quality, #pad, #jump, #seatActions button'),
   ]
     .filter((el) => el.getClientRects().length)
     .filter((el) => {
@@ -181,13 +181,18 @@ const toolbar = clicks.filter(
   (a) =>
     typeof a === 'object' &&
     'Click' in a &&
-    ['reset', 'full', 'quality', 'jump', 'books', 'stand'].includes(a.Click.fingerprint.id ?? ''),
+    ['reset', 'full', 'quality', 'jump', 'books', 'stand', 'chooseRoom'].includes(a.Click.fingerprint.id ?? ''),
+)
+const destinations = clicks.filter(
+  (a) => typeof a === 'object' && 'Click' in a && !!a.Click.fingerprint.accessibleName?.startsWith('Open ') &&
+    room.current.modalNames.includes('hallTitle'),
 )
 const playing = () => room.current.ready && !room.current.modal
 export const play = weighted([
   [5, keys.when(playing)],
   [1, visits.when(playing)],
   [3, toolbar.when(playing)],
+  [6, destinations],
   [2, turn.when(playing)],
   [1, photos.when(playing)],
   [10, albumButtons],

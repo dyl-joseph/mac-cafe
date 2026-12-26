@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { launchBrowser } from './browser.mjs'
+import { enterCafe, launchBrowser } from './browser.mjs'
 
 const browser = await launchBrowser(['--enable-unsafe-swiftshader'], { graphics: true })
 try {
@@ -64,6 +64,7 @@ try {
       if (url.hash) await page.locator('.sheet[data-state="ready"] img').first().waitFor()
       else {
         await page.waitForFunction(() => window.ready, null, { timeout: 90000 })
+        await enterCafe(page)
         await page.getByRole('button', { name: 'Yearbooks' }).tap()
         await page.locator('.yearbooks .covers').waitFor()
       }

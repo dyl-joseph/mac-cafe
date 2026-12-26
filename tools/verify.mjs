@@ -122,7 +122,7 @@ async function checkBuild(shelf = false) {
     if (shelf) return await explore(true)
     await node('ui', task === 'ui' || task === 'all' ? 'play' : 'doctor')
     if (task === 'all') {
-      for (const name of ['jump', 'check', 'visits', 'display', 'power', 'entry', 'scene-retry', 'hall', 'closed']) await node(name)
+      for (const name of ['arrival', 'jump', 'check', 'visits', 'display', 'power', 'entry', 'scene-retry', 'hall', 'closed']) await node(name)
     }
     if (task === 'hdr' || task === 'visits') await node(task)
     if (task === 'all' || task === 'bombadil') await explore(false)

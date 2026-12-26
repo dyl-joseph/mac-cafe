@@ -216,7 +216,7 @@ try {
   console.log('Reception brightness on first load and after the vestibule', first, again)
   await desktop.keyboard.press('r')
   assert.equal(await desktop.locator(location).textContent(), 'Mac Café')
-  links.cafe = ''
+  links.cafe = '#cafe'
   await shot(desktop, 'cafe')
   await enterHall(desktop, false)
   async function visit(name, room, ...pose) {

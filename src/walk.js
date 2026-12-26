@@ -138,11 +138,16 @@ export function walk(camera, canvas, walls, wake = () => {}, support, navigation
     mx = 0,
     mz = 0,
     locking = false
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   const locked = () => document.pointerLockElement === canvas
   const nav = document.querySelector('nav')
   const heading = document.querySelector('#location h1')
   const enterHall = $('enterHall')
+  const arrivals = $('arrivals')
+  let startYaw, sweep
+  reduced.addEventListener('change', () => {
+    if (arrivals?.open) wake()
+  })
   function updateLocation() {
     if (navigation.start) return
     const name = locationName(state.x, state.z)
@@ -169,7 +174,8 @@ export function walk(camera, canvas, walls, wake = () => {}, support, navigation
     camera.position.set(x, y + state.feet, z)
     camera.lookAt(a, b, c)
     camera.rotation.reorder('YXZ')
-    yaw = tyaw = camera.rotation.y
+    startYaw = yaw = tyaw = camera.rotation.y
+    sweep = 0
     pitch = tpitch = camera.rotation.x
     offset = 0
     roof = ceiling
@@ -219,7 +225,7 @@ export function walk(camera, canvas, walls, wake = () => {}, support, navigation
     pitch = tpitch = view.pitch
     roof = surface?.roof ?? ceiling
     lean = velX = velZ = stride = sway = 0
-    offset = ease && !reduced ? clamp(camera.position.y - feet - start[1], -0.38, 0) : crouch()
+    offset = ease && !reduced.matches ? clamp(camera.position.y - feet - start[1], -0.38, 0) : crouch()
     camera.position.set(x, eyeHeight(), z)
     camera.rotation.set(pitch, yaw, 0, 'YXZ')
     camera.updateMatrixWorld()
@@ -399,6 +405,7 @@ export function walk(camera, canvas, walls, wake = () => {}, support, navigation
   return {
     state,
     view: () => viewLink(state, yaw, pitch),
+    reset,
     restore,
     stand,
     suspend() {
@@ -412,6 +419,13 @@ export function walk(camera, canvas, walls, wake = () => {}, support, navigation
       dirty = false
     },
     update(dt) {
+      if (arrivals?.open && !reduced.matches) {
+        // Start at the welcome photo's heading. Keep the last angle on entry.
+        sweep += dt
+        yaw = tyaw = startYaw + 0.34 * (Math.cos((sweep * Math.PI) / 16) - 1)
+        camera.rotation.set(pitch, yaw, 0, 'YXZ')
+        return true
+      }
       const lateral = key('KeyD') - key('KeyA') + mx
       const forward = key('KeyW') - key('KeyS') + mz
       if (state.seat && (lateral || forward)) stand()
@@ -501,8 +515,8 @@ export function walk(camera, canvas, walls, wake = () => {}, support, navigation
           Math.abs(lean - targetLean) >= 0.0001
       }
       updateLocation()
-      const k = reduced ? 0 : sway,
-        roll = reduced ? 0 : lean
+      const k = reduced.matches ? 0 : sway,
+        roll = reduced.matches ? 0 : lean
       const w = 0.026 * k * Math.sin(stride)
       camera.position.set(
         state.x + w * Math.cos(yaw),

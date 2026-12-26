@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { PNG } from 'pngjs'
-import { launchBrowser, openScene } from './browser.mjs'
+import { enterCafe, launchBrowser, openScene } from './browser.mjs'
 
 const { URL: origin, SHOTS } = process.env
 const doctor = process.argv[2] === 'doctor'
@@ -183,10 +183,12 @@ async function check(browser, touch) {
       await quality.selectOption('balanced')
       await page.goto(origin, { timeout: 90000 })
       await page.waitForFunction(() => window.ready, null, { timeout: 90000 })
+      await enterCafe(page)
       assert.equal(await quality.inputValue(), 'balanced')
       await quality.selectOption('fine')
       await page.reload({ timeout: 90000 })
       await page.waitForFunction(() => window.ready, null, { timeout: 90000 })
+      await enterCafe(page)
       assert.equal(await quality.inputValue(), 'fine', 'quality must survive a new visit')
       await shot('reopened')
       await openScene(page, origin + '?room=190')

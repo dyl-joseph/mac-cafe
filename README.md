@@ -1,8 +1,8 @@
 # Mac Café • McConnell Hall, UNT
 
-Start in Mac Café. Choose **Enter McConnell Hall** above the café name to go straight to reception. To walk there, follow the wood aisle through the middle door. Turn right for the mail alcove or keep going past the front desk to the foyer and Smitty.
+Choose a starting point in [McConnell Hall](https://mac-cafe.vercel.app/). The camera turns slowly across Mac Café while you choose. Enable reduced motion on your device for a still view. The grid button opens the location picker again. Press **Esc** to return to your previous spot.
 
-[Open Mac Café](https://mac-cafe.vercel.app/) · [Enter McConnell Hall](https://mac-cafe.vercel.app/#hall) · [Browse TAMS yearbooks](https://mac-cafe.vercel.app/yearbooks) · [Interior guide and reference footage](docs/McConnell.md)
+[Mac Café](https://mac-cafe.vercel.app/#cafe) · [Lobby](https://mac-cafe.vercel.app/#hall) · [Smitty](https://mac-cafe.vercel.app/#smitty) · [Mail Alcove](https://mac-cafe.vercel.app/#mail) · [Foyer](https://mac-cafe.vercel.app/#foyer) · [TAMS yearbooks](https://mac-cafe.vercel.app/yearbooks) · [Interior guide and reference footage](docs/McConnell.md)
 
 This independent Three.js reconstruction combines [campus tours and event photos](#reference-photographs). The furniture placement, room dimensions, sunlight and view outside are estimates. The grounds remain provisional.
 
@@ -22,7 +22,7 @@ npm test
 npm run dev
 ```
 
-Open [localhost:5174](http://localhost:5174/). Keep that terminal running. Click in the room, use WASD to walk and press Space to jump. Refresh after editing a module. Hot reload is off to avoid interrupting lighting exports.
+Open [localhost:5174](http://localhost:5174/) and choose a room. Keep that terminal running. Click in the room, use WASD to walk and press Space to jump. Refresh after editing a module. Hot reload is off to avoid interrupting lighting exports.
 
 When agents work in parallel, give each worktree its own dev server and port. Run `export MAC_CAFE_PORT=5293` in both terminals for that worktree before starting Vite and the tools. Use the address Vite prints. Vite stops if the port is busy.
 
