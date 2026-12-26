@@ -236,6 +236,19 @@ export function light(renderer, scene, model, bake) {
     }
     renderer.setRenderTarget(null)
   }
+  // The leaf shadows are first drawn when the park arrives, too late to build a shader.
+  async function compile() {
+    if (!campus) return
+    renderer.setRenderTarget(campus.sun.shadow.map)
+    const [, , mask] = cutouts[0]
+    const leaves = renderer.compileAsync(
+      new T.Mesh(new T.BufferGeometry(), mask),
+      campus.sun.shadow.camera,
+      scene,
+    )
+    renderer.setRenderTarget(null)
+    await leaves
+  }
   let reflect
   if (!bake) {
     const maps = reflectionMaps(plan)
@@ -248,7 +261,7 @@ export function light(renderer, scene, model, bake) {
         mesh.material.envMap = maps[mesh.material.userData.probe ?? mesh.userData.zone]
   }
   const irradiance = plan && loadIrradiance(model, model.giUrl)
-  return { sunlight, reflect, irradiance }
+  return { sunlight, compile, reflect, irradiance }
 }
 
 export function shootProbe(renderer, scene, plan) {

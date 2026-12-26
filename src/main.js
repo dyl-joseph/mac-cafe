@@ -74,14 +74,15 @@ async function init() {
     await waitForGraphics()
     scene.add(model.room)
     const yard = outside(scene, breeze, model.plan)
-    const { sunlight, reflect, irradiance } = light(renderer, scene, model, bake)
+    const { sunlight, compile, reflect, irradiance } = light(renderer, scene, model, bake)
     T.DefaultLoadingManager.itemEnd('room')
     const targets = dorm ? null : places(model.walls)
     const view = bake ? {} : effects(model, yard)
+    const leafShadows = bake ? null : compile()
     const stream = model.zones && roomStream(model, reflect, renderer)
     if (stream) await stream.load(test ? stream.missing : [startingRoom(targets)])
     else await Promise.all([irradiance, reflect?.(model.plan ? 'hall' : 'park')])
-    await view.shaders
+    await Promise.all([view.shaders, leafShadows])
     return { model, sunlight, targets, stream, ...view }
   }
   function effects(model, yard) {
