@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto'
-import { gunzipSync } from 'node:zlib'
+import { mock } from 'node:test'
+import { gzipSync, gunzipSync } from 'node:zlib'
 import { build } from 'vite'
+import { loadRoomParts } from '../src/roomParts.js'
 import { floorHeight, isCarpet } from '../src/floor.js'
 import { terrain } from '../src/support.js'
 import { plan } from '../src/dorm/plan.js'
@@ -135,6 +137,39 @@ assert(
   'gap at page 154',
 )
 console.log('Verified class links, contents and page turns across', library.length, 'yearbooks')
+
+// An integrity failure can leave a corrupt response in the HTTP cache.
+const manifest = {
+  size: 4,
+  parts: [
+    { url: '/first', offset: 0, integrity: 'first digest' },
+    { url: '/last', offset: 2, integrity: 'last digest' },
+  ],
+}
+const requests = []
+const download = mock.method(globalThis, 'fetch', async (url, { integrity, cache }) => {
+  requests.push([url, integrity, cache])
+  if (url === '/first' && cache !== 'reload') throw new TypeError('Integrity mismatch')
+  return new Response(gzipSync(url === '/first' ? 'ab' : 'cd'))
+})
+try {
+  assert.equal(Buffer.from(await loadRoomParts(manifest)).toString(), 'abcd')
+  assert.deepEqual(requests, [
+    ['/first', 'first digest', undefined],
+    ['/last', 'last digest', undefined],
+    ['/first', 'first digest', 'reload'],
+  ])
+  download.mock.mockImplementation(async () => {
+    throw new TypeError('Still unavailable')
+  })
+  await assert.rejects(
+    loadRoomParts({ ...manifest, parts: manifest.parts.slice(0, 1) }),
+    /Still unavailable/,
+  )
+  assert.equal(download.mock.callCount(), 5, 'one retry per failed part')
+} finally {
+  download.mock.restore()
+}
 
 const { output } = await build({ mode: 'vercel', build: { write: false }, logLevel: 'error' })
 const parts = output.filter((file) => file.fileName.startsWith('assets/room-') && file.type === 'asset')

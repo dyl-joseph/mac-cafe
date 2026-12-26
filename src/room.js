@@ -1,3 +1,4 @@
+import { loadRoomParts } from './roomParts.js'
 import { loadFonts } from './font.js'
 import * as T from 'three'
 import { MeshoptDecoder } from 'meshoptimizer/decoder'
@@ -45,25 +46,6 @@ export async function loadIrradiance(model, path) {
     const rgb = gi.subarray(start, start + 3 * o.geometry.attributes.position.count)
     o.geometry.setAttribute('indirect', new T.BufferAttribute(rgb, 3, true))
   }
-}
-
-async function loadRoomParts({ size, parts }) {
-  const room = new Uint8Array(size)
-  await Promise.all(
-    parts.map(async ({ url, integrity, offset }) => {
-      const response = await fetch(url, { integrity })
-      if (!response.ok) throw Error('Unable to load the room')
-      await response.body.pipeThrough(new DecompressionStream('gzip')).pipeTo(
-        new WritableStream({
-          write(bytes) {
-            room.set(bytes, offset)
-            offset += bytes.length
-          },
-        }),
-      )
-    }),
-  )
-  return room.buffer
 }
 
 export async function loadRoom(canvas) {
