@@ -1,6 +1,6 @@
 # Mac Café • McConnell Hall, UNT
 
-Start in Mac Café. Walk down the wood aisle and through the middle door into McConnell Hall. Turn right for the mail alcove or left for the main stairwell just before reception. Follow the hall past the front desk to the foyer and Smitty.
+Walk around Mac Café, sit down and open the yearbooks. The rest of McConnell Hall is closed for now. A yellow sign stands in the doorway at the end of the wood aisle, and links to spots outside the café say the spot is unavailable.
 
 [Open the walkthrough](https://mac-cafe.vercel.app/) · [Browse TAMS yearbooks](https://mac-cafe.vercel.app/yearbooks) · [Explore McConnell Hall and its reference footage](docs/McConnell.md)
 
@@ -152,6 +152,7 @@ The browser console prints the vertex, triangle and material batch counts. Open 
 | Front desk and supplies | `lobbyDesk.js`, `lobbyPost.js` |
 | Smitty, games, seating and vending machines | `smitty.js`, `smittyGames.js`, `smittySeats.js`, `smittyMachines.js`, `drinks.js` |
 | Views through the windows | `outside.js`, `campus.js`, `facade.js`, `landscape.js` |
+| Sign that closes the hall | `closure.js` |
 | Aisle, entrance, AV room and dispenser | `aisle.js`, `booth.js`, `ice.js`, `fixtures.js` |
 | Seats, view links and yearbook table | `furniture.js`, `places.js`, `views.js`, `bookTable.js`, `visits.js` |
 | Photo storage, prints and yearbook reader | `film.js`, `prints.js`, `album.js`, `editions.js`, `yearbookPages.js`, `yearbookReader.js`, `shelf.js`, `links.js` |
@@ -196,6 +197,8 @@ npm run capture -- -2.64,1.56,-5.11,-4.60,2.85,-10.12 7.4,1.49,6.18,10.4,1.33,10
 ```
 
 The path test traces rays down to the rendered floor, compares them to the player’s height, and checks access to the main destinations. It also checks that light panels clear the walls and that the packed and editable rooms agree on support heights and contact shadows. The browser suite tests jumping, landing, key repeat, focus, touch, movement, pointer lock and reset. The capture command saves the opening view and both supplied poses in `research/`.
+
+The rest of the building is closed while `openZones` in `src/floor.js` lists only the café. `npm run test:hall` then checks that walking, jumping, touch and links all stay inside and that the sign stands in the doorway. List all five zones to open the building and take the sign away. The same command then runs the full hall check.
 
 The hall check walks through the café door, mail alcove, main stairs, foyer, vestibule and Smitty. It opens standing and seated views, checks touch controls, rejects links into closed areas and compares reception brightness before and after a visit to the vestibule. It samples the café ceiling for mottling, compares the restroom doors with the plaster beside them, and checks the door glass and Smitty shades for glare. Set `UHD=1` on hardware WebGL to require 3840 × 2160 draws while walking. Set `SHOTS=research/hall` to save images. Set `OFFLINE=1` to test the portable file or `OFFLINE=1 FULL=1` for the full edition.
 

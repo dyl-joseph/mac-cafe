@@ -115,6 +115,14 @@ export function zoneAt(x, z) {
   }
 }
 
+// The rooms people can visit. Add 'lobby', 'smitty', 'front' and 'park' to open the
+// rest of the building, which also takes the sign out of the doorway.
+export const openZones = ['cafe']
+
+export function isOpen(x, z) {
+  return openZones.includes(zoneAt(x, z))
+}
+
 export function locationName(x, z) {
   switch (zoneAt(x, z)) {
     case 'front':

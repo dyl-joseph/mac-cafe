@@ -3,9 +3,13 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { PNG } from 'pngjs'
 import { launchBrowser, measurePhoto } from './browser.mjs'
 import { devUrl } from './dev.mjs'
-import { floorHeight } from '../src/floor.js'
+import { floorHeight, openZones } from '../src/floor.js'
 import { viewLink } from '../src/views.js'
 
+if (!openZones.includes('lobby')) {
+  console.log('The hall is closed. Run tools/closed.mjs instead.')
+  process.exit()
+}
 const browser = await launchBrowser(['--enable-unsafe-swiftshader'], { graphics: true })
 const offline = process.env.OFFLINE
 const file = process.env.FULL ? 'Mac-Cafe-Full.html' : 'Mac-Cafe.html'

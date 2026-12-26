@@ -6,7 +6,7 @@ import { extname, join, resolve } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { chromium } from 'playwright-core'
 import { launchBrowser } from './browser.mjs'
-import { floorHeight } from '../src/floor.js'
+import { floorHeight, isOpen } from '../src/floor.js'
 import { viewLink } from '../src/views.js'
 
 const roots = [resolve(process.env.DIST || 'dist'), resolve(process.env.PUBLIC || 'public')]
@@ -55,7 +55,11 @@ const route = [
 // LEGS picks parts of the route by name, for a quicker run.
 const legsToWalk = process.env.LOAD_ONLY
   ? []
-  : route.filter(([name]) => !process.env.LEGS || process.env.LEGS.split(',').includes(name))
+  : route.filter(
+      ([name, from]) =>
+        (!from || isOpen(from[0], from[1])) &&
+        (!process.env.LEGS || process.env.LEGS.split(',').includes(name)),
+    )
 
 function instrument() {
   const work = (window.work = { gl: {}, frames: [], tasks: [], marks: {} })

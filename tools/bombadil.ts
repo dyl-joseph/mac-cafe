@@ -1,6 +1,7 @@
 import { always, eventually, next } from '@antithesishq/bombadil'
 import { actions, extract, weighted } from '@antithesishq/bombadil/browser'
 import { clicks } from '@antithesishq/bombadil/browser/defaults/actions'
+import { openZones } from '../src/floor.js'
 export * from '@antithesishq/bombadil/browser/defaults/properties'
 
 const room = extract(({ document, window, lastAction }) => {
@@ -69,10 +70,14 @@ export const noStartupFailure = always(() => !room.current.failed)
 export const canvasCoversView = always(() => !room.current.ready || room.current.covered)
 export const controlsFit = always(() => !room.current.ready || !room.current.clipped.length)
 export const hiddenControlsReleaseInput = always(() => !room.current.hiddenFocus && !room.current.hiddenInput)
-const publicLocations = [
-  'Mac Café', 'Front Entrance', 'Mac Park', 'Courtyard', 'Smitty',
-  'Vestibule', 'Foyer', 'Main Stairs', 'Mail Alcove', 'Lobby',
-]
+const names = {
+  cafe: ['Mac Café'],
+  lobby: ['Vestibule', 'Foyer', 'Main Stairs', 'Mail Alcove', 'Lobby'],
+  smitty: ['Smitty'],
+  front: ['Front Entrance'],
+  park: ['Mac Park', 'Courtyard'],
+}
+const publicLocations = openZones.flatMap((zone) => names[zone as keyof typeof names])
 export const publicLocationsOnly = always(() => {
   const { ready, dorm, heading, destination, cafeTools } = room.current
   return !ready || (!dorm && publicLocations.includes(heading) && !destination && cafeTools)

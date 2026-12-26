@@ -16,7 +16,8 @@ import { nearbyCovers } from './bookTable.js'
 import { places } from './places.js'
 import { roomStream } from './stream.js'
 import { readView } from './views.js'
-import { zoneAt } from './floor.js'
+import { openZones, zoneAt } from './floor.js'
+import { closeHall, closureWall } from './closure.js'
 import { visits } from './visits.js'
 
 if (import.meta.env.MODE === 'vercel') inject()
@@ -81,16 +82,19 @@ async function init() {
     T.DefaultLoadingManager.itemStart('room')
     const model = dorm ? dorm.loadDorm() : await loadRoom()
     await waitForGraphics()
+    const closed = !dorm && !bake && !openZones.includes('lobby')
+    if (closed) closeHall(model)
+    const walls = closed ? [...model.walls, closureWall] : model.walls
     scene.add(model.room)
     const yard = outside(scene, breeze, model.plan)
     const { sunlight, compile, reflect, irradiance } = light(renderer, scene, model, bake)
     T.DefaultLoadingManager.itemEnd('room')
-    const targets = dorm ? null : places(model.walls)
+    const targets = dorm ? null : places(walls)
     const view = bake ? {} : effects(model, yard)
     const leafShadows = bake ? null : compile()
     const stream =
       model.zones && roomStream(model, reflect, (meshes) => view.post.compile(scene, meshes), renderer)
-    const controls = walk(camera, canvas, model.walls, wake, model.support, {
+    const controls = walk(camera, canvas, walls, wake, model.support, {
       ...model.navigation,
       interact: (e) => visit?.interact(e),
     })
