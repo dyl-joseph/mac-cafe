@@ -74,6 +74,9 @@ export const windowGlass = mat(0xc8def0, 0.15, 0.32, {
 })
 
 export function roomMesh(geometry, material) {
+  const bump = material.bumpMap
+  if (bump?.colorSpace === T.NoColorSpace && bump.format === T.RGBAFormat && !bump.isDataTexture)
+    bump.format = T.RedFormat
   const part = new T.Mesh(geometry, material)
   part.castShadow = part.receiveShadow = !material.transparent || material.userData.finish === 'shade'
   return part
