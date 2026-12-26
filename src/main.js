@@ -21,7 +21,7 @@ if (import.meta.env.MODE === 'vercel') inject()
 async function init() {
   const search = new URLSearchParams(location.search)
   const dorm =
-    import.meta.env.MODE === 'dorm' || (import.meta.env.DEV && search.get('room') === '190')
+    import.meta.env.MODE === 'dorm' || (import.meta.env.DEV_SERVER && search.get('room') === '190')
       ? await import('./dorm/room190.js')
       : null
   const test = search.has('test'),

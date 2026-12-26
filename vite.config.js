@@ -2,9 +2,10 @@ import { resolve } from 'node:path'
 import { defineConfig } from 'vite'
 import { devPort } from './tools/dev.mjs'
 
-export default defineConfig(({ mode }) => ({
+export default defineConfig(({ command, mode }) => ({
   root: 'src',
   publicDir: '../public',
+  define: { 'import.meta.env.DEV_SERVER': command === 'serve' && mode === 'development' },
   build: {
     outDir: '../dist',
     emptyOutDir: true,
