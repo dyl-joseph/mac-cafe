@@ -210,6 +210,27 @@ try {
         press('KeyR')
         controls.update(0)
       }
+      const turns = []
+      for (const cadence of [[1 / 60], [1 / 24], [0.008, 0.032, 0.12, 0.04]]) {
+        startAt(0.35, 1.12, 0.35, -2)
+        down('ArrowRight')
+        let yaw = camera.rotation.y
+        let elapsed = 0
+        for (let i = 0; elapsed < 1 - 1e-9; i++) {
+          const dt = Math.min(1 - elapsed, cadence[i % cadence.length])
+          controls.update(dt)
+          elapsed += dt
+          const delta = yaw - camera.rotation.y
+          if (!(delta > 0 && delta < 2 * dt)) throw Error('turn reversed, froze or snapped at ' + elapsed)
+          near(eye.y, 1.56, 0.0001, 'turn on level ground')
+          yaw = camera.rotation.y
+        }
+        up('ArrowRight')
+        for (let i = 0; i < 90; i++) controls.update(1 / 60)
+        turns.push(camera.rotation.y)
+      }
+      for (const angle of turns) near(angle, turns[0], 0.0002, 'turn across uneven frames')
+
       const { places } = await import('/places.js')
       const { readView } = await import('/views.js')
       const { seats, pick } = places(walls)

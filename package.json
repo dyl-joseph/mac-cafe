@@ -14,6 +14,10 @@
     "test:power": "node tools/power.mjs",
     "test:hdr": "node tools/hdr.mjs",
     "test:browser": "node tools/jump.mjs && node tools/check.mjs && node tools/display.mjs",
+    "verify": "node tools/verify.mjs",
+    "test:geometry": "node tools/geometry.mjs",
+    "test:ui": "node tools/verify.mjs ui",
+    "test:bombadil": "node tools/verify.mjs bombadil",
     "capture": "node tools/look.mjs",
     "bake": "node tools/export.mjs && bash tools/bake.sh && node tools/corners.mjs && node tools/look.mjs probe && npm run pack",
     "pack": "node tools/export.mjs --pack",
@@ -28,7 +32,9 @@
     "vite": "^6.4.6"
   },
   "devDependencies": {
+    "@antithesishq/bombadil": "0.9.0",
     "playwright-core": "^1.66.1",
+    "pngjs": "7.0.0",
     "prettier": "^3.6.2"
   }
 }

@@ -184,6 +184,10 @@ window.pose(-2.64, 1.56, -5.11, -4.60, 2.85, -10.12)
 
 Use [full quality](http://localhost:5174/?test&full) to exercise the full mesh and material path even on software WebGL. Return to the root URL for normal controls.
 
+### Automated play checks
+
+Run `npm run verify` to check the packed geometry, routes, movement, controls, saved photos, yearbooks, graphics and a minute of Bombadil exploration. It builds the game and opens a private local server. Use `npm run test:geometry`, `npm run test:ui` or `npm run test:bombadil` for one part. Each browser run prints its evidence directory under `research/verify/`. See the [verification guide](.agents/skills/verify-mac-cafe/SKILL.md) for setup, replay and the feature map.
+
 ### Browser checks
 
 The optional browser tools use Playwright Core. They accept a `CHROMIUM_PATH` environment variable, detect system Chromium on Linux or Google Chrome on macOS, and otherwise use a Playwright installation. On a computer without system Chromium, install it once with `npx playwright-core install chromium`. Use Chromium 140 or newer for exporting geometry and probes.
