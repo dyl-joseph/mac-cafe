@@ -1,19 +1,24 @@
 import './yearbooks.css'
-import { library, classes, bookOf, spreadsOf } from './yearbookPages.js'
+import {
+  library,
+  classes,
+  bookOf,
+  spreadsOf,
+  archive,
+  recordOf,
+  scanPage,
+  previewOf,
+  scanImage,
+} from './yearbookPages.js'
 
-const LIBRARY = 'https://digital.library.unt.edu'
 const STORE = 'mac-cafe.yearbooks'
 const ZOOMS = [1, 1.5, 2, 3, 4]
-const PATIENCE = 12000
+const SLOW_SCAN_MS = 7000
 
 const titleOf = ({ year }) => (year < 2007 ? 'The Witness' : year < 2011 ? 'TAMS Yearbook' : 'The Replay')
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value))
-const recordOf = (book) => `${LIBRARY}/ark:/67531/${book.id}/`
-const scanPage = (book, scan) => `${recordOf(book)}m1/${scan}/`
-const imageOf = (book, scan, size) =>
-  `${LIBRARY}/iiif/ark:/67531/${book.id}/m1/${scan}/full/${size}/0/default.jpg`
 const named = (book, scan) => `${titleOf(book)} ${book.year}, scan ${scan}`
 
 const searchable = (text) =>
@@ -57,7 +62,7 @@ const markup = `
     <p class="missing" role="alert"></p>
     <section class="saved"><h3>Bookmarks</h3><ul class="rows"></ul></section>
     <ul class="covers"></ul>
-    <p class="credit">Pages load from the <a href="${LIBRARY}/explore/collections/TXAMS/" target="_blank" rel="noopener">UNT Digital Library</a> when you open a book.</p>
+    <p class="credit">Covers and scans come from the <a href="${archive}/explore/collections/TXAMS/" target="_blank" rel="noopener">UNT Digital Library</a>.</p>
   </div>
   <div class="reader book-only">
     <aside id="yearbooks-panel" class="panel" aria-label="Contents" hidden>
@@ -79,7 +84,7 @@ const markup = `
       <button type="button" class="tool level" data-do="fit" title="Fit page (0)"></button>
       <button type="button" class="tool" data-do="larger" title="Zoom in (+)" aria-label="Zoom in">${icons.plus}</button>
     </div>
-    <p class="credit"><a class="source" target="_blank" rel="noopener"></a><span><span class="attribution"></span>. <a href="${LIBRARY}/terms-of-use/" target="_blank" rel="noopener">Terms of use</a></span></p>
+    <p class="credit"><a class="source" target="_blank" rel="noopener"></a><span><span class="attribution"></span>. <a href="${archive}/terms-of-use/" target="_blank" rel="noopener">Terms of use</a></span></p>
   </div>
   <p class="toast" role="status"></p>
 </div>`
@@ -105,11 +110,29 @@ function loadMarks() {
   }
 }
 
-function sheet(book, scan, sharp, measured) {
+const canPrepare = () =>
+  navigator.onLine &&
+  !document.hidden &&
+  !navigator.connection?.saveData &&
+  !/2g/.test(navigator.connection?.effectiveType)
+
+function request(url, priority) {
+  const image = new Image()
+  image.draggable = false
+  image.fetchPriority = priority
+  image.decoding = 'async'
+  image.src = url
+  return image
+}
+
+function sheet(book, scan, prepared, cover, measured, ready) {
   const joined = book.joined.includes(scan)
-  sharp ||= joined
-  const message = el('p'),
-    again = el('button', { type: 'button', className: 'plain', textContent: 'Try again' }),
+  const message = el('p', { role: 'status' }),
+    again = el('button', {
+      type: 'button',
+      className: 'plain',
+      textContent: 'Try again',
+    }),
     source = el('a', {
       href: scanPage(book, scan),
       target: '_blank',
@@ -118,62 +141,107 @@ function sheet(book, scan, sharp, measured) {
     })
   const note = el('div', { className: 'note' }, message, el('div', {}, again, source))
   const node = el('div', { className: joined ? 'sheet joined' : 'sheet' }, note)
-  let shown, wanted, slow, retry
+  const description = [named(book, scan), sectionAt(book, scan)].filter(Boolean).join(', ')
+  const pending = new Set()
+  let shown, timer, detail
 
-  function state(name, text) {
+  function state(name, text = '') {
     node.dataset.state = name
+    node.setAttribute('aria-busy', pending.size > 0)
     message.textContent = text
   }
   function cancel() {
-    clearTimeout(slow)
-    clearTimeout(retry)
-    if (wanted) wanted.onload = wanted.onerror = null
-    wanted?.removeAttribute('src')
-    wanted = null
+    clearTimeout(timer)
+    for (const image of pending) image.removeAttribute('src')
+    pending.clear()
   }
-  function load(spare = 1) {
+  function display(image) {
+    image.alt = description
+    if (shown) shown.replaceWith(image)
+    else {
+      node.prepend(image)
+      if (!calm.matches) image.animate([{ opacity: 0 }, {}], { duration: 180, easing: 'ease-out' })
+    }
+    shown = image
+  }
+  function failed() {
+    if (shown) {
+      state('limited', 'Showing preview')
+      ready()
+    } else if (navigator.onLine) state('failed', `Scan ${scan} did not load from UNT.`)
+    else state('failed', `You are offline. Scan ${scan} will load when you reconnect.`)
+  }
+  function start(full) {
     cancel()
-    const image = (wanted = new Image())
-    image.draggable = false
-    image.alt = [named(book, scan), sectionAt(book, scan)].filter(Boolean).join(', ')
-    if (!shown) {
-      state('loading', `Scan ${scan}`)
-      slow = setTimeout(() => state('slow', `Scan ${scan} is taking a while to arrive from UNT.`), PATIENCE)
+    detail = full
+    if (!navigator.onLine) return failed()
+    let backup = !full,
+      late = false,
+      large
+    function load(image) {
+      pending.add(image)
+      image.decode().then(
+        () => {
+          if (!pending.delete(image)) return
+          if (image === large || !full) cancel()
+          display(image)
+          if (pending.size) waiting()
+          else if (full && image !== large) {
+            clearTimeout(timer)
+            state('limited', 'Showing preview')
+          } else state('ready')
+          measured(image.naturalWidth / image.naturalHeight / (joined ? 2 : 1))
+          ready()
+        },
+        () => {
+          if (!pending.delete(image) || pending.size) return
+          clearTimeout(timer)
+          if (backup && navigator.onLine) return tryAlternate()
+          failed()
+        },
+      )
     }
-    image.onload = () => {
-      clearTimeout(slow)
-      wanted = null
-      if (shown) shown.replaceWith(image)
-      else {
-        node.prepend(image)
-        if (!calm.matches) image.animate([{ opacity: 0 }, {}], { duration: 220, easing: 'ease-out' })
+    function waiting() {
+      if (shown) {
+        if (late) state('limited', 'Still loading detail…')
+        else state('refining', 'Loading detail…')
+      } else if (late) state('slow', `Still loading scan ${scan} from UNT…`)
+      else state('loading', `Loading scan ${scan}…`)
+    }
+    function tryAlternate() {
+      late = true
+      if (backup && navigator.onLine) {
+        backup = false
+        load(request(scanImage(book, scan, '700,'), 'high'))
       }
-      shown = image
-      state('ready', '')
-      measured(image.naturalWidth / image.naturalHeight / (joined ? 2 : 1))
+      waiting()
     }
-    image.onerror = () => {
-      clearTimeout(slow)
-      wanted = null
-      if (spare && navigator.onLine) retry = setTimeout(load, 800, 0)
-      else if (shown) sharp = joined
-      else if (navigator.onLine) state('failed', `Scan ${scan} did not load from UNT.`)
-      else state('failed', `You are offline. Scan ${scan} will load when you reconnect.`)
+
+    if (!full || !shown) {
+      const image = prepared ?? request(previewOf(book, scan), 'high')
+      image.fetchPriority = 'high'
+      prepared = null
+      load(image)
     }
-    image.src = imageOf(book, scan, sharp ? 'max' : '1080,')
+    if (full) {
+      large = request(scanImage(book, scan, 'max'), 'auto')
+      load(large)
+    }
+    waiting()
+    timer = setTimeout(tryAlternate, SLOW_SCAN_MS)
   }
-  again.onclick = () => load()
-  load()
+
+  if (cover?.naturalWidth) display(cover.cloneNode())
+  again.onclick = () => start(detail)
   return {
     scan,
     node,
     recover() {
-      if (node.dataset.state === 'failed') load()
+      if (['failed', 'limited'].includes(node.dataset.state)) start(detail)
     },
-    sharpen() {
-      if (sharp) return
-      sharp = true
-      load()
+    show(full) {
+      if (!node.dataset.state) start(full)
+      else if (full && !detail && node.dataset.state === 'ready') start(true)
     },
     drop() {
       cancel()
@@ -205,11 +273,14 @@ export function yearbooks({ show, copy }) {
     ratio = 0.785,
     measured = false,
     zoom = 1,
-    sharp = false,
+    highResolution = false,
+    prepareTimer,
+    stopCovers,
     spreads,
     finish,
     fading
 
+  const ahead = new Map()
   const sheets = () => slots.filter(Boolean)
   const settle = () => finish?.()
 
@@ -238,7 +309,9 @@ export function yearbooks({ show, copy }) {
       `${Math.min(...years)} to ${Math.max(...years)}, from the UNT Digital Library`
     find('.missing').textContent =
       missing === undefined ? '' : `There is no ${missing} yearbook on this table.`
-    find('.covers').replaceChildren(...classes.map((entry) => el('li', {}, cover(entry))))
+    const covers = find('.covers')
+    covers.replaceChildren(...classes.map((entry) => el('li', {}, cover(entry))))
+    stopCovers = observeCovers(covers)
     listSaved()
     const target = last && find(`[data-year="${last}"]`)
     const initial = target || find('.saved .row') || find('.cover')
@@ -246,8 +319,79 @@ export function yearbooks({ show, copy }) {
     if (!target) find('.shelf').scrollTop = 0
   }
 
+  function observeCovers(covers) {
+    const visible = new Set()
+    const pending = new Map()
+    const observer = new IntersectionObserver(
+      (changes) => {
+        if (!covers.offsetWidth) return
+        for (const { target, isIntersecting } of changes) {
+          if (isIntersecting) {
+            if (!pending.has(target)) visible.add(target)
+          } else {
+            visible.delete(target)
+            cancel(target)
+          }
+        }
+        pump()
+      },
+      { root: find('.shelf') },
+    )
+    function cancel(card) {
+      const image = pending.get(card)
+      if (!image) return
+      pending.delete(card)
+      image.onload = image.onerror = null
+      image.removeAttribute('src')
+    }
+    function pump() {
+      while (visible.size && pending.size < 3 && covers.offsetWidth) {
+        const [card] = visible
+        visible.delete(card)
+        const image = request(card.dataset.src, 'low')
+        pending.set(card, image)
+        image.alt = ''
+        image.onload = image.onerror = () => {
+          image.onload = image.onerror = null
+          pending.delete(card)
+          observer.unobserve(card)
+          card.classList.remove('loading-cover')
+          if (image.naturalWidth) card.prepend(image)
+          else card.classList.add('unavailable')
+          pump()
+        }
+      }
+    }
+    function reconnect() {
+      for (const card of covers.querySelectorAll('.unavailable')) {
+        card.classList.replace('unavailable', 'loading-cover')
+        observer.observe(card)
+      }
+    }
+    for (const card of covers.querySelectorAll('.board')) {
+      if (navigator.onLine) observer.observe(card)
+      else card.classList.replace('loading-cover', 'unavailable')
+    }
+    addEventListener('online', reconnect)
+    return () => {
+      removeEventListener('online', reconnect)
+      observer.disconnect()
+      for (const card of pending.keys()) cancel(card)
+    }
+  }
+
   function cover(entry) {
     const { year, book, junior } = entry
+    const board = el(
+      'span',
+      { className: 'board loading-cover' },
+      el('span', {
+        className: 'cover-label',
+        textContent: junior ? 'Junior pages' : titleOf(book),
+      }),
+    )
+    board.dataset.src = scanImage(book, 1, '320,')
+    board.setAttribute('aria-hidden', 'true')
     const node = el(
       'button',
       {
@@ -255,14 +399,11 @@ export function yearbooks({ show, copy }) {
         className: junior ? 'cover junior' : 'cover',
         onclick: () => read(entry, entry.scan),
       },
-      el(
-        'span',
-        { className: 'board' },
-        el('i', { textContent: junior ? 'Junior pages' : titleOf(book) }),
-        el('b', { textContent: year }),
-      ),
+      board,
       el('strong', { textContent: `Class of ${year}` }),
-      el('small', { textContent: junior ? `As juniors in the ${book.year} book` : `${book.pages} scans` }),
+      el('small', {
+        textContent: junior ? `Juniors in ${book.year}` : `${book.pages} scans`,
+      }),
     )
     node.dataset.year = year
     return node
@@ -353,6 +494,9 @@ export function yearbooks({ show, copy }) {
   }
 
   function clear() {
+    stopCovers?.()
+    stopCovers = null
+    discardAhead()
     settle()
     for (const page of sheets()) page.drop()
     slots = []
@@ -379,6 +523,37 @@ export function yearbooks({ show, copy }) {
 
   const spreadAt = (at) => spreads.find((pages) => pages.includes(at))
 
+  function discardAhead() {
+    clearTimeout(prepareTimer)
+    for (const image of ahead.values()) image.removeAttribute('src')
+    ahead.clear()
+  }
+
+  function prepareNext() {
+    clearTimeout(prepareTimer)
+    if (
+      !choice ||
+      !canPrepare() ||
+      zoom !== 1 ||
+      !sheets().every((page) => ['ready', 'refining', 'limited'].includes(page.node.dataset.state))
+    )
+      return
+    prepareTimer = setTimeout(() => {
+      if (!choice || !canPrepare() || zoom !== 1) return
+      const next = Math.max(...sheets().map((page) => page.scan)) + 1
+      if (next > choice.book.pages) return
+      const pages = paired.matches ? spreadAt(next) : [next]
+      for (const at of pages) {
+        if (at && !ahead.has(at)) ahead.set(at, request(previewOf(choice.book, at), 'low'))
+      }
+    }, 120)
+  }
+
+  function displayed() {
+    for (const page of sheets()) page.show(highResolution)
+    prepareNext()
+  }
+
   function render(direction) {
     settle()
     const { book } = choice
@@ -387,10 +562,17 @@ export function yearbooks({ show, copy }) {
       return refresh()
     const before = slots
     const reusable = before.filter(Boolean)
+    slots = wanted.map((at) => {
+      if (!at) return null
+      const same = reusable.find((page) => page.scan === at)
+      if (same) return same
+      const prepared = ahead.get(at)
+      ahead.delete(at)
+      const cover = at === 1 && find(`[data-year="${book.year}"] img`)
+      return sheet(book, at, prepared, cover, measure, displayed)
+    })
+    discardAhead()
     fit(wanted)
-    slots = wanted.map(
-      (at) => at && (reusable.find((page) => page.scan === at) || sheet(book, at, sharp, measure)),
-    )
     if (slots.length === 2) slots.forEach((page, i) => page?.node.classList.add(i ? 'recto' : 'verso'))
     const lay = () => {
       for (const page of reusable) if (!slots.includes(page)) page.drop()
@@ -402,7 +584,13 @@ export function yearbooks({ show, copy }) {
     else lay()
     if (moving && !flips)
       spread.animate(
-        [{ transform: `translateX(calc(${offset(slots)}% + ${direction * 22}px))`, opacity: 0.3 }, {}],
+        [
+          {
+            transform: `translateX(calc(${offset(slots)}% + ${direction * 22}px))`,
+            opacity: 0.3,
+          },
+          {},
+        ],
         {
           duration: 190,
           easing: 'ease-out',
@@ -426,7 +614,9 @@ export function yearbooks({ show, copy }) {
       timing,
     )
     const slide = spread.animate(
-      [before, slots].map((pages) => ({ transform: `translateX(${offset(pages)}%)` })),
+      [before, slots].map((pages) => ({
+        transform: `translateX(${offset(pages)}%)`,
+      })),
       timing,
     )
     finish = () => {
@@ -445,21 +635,29 @@ export function yearbooks({ show, copy }) {
     fit()
   }
 
-  function fit(pages = slots.map((page) => page?.scan ?? null)) {
-    if (!choice) return
+  function layout(pages) {
     const { width, height } = desk.getBoundingClientRect()
-    if (!width) return
     const margin = Math.min(width, height) < 480 ? 8 : 26
     const joined = choice.book.joined.includes(pages[0])
     const across = joined ? 2 : pages.length
     const breadth = Math.min((height - margin * 2) * ratio, (width - margin * 2) / across) * zoom
-    sharp = breadth * devicePixelRatio > 1080
+    const pixels = breadth * (joined ? 2 : 1)
+    const detail = zoom > 1 || (canPrepare() && pixels * Math.max(1, devicePixelRatio) > 700)
+    return { breadth, across, detail }
+  }
+
+  function fit(pages = slots.map((page) => page?.scan ?? null)) {
+    if (!choice) return
+    const { breadth, across, detail } = layout(pages)
+    if (breadth <= 0) return
+    highResolution = detail
     spread.style.setProperty('--page', `${breadth}px`)
     spread.style.setProperty('--ratio', ratio)
     spread.style.transform = zoom === 1 && across === 2 ? `translateX(${offset(pages)}%)` : ''
     spread.style.setProperty('--read', scan / choice.book.pages)
     desk.classList.toggle('zoomed', zoom > 1)
-    if (sharp) for (const page of sheets()) page.sharpen()
+    if (zoom > 1) discardAhead()
+    displayed()
   }
 
   function setZoom(value, x, y) {
@@ -467,7 +665,10 @@ export function yearbooks({ show, copy }) {
     const area = desk.getBoundingClientRect()
     x ??= area.left + area.width / 2
     y ??= area.top + area.height / 2
-    const boxes = sheets().map(({ node }) => ({ node, box: node.getBoundingClientRect() }))
+    const boxes = sheets().map(({ node }) => ({
+      node,
+      box: node.getBoundingClientRect(),
+    }))
     const { node, box } = boxes.find(({ box }) => x >= box.left && x <= box.right) || boxes[0]
     const u = (x - box.left) / box.width,
       v = (y - box.top) / box.height
@@ -558,7 +759,9 @@ export function yearbooks({ show, copy }) {
             target: '_blank',
             rel: 'noopener',
           },
-          el('span', { textContent: `Search the full text at UNT for "${text}"` }),
+          el('span', {
+            textContent: `Search the full text at UNT for "${text}"`,
+          }),
         )
       : el('p', {
           className: 'hint',
@@ -567,7 +770,12 @@ export function yearbooks({ show, copy }) {
     if (text) full.insertAdjacentHTML('beforeend', icons.source)
     const none =
       text && !sections.length && !jump.length
-        ? [el('p', { className: 'hint', textContent: `No section or page matches “${text}”.` })]
+        ? [
+            el('p', {
+              className: 'hint',
+              textContent: `No section or page matches “${text}”.`,
+            }),
+          ]
         : []
     found.replaceChildren(
       ...group('Pages and scans', jump),
@@ -715,8 +923,7 @@ export function yearbooks({ show, copy }) {
     { passive: false },
   )
   desk.addEventListener('dblclick', (event) => {
-    if (event.target.closest('.sheet[data-state="ready"]'))
-      setZoom(zoom > 1 ? 1 : 2, event.clientX, event.clientY)
+    if (event.target.closest('.sheet img')) setZoom(zoom > 1 ? 1 : 2, event.clientX, event.clientY)
   })
   desk.addEventListener('pointerdown', (event) => {
     if (event.pointerType !== 'mouse' || event.button || zoom === 1 || event.target.closest('button, a'))
@@ -736,6 +943,11 @@ export function yearbooks({ show, copy }) {
   docked.addEventListener('change', () => choice && togglePanel(!panel.hidden && docked.matches))
   addEventListener('online', () => {
     for (const page of sheets()) page.recover()
+    fit()
+  })
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) discardAhead()
+    else if (choice) fit()
   })
   return open
 }
