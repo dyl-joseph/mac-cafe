@@ -28,6 +28,31 @@ def bake(root, *, reused=False, status=0):
     return (root / 'public/gi.bin').read_bytes()
 
 
+def check_resume(root, expected):
+    checkpoint = root / 'tools/bake.checkpoint'
+    output = root / 'tools/gi.bin'
+
+    def solve(resume):
+        result = subprocess.run(
+            ['tools/bake', '32'],
+            cwd=root,
+            env={**os.environ, 'MAC_CAFE_BAKE_KEY': 'test', 'OMP_NUM_THREADS': '2'},
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        assert ('Resuming lighting at pass 3' in result.stderr) == resume, result.stderr
+        assert output.read_bytes() == expected
+
+    solve(False)
+    output.unlink()
+    solve(True)
+    damaged = bytearray(checkpoint.read_bytes())
+    damaged[-1] ^= 1
+    checkpoint.write_bytes(damaged)
+    solve(False)
+
+
 with TemporaryDirectory() as folder:
     root = Path(folder)
     (root / 'public').mkdir()
@@ -38,6 +63,7 @@ with TemporaryDirectory() as folder:
 
     scene.write_bytes(triangle(1))
     original = bake(root)
+    check_resume(root, original)
     (root / 'public/gi.bin').unlink()
     assert bake(root, reused=True) == original
 

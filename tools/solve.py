@@ -40,7 +40,9 @@ if cache:
         print('Reusing the previous lighting solve')
         sys.exit(0)
 
-result = subprocess.run([solver, *sys.argv[1:]])
+env = os.environ.copy()
+env['MAC_CAFE_BAKE_KEY'] = key.hex() if cache else ''
+result = subprocess.run([solver, *sys.argv[1:]], env=env)
 if result.returncode:
     sys.exit(result.returncode)
 if cache:
@@ -49,3 +51,4 @@ if cache:
     if output.stat().st_size != 3 * vertices or inputs() != key:
         sys.exit('Incomplete lighting or changed inputs. Run the bake again.')
     stamp.write_bytes(key + digest(output))
+    Path('tools/bake.checkpoint').unlink(missing_ok=True)
