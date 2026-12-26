@@ -266,7 +266,7 @@ kbd {
 #hud:before {
   transition: opacity 0.32s;
 }
-.moving #hud footer,
+.moving:not(.loading) #hud footer,
 .moving #hud nav,
 .moving #hud:before,
 body.clean #hud {

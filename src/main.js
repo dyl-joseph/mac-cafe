@@ -323,7 +323,10 @@ async function init() {
       } catch (error) {
         // The rooms already open stay usable, so keep trying behind them.
         console.warn('Unable to load the next room', error)
-        await new Promise((resolve) => setTimeout(resolve, delay))
+        await new Promise((resolve) => {
+          setTimeout(resolve, delay)
+          window.addEventListener('online', resolve, { once: true })
+        })
         delay = Math.min(30000, 2 * delay)
       }
     }

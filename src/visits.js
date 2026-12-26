@@ -93,11 +93,14 @@ export function visits({ controls, camera, canvas, targets, capture }) {
   })
   canvas.addEventListener('pointerleave', clearAim)
   canvas.addEventListener('pointerdown', clearAim)
-  document.addEventListener('pointerlockchange', () => {
+  function lockChanged() {
     document.body.classList.toggle('locked', locked())
     if (locked()) aim()
     else clearAim()
-  })
+  }
+  document.addEventListener('pointerlockchange', lockChanged)
+  // A click on the loading picture can lock the pointer before this listens.
+  lockChanged()
   function interact(e) {
     if (modal()) return false
     const choice = target(e)

@@ -64,6 +64,31 @@ try {
     console.log('Recovered', file, fault)
     await page.close()
   }
+  const page = await browser.newPage()
+  await page.goto(new URL('/', process.env.URL).href)
+  await page.waitForFunction(() => window.loaded, null, { timeout: 90000 })
+  for (const delay of [0, 60, 300]) {
+    await page.evaluate(async (delay) => {
+      const canvas = document.querySelector('canvas')
+      const loss = canvas.getContext('webgl2').getExtension('WEBGL_lose_context')
+      const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+      const event = (name) => new Promise((resolve) => canvas.addEventListener(name, resolve, { once: true }))
+      for (let i = 0; i < 2; i++) {
+        const lost = event('webglcontextlost')
+        loss.loseContext()
+        await lost
+        await wait(50)
+        const restored = event('webglcontextrestored')
+        loss.restoreContext()
+        await restored
+        if (!i) await wait(delay)
+      }
+      await wait(1000)
+    }, delay)
+    await page.waitForFunction(() => !document.body.classList.contains('loading'), null, { timeout: 20000 })
+  }
+  await page.close()
+  console.log('Recovered from a second context loss during the first recovery')
 } finally {
   await browser.close()
 }

@@ -11,6 +11,7 @@ export function roomStream({ room, zones, shared, read, unpackBatch, loaded }, r
   const pixel = new T.WebGLRenderTarget(1, 1)
   const camera = new T.Camera()
   const blank = new T.MeshBasicMaterial({ colorWrite: false })
+  const restoring = new Set()
   let attempt = 0
 
   // Geometry otherwise uploads the first time it is drawn, all at once when a
@@ -63,14 +64,16 @@ export function roomStream({ room, zones, shared, read, unpackBatch, loaded }, r
     },
     // Losing the graphics context discards everything uploaded so far. Rooms that
     // were still downloading are left to whoever asked for them.
-    rebuild() {
-      attempt++
-      const wanted = [...loaded]
+    async rebuild() {
+      const started = ++attempt
+      // A second loss can interrupt a rebuild, so rooms stay listed until they are back.
+      for (const zone of loaded) restoring.add(zone)
       loading.clear()
       loaded.clear()
       for (const image of shared) image.reset()
       for (const { images } of Object.values(zones)) for (const image of images) image.reset()
-      return this.load(wanted)
+      await this.load(restoring)
+      if (attempt === started) restoring.clear()
     },
   }
 }
