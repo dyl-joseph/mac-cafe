@@ -15,9 +15,8 @@ if [[ -n "${EMBREE_ROOT:-}" ]]; then
 elif [[ -f tools/usr/include/embree4/rtcore.h ]]; then
   opts+=(-Itools/usr/include)
 fi
-python3 -c "from PIL import Image; open('tools/transmission.raw','wb').write(Image.open('public/transmission.png').tobytes())"
 "${CXX:-g++}" tools/bake.cpp -o tools/bake -std=c++17 -O3 -ffast-math "${opts[@]}" "${libs[@]}"
-OMP_NUM_THREADS="${OMP_NUM_THREADS:-4}" tools/bake "$@"
+OMP_NUM_THREADS="${OMP_NUM_THREADS:-4}" python3 tools/solve.py "$@"
 if [[ "${2:-}" == --dorm ]]; then
   cp tools/dorm-gi.bin public/room190-gi.bin
 else

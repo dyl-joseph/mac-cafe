@@ -242,6 +242,10 @@ npm run pack
 
 The exporter writes geometry and light panel positions, sizes and strengths to `tools/input.bin`. It saves material offsets in `tools/stats.json`. The solver uses 1,536 directions per vertex per pass and four OpenMP threads by default. Set `OMP_NUM_THREADS` to change the thread count. For quick previews, pass a smaller sample count to `bash tools/bake.sh` in the sequence above.
 
+For repeated runs in the same checkout, use `BAKE_CACHE=1 npm run bake` or `BAKE_CACHE=1 bash tools/bake.sh 32` for a preview. The first run saves a local fingerprint. Later runs still compile the solver. They reuse `tools/gi.bin` only when its bytes, the exported scene, the decoded canopy mask, the solver binary, the arguments and the thread count match. The full command still exports the scene, checks corners, rebuilds the probe and packs the room.
+
+Omit `BAKE_CACHE` to force a fresh solve. After changing native runtime libraries, remove `tools/gi.bin.sha256` before enabling reuse again. Run one bake at a time per checkout. To check reuse and invalidation in a temporary directory, run `python3 tools/test-bake.py` with the native dependencies and Python environment above.
+
 The corner check looks for daylight leaking through ceiling joints. The last two steps filter the HDR room probe and pack geometry, landing heights, contact shadows and materials. After a topology change, run the tests and inspect the room. The test suite compares the source vertex count in the packed header with the length of the lighting file. Individual light samples can differ across compilers and GPUs.
 
 After changing the opening view, run `W=1520 H=950 npm run capture` in a hardware-accelerated browser and refresh `public/welcome.jpg` from `research/view0.jpg`. This is the still shown while the scene loads.
