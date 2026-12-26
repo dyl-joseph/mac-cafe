@@ -37,6 +37,7 @@ export function roomStream({ room, zones, shared, read, unpackBatch, loaded }, r
     ])
     for (const batch of batches) {
       await turn()
+      if (attempt !== started) return
       await unpackBatch(batch)
       upload(batch.geometry)
     }
@@ -44,14 +45,13 @@ export function roomStream({ room, zones, shared, read, unpackBatch, loaded }, r
   }
 
   function request(zone) {
-    if (!loading.has(zone))
-      loading.set(
-        zone,
-        load(zone).catch((error) => {
-          loading.delete(zone)
-          throw error
-        }),
-      )
+    if (!loading.has(zone)) {
+      const room = load(zone)
+      loading.set(zone, room)
+      room.catch(() => {
+        if (loading.get(zone) === room) loading.delete(zone)
+      })
+    }
     return loading.get(zone)
   }
 
@@ -61,10 +61,11 @@ export function roomStream({ room, zones, shared, read, unpackBatch, loaded }, r
     get missing() {
       return Object.keys(zones).filter((zone) => !loaded.has(zone))
     },
-    // Losing the graphics context discards everything uploaded so far.
+    // Losing the graphics context discards everything uploaded so far. Rooms that
+    // were still downloading are left to whoever asked for them.
     rebuild() {
       attempt++
-      const wanted = [...loading.keys()]
+      const wanted = [...loaded]
       loading.clear()
       loaded.clear()
       for (const image of shared) image.reset()

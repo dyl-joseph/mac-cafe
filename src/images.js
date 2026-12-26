@@ -5,18 +5,20 @@ const band = 1 << 19
 
 // Copies about half a million pixels at a time, because sending a 4K image in one
 // call holds up the next frame.
-async function upload(renderer, view, pixels) {
+async function upload(renderer, view, pixels, current) {
   const { width, height } = pixels
   const { source, generateMipmaps } = view
+  source.data = pixels
   source.dataReady = false
   renderer.initTexture(view)
+  source.data = null
   source.dataReady = true
   const gl = renderer.getContext()
   const target = gl.TEXTURE_2D
   const format = new T.WebGLUtils(gl, renderer.extensions).convert(view.format)
   const { __webglTexture: texture } = renderer.properties.get(view)
   const rows = Math.max(1, Math.floor(band / width))
-  for (let y = 0; y < height; y += rows) {
+  for (let y = 0; y < height && current(); y += rows) {
     const count = Math.min(rows, height - y)
     renderer.state.bindTexture(target, texture)
     gl.pixelStorei(gl.UNPACK_ROW_LENGTH, width)
@@ -36,9 +38,13 @@ export function sceneImage(open) {
   const base = new T.Texture()
   const { source } = base
   const views = []
-  let file, loading
+  let file,
+    loading,
+    resets = 0
 
   async function load(renderer) {
+    const started = resets
+    const current = () => resets === started
     file ??= await open()
     // ImageBitmap ignores the texture's own flipY, so orient the pixels here.
     const [{ flipY }] = views
@@ -49,10 +55,8 @@ export function sceneImage(open) {
       colorSpaceConversion: 'none',
     })
     await turn()
-    source.data = pixels
-    source.needsUpdate = true
-    for (const view of views) await upload(renderer, view, pixels)
-    source.data = null
+    if (current()) source.needsUpdate = true
+    for (const view of views) if (current()) await upload(renderer, view, pixels, current)
     pixels.close()
   }
 
@@ -64,13 +68,17 @@ export function sceneImage(open) {
       return view
     },
     load(renderer) {
-      loading ??= load(renderer).catch((error) => {
-        loading = null
-        throw error
-      })
+      if (!loading) {
+        const image = load(renderer)
+        loading = image
+        image.catch(() => {
+          if (loading === image) loading = null
+        })
+      }
       return loading
     },
     reset() {
+      resets++
       loading = null
     },
   }

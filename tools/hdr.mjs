@@ -77,7 +77,7 @@ try {
   assert.deepEqual(errors, [])
   const quality = page.getByLabel('Rendering quality')
   assert.equal(await quality.inputValue(), 'fine')
-  await wait(() => window.highlights.length === 1)
+  await wait(() => window.loaded && window.highlights.length === 1)
   await page.evaluate(() => {
     window.readNext = true
   })

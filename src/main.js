@@ -9,7 +9,7 @@ import { light, shootProbe } from './light.js'
 import { outside } from './outside.js'
 import { lens } from './lens.js'
 import { reflections } from './motion.js'
-import { spawn, walk } from './walk.js'
+import { walk } from './walk.js'
 import { display } from './display.js'
 import { quality } from './quality.js'
 import { nearbyCovers } from './bookTable.js'
@@ -70,6 +70,13 @@ async function init() {
     T.DefaultLoadingManager.onError = (path) =>
       reject(Error('Unable to load scene texture ' + path.slice(0, 100)))
   })
+  let ready = false,
+    rebuilding = false,
+    pending = 0,
+    last = 0,
+    next = 0,
+    resetExposure = false
+  let visit
   async function loadScene() {
     T.DefaultLoadingManager.itemStart('room')
     const model = dorm ? dorm.loadDorm() : await loadRoom()
@@ -83,10 +90,17 @@ async function init() {
     const leafShadows = bake ? null : compile()
     const stream =
       model.zones && roomStream(model, reflect, (meshes) => view.post.compile(scene, meshes), renderer)
-    if (stream) await stream.load(test ? stream.missing : [startingRoom(targets)])
+    const controls = walk(camera, canvas, model.walls, wake, model.support, {
+      ...model.navigation,
+      interact: (e) => visit?.interact(e),
+    })
+    const opening = !test && targets && readView(location.hash, targets.seats)
+    if (opening) controls.restore(opening)
+    const { x, z } = camera.position
+    if (stream) await stream.load(test ? stream.missing : [zoneAt(x, z) ?? 'cafe'])
     else await Promise.all([irradiance, reflect?.(model.plan ? 'hall' : 'park')])
     await Promise.all([view.shaders, leafShadows])
-    return { model, sunlight, targets, stream, ...view }
+    return { model, sunlight, targets, stream, controls, ...view }
   }
   function effects(model, yard) {
     camera.layers.enable(1)
@@ -98,12 +112,6 @@ async function init() {
     return { post, mirrors, shaders: Promise.all(shaders) }
   }
   const around = (room) => scene.children.filter((object) => object !== room)
-  function startingRoom({ seats }) {
-    const [x, , z] = spawn
-    const view = readView(location.hash, seats)
-    const eye = view?.seat ?? view ?? { x, z }
-    return zoneAt(eye.x, eye.z) ?? 'cafe'
-  }
   let lost = false
   canvas.addEventListener('webglcontextlost', () => (lost = true))
   async function waitForGraphics() {
@@ -112,7 +120,10 @@ async function init() {
     await new Promise((resolve) => canvas.addEventListener('webglcontextrestored', resolve, { once: true }))
     document.documentElement.classList.remove('unavailable')
   }
-  const [{ model, sunlight, post, mirrors, targets, stream }] = await Promise.all([loadScene(), textures])
+  const [{ model, sunlight, post, mirrors, targets, stream, controls }] = await Promise.all([
+    loadScene(),
+    textures,
+  ])
   // Losing the context discards geometry, textures and shadows.
   async function rebuild() {
     lost = false
@@ -124,16 +135,6 @@ async function init() {
     await rebuild()
   }
   sunlight()
-  let ready = false,
-    rebuilding = false,
-    pending = 0,
-    last = 0,
-    next = 0
-  let visit
-  const controls = walk(camera, canvas, model.walls, wake, model.support, {
-    ...model.navigation,
-    interact: (e) => visit?.interact(e),
-  })
   if (bake) {
     shootProbe(renderer, scene, model.plan)
     window.ready = true
@@ -143,8 +144,7 @@ async function init() {
   const covers = targets && !test ? nearbyCovers(model.room, still) : null
   const output = !test && !software ? display(gl, still) : null
   let settings, cleanup
-  let firstFrame = true,
-    resetExposure = false
+  let firstFrame = true
   const { fit, lighten } = quality(software, full, test, resize)
   let viewWidth, viewHeight, density, resolution, resizing
 
@@ -206,7 +206,7 @@ async function init() {
     if (!photo) output?.present()
   }
   function capture() {
-    if (rebuilding || gl.isContextLost()) throw Error('The scene is unavailable.')
+    if (rebuilding || gl.isContextLost() || waiting()) throw Error('The scene is unavailable.')
     const image = document.createElement('canvas')
     try {
       // Copy a fresh SDR frame before the browser discards the WebGL buffer.
@@ -229,7 +229,7 @@ async function init() {
     clearTimeout(cleanup)
     if (!test) cleanup = setTimeout(release, 1250)
   }
-  // Holds the last picture when a link leads to a room that is still downloading.
+  // Shows the loading picture when a link leads to a room that is still downloading.
   function waiting() {
     const { x, z } = camera.position
     const missing = !!stream && !stream.has(zoneAt(x, z))
@@ -308,20 +308,23 @@ async function init() {
   })
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
   async function loadOtherRooms() {
-    let failures = 0
+    let delay = 3000
     while (stream?.missing.length) {
       const { missing } = stream
-      const nearest = mirrors.rooms(camera).find((zone) => missing.includes(zone))
+      const { x, z } = camera.position
+      const next = [zoneAt(x, z), ...mirrors.rooms(camera), ...missing].find((zone) => missing.includes(zone))
       try {
-        await stream.load([nearest ?? missing[0]])
-        failures = 0
+        await stream.load([next])
+        delay = 3000
         if (gl.isContextLost()) continue
         sunlight()
         if (!last) still()
         wake()
       } catch (error) {
-        if (++failures > 5) throw error
-        await new Promise((resolve) => setTimeout(resolve, 3000))
+        // The rooms already open stay usable, so keep trying behind them.
+        console.warn('Unable to load the next room', error)
+        await new Promise((resolve) => setTimeout(resolve, delay))
+        delay = Math.min(30000, 2 * delay)
       }
     }
     delete window.macAssets
@@ -337,10 +340,10 @@ async function init() {
     gl.deleteSync(done)
     return performance.now() - start
   }
-  // One slow frame can be another program's doing, so only three in a row count.
+  // A frame can run late for other reasons, so only four in a row count.
   // Browsers slow the timers of a hidden page, which would make any computer look slow.
   async function keepsUp() {
-    for (let i = 0; i < 3; i++)
+    for (let i = 0; i < 4; i++)
       if (document.hidden || gl.isContextLost() || (await frameTime()) < settings.interval) return true
     return false
   }
