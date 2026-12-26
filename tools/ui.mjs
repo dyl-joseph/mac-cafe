@@ -113,6 +113,7 @@ async function check(browser, touch) {
       await stopped()
       const turned = scene(await shot('look'))
       assert(difference(before, turned) > 4, 'finger drag did not turn the camera')
+      await page.waitForFunction(() => window.loaded, null, { timeout: 90000 })
       await context.setOffline(true)
       await send('touchStart', [{ x, y }])
       await send('touchMove', [{ x, y: y - 32 }])
@@ -213,14 +214,16 @@ async function check(browser, touch) {
       const issues = await button.evaluate((el) => {
         const b = el.getBoundingClientRect()
         const problems = []
-        if (b.left < 0 || b.top < 0 || b.right > innerWidth || b.bottom > innerHeight) problems.push('clipped')
+        if (b.left < 0 || b.top < 0 || b.right > innerWidth || b.bottom > innerHeight)
+          problems.push('clipped')
         for (const part of document.querySelectorAll('#location, .instructions, #pad, #notice')) {
           const r = part.getBoundingClientRect()
           if (r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top)
             problems.push(part.id || part.className)
         }
         for (const x of [0.15, 0.5, 0.85]) {
-          if (!el.contains(document.elementFromPoint(b.x + x * b.width, b.y + b.height / 2))) problems.push('blocked')
+          if (!el.contains(document.elementFromPoint(b.x + x * b.width, b.y + b.height / 2)))
+            problems.push('blocked')
         }
         return problems
       })
