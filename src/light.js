@@ -216,13 +216,24 @@ export function light(renderer, scene, model, bake) {
     }
   }
   const occluders = new T.MeshBasicMaterial({ colorWrite: false, side: T.DoubleSide })
+  const shadows = plan ? [cafe.sun.shadow] : [cafe.sun.shadow, campus.sun.shadow]
+  function releaseShadows(keepDepth) {
+    for (const { map } of shadows) {
+      const depth = map.depthTexture
+      map.depthTexture = null
+      map.dispose()
+      map.depthTexture = depth
+      if (!keepDepth) depth.dispose()
+    }
+  }
+  renderer.domElement.addEventListener('webglcontextlost', () => releaseShadows(false))
   function sunlight() {
     for (const mesh of room.children) mesh.visible = !loaded || loaded.has(mesh.userData.zone)
     for (const child of scene.children) if (child.isGroup) child.visible = true
     scene.overrideMaterial = occluders
-    for (const { sun } of plan ? [cafe] : [cafe, campus]) {
-      renderer.setRenderTarget(sun.shadow.map)
-      renderer.render(scene, sun.shadow.camera)
+    for (const { map, camera } of shadows) {
+      renderer.setRenderTarget(map)
+      renderer.render(scene, camera)
     }
     scene.overrideMaterial = null
     if (campus) {
@@ -235,6 +246,8 @@ export function light(renderer, scene, model, bake) {
       renderer.autoClear = true
     }
     renderer.setRenderTarget(null)
+    // Each arriving room changes the shadows. After the last pass only depth is sampled.
+    if (!loaded || loaded.size === Object.keys(model.zones).length) releaseShadows(true)
   }
   // The leaf shadows are first drawn when the park arrives, too late to build a shader.
   async function compile() {

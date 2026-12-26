@@ -24,6 +24,8 @@ try {
       callbacks: 0,
       programs: 0,
       uploads: 0,
+      shadowColors: 0,
+      releasedColors: 0,
       repeatedImages: 0,
       scenePixels: 0,
       smallestScene: Infinity,
@@ -55,6 +57,21 @@ try {
         if (texture) images.set(texture, pixels)
       }
       return upload.apply(this, args)
+    }
+    // The shadow pass is the only user of empty, single-channel R8 targets.
+    const colors = new WeakSet()
+    const image = gl.texImage2D
+    gl.texImage2D = function (...args) {
+      if (args[0] === this.TEXTURE_2D && args[2] === this.R8 && args[8] === null) {
+        colors.add(this.getParameter(this.TEXTURE_BINDING_2D))
+        stats.shadowColors++
+      }
+      return image.apply(this, args)
+    }
+    const drop = gl.deleteTexture
+    gl.deleteTexture = function (texture) {
+      if (colors.delete(texture)) stats.releasedColors++
+      return drop.call(this, texture)
     }
     const triangleCounts = new WeakMap()
     const bindArray = gl.bindVertexArray
@@ -133,6 +150,9 @@ try {
   assert.equal(await quality.inputValue(), 'fine')
   assert((await read()).frames > 0, 'the room must draw before it goes idle')
   await quiet('Starting view')
+  const loaded = await read()
+  assert(loaded.shadowColors > 0, 'expected sunlight capture')
+  assert.equal(loaded.releasedColors, loaded.shadowColors, 'unused shadow colors stayed allocated')
   await page.keyboard.press('h')
   assert(
     await quality.evaluate((el) => {
@@ -253,6 +273,9 @@ try {
   assert((await read()).frames > beforeLoss, 'the room must redraw after context restoration')
   assert.equal((await read()).repeatedImages, 0, 'uploaded duplicate images on recovery')
   await quiet('Restored graphics')
+  const recovered = await read()
+  assert.equal(recovered.shadowColors, 2 * loaded.shadowColors, 'expected sunlight capture after recovery')
+  assert.equal(recovered.releasedColors, recovered.shadowColors, 'restoration leaked shadow colors')
   assert.equal(await page.evaluate(() => document.querySelector('canvas').getContext('webgl2').getError()), 0)
   await page.close()
   if (!software && !process.env.OFFLINE) {
