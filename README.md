@@ -2,9 +2,11 @@
 
 Walk through the TAMS student lounge in McConnell Hall. The carpet and the wood aisle share one floor. Only the whiteboard and piano platform rises above it. Walk up the two shallow steps, or jump from a seat to a tabletop for a higher view.
 
-[Open the walkthrough](https://mac-cafe-tams.dyl-joseph.chatgpt.site). This independent Three.js reconstruction combines [campus tours and event photos](#reference-photographs). The furniture placement, room dimensions, sunlight and view outside are estimates.
+[Open the walkthrough](https://mac-cafe.vercel.app/) · [Browse TAMS yearbooks](https://mac-cafe.vercel.app/yearbooks)
 
-[Run locally](#run-locally) · [Room 190](#room-190) · [Controls](#controls) · [Photos](#photos-and-seat-links) · [Yearbooks](#tams-yearbooks) · [Views of the room](#views-of-the-room) · [Rebuild lighting](#rebuilding-the-lighting)
+This independent Three.js reconstruction combines [campus tours and event photos](#reference-photographs). The furniture placement, room dimensions, sunlight and view outside are estimates.
+
+[Run locally](#run-locally) · [Controls](#controls) · [Photos](#photos-and-seat-links) · [Yearbooks](#tams-yearbooks) · [Views of the room](#views-of-the-room) · [Rebuild lighting](#rebuilding-the-lighting)
 
 ## Run locally
 
@@ -28,41 +30,14 @@ Reuse the checked-in lighting for changes to controls or menus. For [lighting ch
 
 ![Browser walkthrough of the lounge](docs/Walkthrough.jpg)
 
-## Room 190
-
-Choose **Room 190** in the café toolbar or open [the dorm](http://localhost:5174/?room=190). The first view faces the window. Turn around for the vanity and private bath. Use the [same controls](#controls) in both rooms. The hall door and cabinets stay closed.
-
-![The two lofts, desks and chairs from the entry to Room 190](docs/Room-190.jpg)
-
-The [TAMS room lookup](https://tams.unt.edu/studentlife/mcconnell-hall/room_info_new.html) assigns 190 to [plan C1](https://tams.unt.edu/sites/default/files/studentlife/rooms/c1.gif). The bedroom measures 10′9″ × 13′11″. The plan labels a 5′5″ square bath, a 2′2″ × 5′9″ sink counter and two 4′8″ closets flanking a 3′11″ drawer bay.
-
-The [TAMS loft guide](https://tams.unt.edu/studentlife/mcconnell-hall/beds.html) gives a 37½″ frame width and an approximately 80″ mattress length. Both lofts use the 58″ clearance in the guide’s high-bed example. The [TAMS loft tour](https://www.youtube.com/watch?v=wuUguXNL3NE) and [TAMS Cribs](https://www.youtube.com/watch?v=fLNmWJ-Hyps) informed the furniture and finishes. This is one possible layout. The model treats the 44″ × 6″ window label as the opening width and recess depth. Estimates include the 8′6″ ceiling, the 7′8″ window head, the 34″ passage, the closet inset, the bathroom fixture positions and most furniture sizes. The extra 30″ × 19″ table, decoration and view outside are illustrative.
-
-### Reuse the dorm furniture
-
-Run `npm run dorm` with [Chromium available](#browser-checks) to export the tour and models to `release/`. The command starts a temporary local server, loads the exported models, checks their dimensions and closes the server. Use `npm run dorm -- --check` to also walk the room’s routes, visit both scenes and test movement and reset offline.
-
-| File | Contents |
-| --- | --- |
-| `Room-190.html` | Self-contained walkthrough. Open the file directly in a WebGL 2 browser. |
-| `Room-190.glb` | Furnished room with an entry camera. Hide the bedroom and entry ceiling groups for an overhead view. |
-| `Dorm-Furniture.glb` | Separate desk, chair, dresser and worktable groups, plus beds at 18½″, 35″ and 58″. The middle height is an example. |
-| `furniture/*.glb` | Seven individual models with their origins on the floor. Each bed has a separate steel frame and mattress. |
-
-One scene unit is one meter. The Y axis points up. The bedroom starts at the left corner by the entry and extends toward the window along negative Z.
-
-The [bed builder](src/dorm/bed.js) measures clearance from the floor to the bottom rail. Call `bed()` for a bare mattress or `bed(58 * inch, 0x96af9a, { linens: true })` for the dressed window loft. The [other furniture](src/dorm/furniture.js), [C1 dimensions](src/dorm/plan.js) and [placements](src/dorm/room190.js) are independent. Move the desk and dresser before lowering a loft, then [rebuild the room lighting](#rebuilding-the-lighting).
-
-The walkthrough shares the café’s sun color, elevation, sky and exposure. The 80° turn of the courtyard and sun is an artistic choice that brings light across the desks. The room uses three passes of bounced light and separate reflections for the bedroom and entry.
-
-The GLBs include textured materials and normal maps for surface detail. Use your viewer’s lights for these files. Open the HTML walkthrough for the golden-hour light, moving foliage, live mirror and surface wear.
+See [dorm development](docs/Dorm-development.md) for the local preview, furniture exports and lighting.
 
 ## Build and share
 
 | Command | Result |
 | --- | --- |
-| `npm run build` | Builds the static files in `dist/`. Serve this directory at the root of a web origin. |
-| `npm run portable` | Builds the site and a self-contained `release/Mac-Cafe.html` with code, textures, fonts and lighting embedded. Open this file directly or copy it to another computer. |
+| `npm run build` | Builds the static files in `dist/`. Serve this directory at the site root and map `/yearbooks` to `/yearbooks.html`. |
+| `npm run portable` | Builds a self-contained `release/Mac-Cafe.html` with code, textures, fonts and lighting embedded. Open this file directly or copy it to another computer. |
 | `npm run portable -- --full` | Builds `release/Mac-Cafe-Full.html` for inspecting the original meshes and unscaled texture sources offline. |
 | `npm test` | Checks collisions, floor heights, footstep surfaces, baked file sizes and the yearbook index. |
 
@@ -72,8 +47,8 @@ The development `src/index.html` needs Vite. Use the portable build to open the 
 
 Use the repository root as the Vercel project root. [vercel.json](vercel.json) defines two public services.
 
-- `app` builds the Vite walkthrough from `src/index.html` and serves `/` and the bundled JavaScript and CSS.
-- `scene` serves the files in `public/` at their existing paths, including `/room.bin`, `/compact/`, and `/font/`.
+- `app` serves the walkthrough at `/` and the standalone reader at `/yearbooks`. Both use the same yearbook code.
+- `scene` serves the files in `public/` at their existing paths, including `/room.bin`, `/covers/`, `/compact/` and `/font/`.
 
 The browser requests those files directly. Neither service needs a binding. The Python scripts generate assets offline.
 
@@ -116,15 +91,19 @@ After 30 seconds of exploring, a hint points out the camera. Press **C** or tap 
 
 ## TAMS yearbooks
 
-Look for the **Check out your yearbook!!** sign and the table of books along the wood aisle near the stage. Click the sign or books, or press **B** anywhere. Choose a class, turn pages with the arrows or swipe, and zoom to read. **Contents** searches section headings, printed pages and scan numbers. Try `Mac Cafe`, `page 48` or `scan 52` in the 1993 book. For names or events, follow the full-text search link to UNT. Scan numbers count covers and inserts, so they can differ from printed page numbers.
+Send classmates [the class picker](https://mac-cafe.vercel.app/yearbooks). It opens directly, even on devices without WebGL. To test it locally, open [localhost:5174/yearbooks](http://localhost:5174/yearbooks).
 
-Use **Bookmark** to save a scan in this browser. **Copy page link** opens the same scan for a friend. In the reader, **C** opens Contents and **B** toggles a bookmark. Press **Esc** to return to the room.
+In Mac Café, look for the **Check out your yearbook!!** sign and the table of books along the wood aisle near the stage. Click the sign or books, or press **B** anywhere. Choose a class, turn pages with the arrows or swipe, and zoom to read. **Contents** searches section headings, printed pages and scan numbers. Try `Mac Cafe`, `page 48` or `scan 52` in the 1993 book. For names or events, follow the full-text search link to UNT. Scan numbers count covers and inserts, so they can differ from printed page numbers.
 
-The [UNT Digital Library’s TAMS collection](https://digital.library.unt.edu/explore/collections/TXAMS/) includes 32 yearbooks from 1993 through 2020 and 2022 through 2025. The class picker also points 2021 and 2026 to their junior pages in the preceding books. We found no standalone books for 1990–1992, 2021 or 2026 in this collection.
+Use **Bookmark** to save a scan in this browser. **Copy page link** gives a friend a direct link to the same scan, such as [Mac Café in 1993](https://mac-cafe.vercel.app/yearbooks#book=1993.52). In the reader, **C** opens Contents and **B** toggles a bookmark. Press **Esc** to return to the class picker on the standalone page or to the room in the walkthrough.
 
-The shelf uses each book’s first scan as the cover. Choose a class even while covers are loading. A ring marks each scan that is loading. The reader requests a preview for each page. On a high-resolution display it also requests the full scan so you can start reading as soon as either image arrives. Zooming requests full detail. When the connection allows, it loads one spread ahead. If a preview is still pending after seven seconds and no full scan was requested, the reader tries a second source while the first request continues. If both fail, choose **Try again** or follow the link to UNT.
+The [UNT Digital Library’s TAMS collection](https://digital.library.unt.edu/explore/collections/TXAMS/) includes 32 yearbooks from 1993 through 2020 and 2022 through 2025. The classes of 2021 and 2026 have blank covers labeled **Junior pages only**. They open the junior sections of the 2020 and 2025 books. We found no standalone books for 1990–1992, 2021 or 2026 in this collection.
 
-The class list and 549 section links work offline. The scans come directly from UNT, including in the portable edition. When you approach the table, the three exposed covers load the first scans of the 1993, 2023 and 2025 yearbooks. Offline, they show their class years. The bindings and stacked volumes are modeled for the scene. Each scan links to the original and UNT’s [terms of use](https://digital.library.unt.edu/ark:/67531/metadc2476437/citation/).
+The [32 cover photos](public/covers/SOURCES.md) come from each book’s first scan. The table, class picker and cover pages use local copies. The portable editions include these photos, the class list and all 549 section links.
+
+A loading ring appears while the reader fetches inside pages from UNT. On a high-resolution display it also requests the full scan so you can start reading as soon as either image arrives. Zooming requests full detail. When the connection allows, it loads one spread ahead. If a preview is still pending after seven seconds and no full scan was requested, the reader tries a second source while the first request continues. If both fail, choose **Try again** or follow the link to UNT.
+
+Each scan links to the original and UNT’s [terms of use](https://digital.library.unt.edu/ark:/67531/metadc2476437/citation/).
 
 After changing `src/editions.js`, run `node tools/yearbook-scans.mjs` to refresh page numbers, credits and spread layouts from UNT’s IIIF manifests.
 
@@ -171,7 +150,7 @@ Use the browser developer tools on the running dev server. The console prints th
 | Room, finish carpentry, ceiling and landscape | `hall.js`, `millwork.js`, `ceiling.js`, `outside.js` |
 | Aisle, entrance, AV room and dispenser | `aisle.js`, `booth.js`, `ice.js`, `fixtures.js` |
 | Seats, view links and yearbook table | `furniture.js`, `places.js`, `views.js`, `bookTable.js`, `visits.js` |
-| Photo storage, prints and yearbook reader | `film.js`, `prints.js`, `album.js`, `editions.js`, `yearbookPages.js`, `yearbookReader.js` |
+| Photo storage, prints and yearbook reader | `film.js`, `prints.js`, `album.js`, `editions.js`, `yearbookPages.js`, `yearbookReader.js`, `shelf.js`, `links.js` |
 | Seating, desks and props | `lounge.js`, `tables.js`, `bag.js`, `piano.js` |
 | Global illumination, materials, reflections and contact shadows | `light.js`, `finishes.js`, `motion.js`, `contact.js` |
 | HDR metering, lens effects and dust | `meter.js`, `lens.js`, `motes.js` |
@@ -213,13 +192,13 @@ npm run capture -- -2.64,1.56,-5.11,-4.60,2.85,-10.12 7.4,1.49,6.18,10.4,1.33,10
 
 The path test traces rays down to the rendered floor, compares them to the player’s height and footstep material, and checks access to the main destinations. It also checks that light panels clear the walls and that the packed and editable rooms agree on support heights and contact shadows. The browser suite tests jumping, landing, key repeat, focus, touch, sound, movement, pointer lock and reset. The capture command saves the opening view and both supplied poses in `research/`.
 
-The visits test takes a photo from a seat, copies and downloads both image formats, reloads the album, checks a shared link in a fresh browser and tries blocked storage. It checks the yearbook table and its lighting, search, progress rings, page turns during loading, slow previews, high-resolution scans, retries and bookmarks across tabs. By default a local image stands in for UNT scans. Set `LIVE_UNT=1` to request the real scans or `OFFLINE=1` to check the portable file and the reader’s offline message. Use `OFFLINE=full` for the full-size build. The test intercepts sharing and clipboard calls so it never posts or overwrites your clipboard.
+The visits test takes a photo from a seat, copies and downloads both image formats, reloads the album, checks a shared link in a fresh browser and tries blocked storage. It checks the yearbook table and its lighting, search, progress rings, page turns during loading, slow previews, high-resolution scans, retries and bookmarks across tabs. The test also opens the standalone reader without any scene downloads and checks that the covers work with UNT blocked. By default a local image stands in for inside pages. Set `LIVE_UNT=1` to request the real scans or `OFFLINE=1` to check the portable file and the reader’s offline message. Use `OFFLINE=full` for the full-size build. The test intercepts sharing and clipboard calls so it never posts or overwrites your clipboard.
 
 The display test checks both 4K scaling arrangements, a scale change at constant window size and the screen edges after a fractional resize. The power test checks frame limits, geometry, shader compilation, texture uploads, idle behavior and graphics recovery. Set `EXTENDED=1` for all four movement keys in the browser test. Set `OFFLINE=1` after `npm run portable` to run either test against the standalone HTML with networking disabled.
 
 In a hardware-accelerated Chromium browser with WebGPU, run `npm run test:hdr`. It emulates the display capability and reads back the actual floating-point output. It checks that highlights exceed reference white, survive resizing and WebGL recovery, and fall back to standard output when HDR or WebGPU becomes unavailable. Checking physical brightness and color still requires an HDR display.
 
-If the loading screen stays up, check the first console error. Room 190 loads `room190-gi.bin` and `room190-probe.bin`. The café loads `room.bin` and `probe.bin`, with `gi.bin` in place of the packed room in source mode. Serve the app from the site root to resolve absolute asset paths. A mesh mismatch generally means the geometry and baked files are from different revisions.
+If the loading screen stays up, check the first console error. The café loads `room.bin` and `probe.bin`, with `gi.bin` in place of the packed room in source mode. Serve the app from the site root to resolve absolute asset paths. A mesh mismatch generally means the geometry and baked files are from different revisions.
 
 ## Rebuilding the lighting
 
@@ -236,8 +215,6 @@ python3 -m venv .venv
 source .venv/bin/activate
 python3 -m pip install -r tools/requirements.txt
 ```
-
-For **Room 190**, run `npm run bake:dorm` with the environment active. The command starts a temporary local server and updates only `public/room190-gi.bin` and `public/room190-probe.bin` in the public directory. It defaults to 1,536 samples per vertex per pass. Use `npm run bake:dorm -- 3072` for the quality of the checked-in lighting. Then run `npm run dorm -- --check` to refresh the offline tour and models.
 
 For **Mac Café**, start the dev server and run `npm run bake` with the environment active. This replaces `public/gi.bin`, `public/probe.bin` and `public/room.bin`. For a partial rebuild, run the individual commands you need.
 
