@@ -44,7 +44,7 @@ function depthMap(renderer, layer, limits, distance, plan) {
 
 async function reflections({ plan, probeUrl }) {
   const file = probeUrl ?? '/probe.bin'
-  const res = await fetch(window.macAssets?.[file] || (plan ? file : file + '?rev=hall-2'))
+  const res = await fetch(window.macAssets?.[file] || (plan ? file : file + '?rev=hall-3'))
   if (!res.ok) throw Error('Unable to load room reflections')
   const data = await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
   const maps = {}

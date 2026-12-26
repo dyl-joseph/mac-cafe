@@ -17,7 +17,7 @@ function indices(bytes, count, vertices) {
 async function sourceRoom() {
   const { interior } = await import('./interior.js')
   const model = interior()
-  await loadIrradiance(model, '/gi.bin?rev=hall-2')
+  await loadIrradiance(model, '/gi.bin?rev=hall-3')
   return model
 }
 
@@ -54,7 +54,7 @@ export async function loadRoom(canvas) {
     await fonts
     return sourceRoom()
   }
-  const url = window.macAssets?.['/room.bin'] || '/room.bin?rev=hall-2'
+  const url = window.macAssets?.['/room.bin'] || '/room.bin?rev=hall-3'
   const manifest = import.meta.env.ROOM_PARTS
   const [data] = await Promise.all([
     manifest ? loadRoomParts(manifest) : loadBinary(url, 'Unable to load the room'),

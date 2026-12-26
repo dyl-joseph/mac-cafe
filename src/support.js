@@ -66,6 +66,8 @@ export function buildSupport(room, topLimit) {
     )
       continue
     const cafeMesh = userData.zone === 'cafe'
+    // A hanging fixture can limit jumps without obstructing the floor beneath it.
+    const limit = material.userData.overhead ? 0 : topLimit
     const points = geometry.attributes.position.array
     const indices = geometry.index.array
     for (let i = 0; i < indices.length; i += 3) {
@@ -88,7 +90,7 @@ export function buildSupport(room, topLimit) {
       const area = uz * vx - ux * vz
       if (Math.abs(area) < 1e-7) continue
       const up = area > 0
-      const highestTop = topLimit ?? (cafeMesh && points[a + 2] < entranceStart ? cafeTopLimit : hallTopLimit)
+      const highestTop = limit ?? (cafeMesh && points[a + 2] < entranceStart ? cafeTopLimit : hallTopLimit)
       const high = Math.max(ay, by, cy)
       if (up ? high > highestTop || high < 0.02 : Math.min(ay, by, cy) < highestTop) continue
       record(Math.floor(ax), Math.floor(az), ay, up)

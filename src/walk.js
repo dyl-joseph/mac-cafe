@@ -2,16 +2,7 @@ import * as T from 'three'
 import { exitSeat } from './places.js'
 import { viewLink } from './views.js'
 import { audio } from './audio.js'
-import {
-  bounds,
-  floorHeight,
-  inStairwell,
-  isCarpet,
-  locationName,
-  maxStepDown,
-  stairCeiling,
-  zoneAt,
-} from './floor.js'
+import { bounds, floorHeight, isCarpet, locationName, maxStepDown, zoneAt } from './floor.js'
 import { ceilingHeight, minHeight, terrain } from './support.js'
 
 const clamp = T.MathUtils.clamp,
@@ -204,7 +195,7 @@ export function walk(camera, canvas, walls, wake = () => {}, support, navigation
       z > bounds.front ||
       !zoneAt(x, z) ||
       feet + 0.00001 < floorHeight(x, z) ||
-      feet > (inStairwell(x, z) ? stairCeiling : ceiling) - minHeight
+      feet > ceiling - minHeight
     )
       return false
     for (const [x0, z0, x1, z1, permanent] of walls) {
