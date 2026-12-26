@@ -1,0 +1,74 @@
+import * as T from 'three'
+import { turn } from './turn.js'
+
+// Loads the building one room at a time. A room joins the loaded set, and so
+// becomes visible, once its images, reflections and geometry are all in place.
+export function roomStream({ room, zones, shared, read, unpackBatch, loaded }, reflect, renderer) {
+  const names = {}
+  for (const { material, userData } of room.children)
+    (names[userData.zone] ??= new Set()).add(material.userData.probe ?? userData.zone)
+  const loading = new Map()
+  const pixel = new T.WebGLRenderTarget(1, 1)
+  const camera = new T.Camera()
+  const blank = new T.MeshBasicMaterial({ colorWrite: false })
+  let attempt = 0
+
+  // Geometry otherwise uploads the first time it is drawn, all at once when a
+  // turn brings a whole room into view.
+  function upload(geometry) {
+    const mesh = new T.Mesh(geometry, blank)
+    mesh.frustumCulled = false
+    renderer.setRenderTarget(pixel)
+    renderer.render(mesh, camera)
+    renderer.setRenderTarget(null)
+  }
+
+  async function load(zone) {
+    const started = attempt
+    const { batches, images } = zones[zone]
+    const last = batches.at(-1)
+    // Request the geometry now so it downloads while the images decode.
+    const geometry = read(batches[0].start, last.start + last.size)
+    await Promise.all([
+      geometry,
+      ...Array.from(names[zone], reflect),
+      ...[...shared, ...images].map((image) => image.load(renderer)),
+    ])
+    for (const batch of batches) {
+      await turn()
+      await unpackBatch(batch)
+      upload(batch.geometry)
+    }
+    if (attempt === started) loaded.add(zone)
+  }
+
+  function request(zone) {
+    if (!loading.has(zone))
+      loading.set(
+        zone,
+        load(zone).catch((error) => {
+          loading.delete(zone)
+          throw error
+        }),
+      )
+    return loading.get(zone)
+  }
+
+  return {
+    load: (wanted) => Promise.all(Array.from(wanted, request)),
+    has: (zone) => !zone || loaded.has(zone),
+    get missing() {
+      return Object.keys(zones).filter((zone) => !loaded.has(zone))
+    },
+    // Losing the graphics context discards everything uploaded so far.
+    rebuild() {
+      attempt++
+      const wanted = [...loading.keys()]
+      loading.clear()
+      loaded.clear()
+      for (const image of shared) image.reset()
+      for (const { images } of Object.values(zones)) for (const image of images) image.reset()
+      return this.load(wanted)
+    },
+  }
+}

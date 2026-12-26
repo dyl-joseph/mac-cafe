@@ -96,6 +96,7 @@ try {
     })
   } else await openScene(page, process.env.URL || devUrl)
   const wait = (fn) => page.waitForFunction(fn, null, { polling: 70, timeout: 90000 })
+  await wait(() => window.loaded)
   const read = () =>
     page.evaluate(() => ({
       ...window.work,

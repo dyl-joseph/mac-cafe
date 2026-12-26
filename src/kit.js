@@ -11,14 +11,8 @@ const loader = new T.TextureLoader()
 const files = new Map(),
   materials = new Map()
 
-// Exported models need image elements to read pixels from. The packed room only
-// draws its images, so it decodes them off the main thread.
-let images = null
-export function decodeOffThread() {
-  return (images = new Map())
-}
-
-function fileImage(name) {
+const images = new Map()
+export function fileImage(name) {
   if (!images.has(name)) {
     const path = '/' + compactPath(name)
     const open = async () => {
@@ -28,12 +22,29 @@ function fileImage(name) {
     }
     images.set(name, sceneImage(open))
   }
-  return images.get(name).view()
+  return images.get(name)
+}
+
+// Exported models need image elements to read pixels from. The packed room only
+// draws its images, so it decodes them off the main thread. The returned set
+// collects the ones that every room needs.
+let shared = null
+export function decodeOffThread() {
+  return (shared = new Set())
+}
+
+function fileView(name) {
+  if (shared) {
+    const image = fileImage(name)
+    shared.add(image)
+    return image.view()
+  }
+  if (!files.has(name)) files.set(name, loader.load('/' + (full ? name : compactPath(name))))
+  return files.get(name).clone()
 }
 
 export function fileTexture(name, colorSpace = T.SRGBColorSpace) {
-  if (!images && !files.has(name)) files.set(name, loader.load('/' + (full ? name : compactPath(name))))
-  const view = images ? fileImage(name) : files.get(name).clone()
+  const view = fileView(name)
   view.name = name
   view.colorSpace = colorSpace
   if (colorSpace === T.NoColorSpace) {

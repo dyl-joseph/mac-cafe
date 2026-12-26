@@ -1,15 +1,15 @@
-import { loadRoomParts } from './roomParts.js'
+import { roomParts } from './roomParts.js'
 import { loadFonts } from './font.js'
 import * as T from 'three'
 import { MeshoptDecoder } from 'meshoptimizer/decoder'
-import { decodeOffThread, fileTexture, full, roomMesh } from './kit.js'
+import { decodeOffThread, fileImage, full, roomMesh } from './kit.js'
 import { sceneImage } from './images.js'
 
 function discard() {
   this.array = null
 }
 
-function indices(bytes, count, vertices) {
+function unpackIndices(bytes, count, vertices) {
   const array = vertices <= 65535 ? new Uint16Array(count) : new Uint32Array(count)
   MeshoptDecoder.decodeIndexBuffer(new Uint8Array(array.buffer), count, array.BYTES_PER_ELEMENT, bytes)
   return new T.BufferAttribute(array, 1)
@@ -49,82 +49,99 @@ export async function loadIrradiance(model, path) {
   }
 }
 
+async function wholeRoom() {
+  const url = window.macAssets?.['/room.bin'] || '/room.bin?rev=hall-2'
+  const room = await loadBinary(url, 'Unable to load the room')
+  return async (start, end) => new Uint8Array(room, start, end - start)
+}
+
 export async function loadRoom() {
   const fonts = loadFonts(full).catch((error) => console.warn('Unable to load scene font', error))
   if (full && import.meta.env.MODE !== 'dorm') {
     await fonts
     return sourceRoom()
   }
-  const url = window.macAssets?.['/room.bin'] || '/room.bin?rev=hall-2'
   const manifest = import.meta.env.ROOM_PARTS
-  const [data] = await Promise.all([
-    manifest ? loadRoomParts(manifest) : loadBinary(url, 'Unable to load the room'),
-    MeshoptDecoder.ready,
-    fonts,
-  ])
-  let at = 4
-  function read(n) {
-    const bytes = new Uint8Array(data, at, n)
-    at += n
-    return bytes
-  }
-  const header = read(new DataView(data).getUint32(0, true))
+  const read = manifest ? roomParts(manifest) : await wholeRoom()
+  const [prefix] = await Promise.all([read(0, 4), MeshoptDecoder.ready, fonts])
+  let at = 4 + new DataView(prefix.buffer, prefix.byteOffset).getUint32(0, true)
   const { walls, support, patches, textures, imageSizes, meshes } = JSON.parse(
-    new TextDecoder().decode(header),
+    new TextDecoder().decode(await read(4, at)),
   )
-  const images = decodeOffThread()
-  for (const [i, n] of imageSizes.entries()) {
-    const bytes = read(n)
-    images.set(
-      i,
-      sceneImage(() => new Blob([bytes], { type: 'image/webp' })),
-    )
-  }
+  const shared = decodeOffThread()
+  const packed = imageSizes.map((n) => {
+    const start = at
+    at += n
+    return sceneImage(async () => new Blob([await read(start, start + n)], { type: 'image/webp' }))
+  })
+  const imageOf = new Map()
   const materials = new T.MaterialLoader().setTextures(
     textures.map(({ name, repeat, colorSpace, ...options }) => {
-      const texture = typeof name === 'number' ? images.get(name).view() : fileTexture(name, colorSpace)
+      const image = typeof name === 'number' ? packed[name] : fileImage(name)
+      imageOf.set(image.source, image)
+      const texture = image.view()
       texture.colorSpace = colorSpace
       texture.repeat.fromArray(repeat)
       return Object.assign(texture, options)
     }),
   )
+  const zones = {}
   const room = new T.Group()
   let vertices = 0,
     tri = 0
-  for (const { count, material, indices, zone } of meshes) {
+  for (const { count, material, indices, zone, sizes } of meshes) {
     const mesh = roomMesh(new T.BufferGeometry(), materials.parse(material))
     mesh.userData.zone = zone
     room.add(mesh)
+    const { batches, images } = (zones[zone] ??= { batches: [], images: new Set() })
+    const size = sizes.reduce((sum, n) => sum + n)
+    batches.push({ geometry: mesh.geometry, count, indices, sizes, start: at, size })
+    for (const value of Object.values(mesh.material))
+      if (value?.isTexture) images.add(imageOf.get(value.source))
+    at += size
     vertices += count
     tri += indices / 3
   }
-
-  const start = at
-  function populate() {
-    at = start
-    for (const [i, { count, indices: detail, sizes }] of meshes.entries()) {
-      const g = room.children[i].geometry
-      function unpack(name, Type, stride, slot) {
-        const bytes = new Uint8Array(count * stride * Type.BYTES_PER_ELEMENT)
-        const packed = Type === Float32Array
-        MeshoptDecoder.decodeVertexBuffer(
-          bytes,
-          count,
-          stride * Type.BYTES_PER_ELEMENT,
-          read(sizes[slot]),
-          packed ? 'EXPONENTIAL' : 'NONE',
-        )
-        g.setAttribute(name, new T.BufferAttribute(new Type(bytes.buffer), stride, !packed).onUpload(discard))
-      }
-      unpack('position', Float32Array, 3, 0)
-      if (sizes[1]) unpack('uv', Float32Array, 2, 1)
-      unpack('normal', Int8Array, 4, 2)
-      unpack('indirect', Uint8Array, 4, 3)
-      g.setIndex(indices(read(sizes[4]), detail, count).onUpload(discard))
-      if (!g.boundingSphere) g.computeBoundingSphere()
-    }
-  }
-  populate()
   console.log('interior', vertices, tri, meshes.length)
-  return { room, count: vertices, tri, walls, support, patches, populate, images }
+
+  async function unpackBatch({ geometry, count, indices, sizes, start, size }) {
+    const data = await read(start, start + size)
+    let at = 0
+    const next = (n) => data.subarray(at, (at += n))
+    function unpack(name, Type, stride, size) {
+      const bytes = new Uint8Array(count * stride * Type.BYTES_PER_ELEMENT)
+      const packed = Type === Float32Array
+      MeshoptDecoder.decodeVertexBuffer(
+        bytes,
+        count,
+        stride * Type.BYTES_PER_ELEMENT,
+        next(size),
+        packed ? 'EXPONENTIAL' : 'NONE',
+      )
+      geometry.setAttribute(
+        name,
+        new T.BufferAttribute(new Type(bytes.buffer), stride, !packed).onUpload(discard),
+      )
+    }
+    unpack('position', Float32Array, 3, sizes[0])
+    if (sizes[1]) unpack('uv', Float32Array, 2, sizes[1])
+    unpack('normal', Int8Array, 4, sizes[2])
+    unpack('indirect', Uint8Array, 4, sizes[3])
+    geometry.setIndex(unpackIndices(next(sizes[4]), indices, count).onUpload(discard))
+    if (!geometry.boundingSphere) geometry.computeBoundingSphere()
+  }
+
+  return {
+    room,
+    count: vertices,
+    tri,
+    walls,
+    support,
+    patches,
+    zones,
+    shared,
+    read,
+    unpackBatch,
+    loaded: new Set(),
+  }
 }

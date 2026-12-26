@@ -9,11 +9,14 @@ import { light, shootProbe } from './light.js'
 import { outside } from './outside.js'
 import { lens } from './lens.js'
 import { reflections } from './motion.js'
-import { walk } from './walk.js'
+import { spawn, walk } from './walk.js'
 import { display } from './display.js'
 import { quality } from './quality.js'
 import { nearbyCovers } from './bookTable.js'
 import { places } from './places.js'
+import { roomStream } from './stream.js'
+import { readView } from './views.js'
+import { zoneAt } from './floor.js'
 import { visits } from './visits.js'
 
 if (import.meta.env.MODE === 'vercel') inject()
@@ -68,45 +71,53 @@ async function init() {
   async function loadScene() {
     T.DefaultLoadingManager.itemStart('room')
     const model = dorm ? dorm.loadDorm() : await loadRoom()
+    await waitForGraphics()
     scene.add(model.room)
     const yard = outside(scene, breeze, model.plan)
-    const { sunlight, loaded } = light(renderer, scene, model, bake)
+    const { sunlight, reflect, irradiance } = light(renderer, scene, model, bake)
     T.DefaultLoadingManager.itemEnd('room')
+    const targets = dorm ? null : places(model.walls)
     const view = bake ? {} : effects(model, yard)
-    await Promise.all([loaded, decodeImages(model), view.post?.compile(scene)])
-    return { model, sunlight, ...view }
+    const stream = model.zones && roomStream(model, reflect, renderer)
+    if (stream) await stream.load(test ? stream.missing : [startingRoom(targets)])
+    else await Promise.all([irradiance, reflect?.(model.plan ? 'hall' : 'park')])
+    await view.shaders
+    return { model, sunlight, targets, stream, ...view }
   }
   function effects(model, yard) {
     camera.layers.enable(1)
     scene.add(contactShadows(model.patches))
     motes(scene, breeze)
     const post = lens(renderer, camera, meter(renderer), software, scene.userData.shared)
-    return { post, mirrors: reflections(scene, model, yard, renderer) }
+    const mirrors = reflections(scene, model, yard, renderer)
+    return { post, mirrors, shaders: post.compile(scene) }
   }
-  function decodeImages({ images = new Map() }) {
-    return Promise.all(Array.from(images.values(), (image) => image.load()))
+  function startingRoom({ seats }) {
+    const [x, , z] = spawn
+    const view = readView(location.hash, seats)
+    const eye = view?.seat ?? view ?? { x, z }
+    return zoneAt(eye.x, eye.z) ?? 'cafe'
   }
+  let lost = false
+  canvas.addEventListener('webglcontextlost', () => (lost = true))
   async function waitForGraphics() {
     if (!gl.isContextLost()) return
     retry('Graphics were interrupted. Wait for them to return or reload the page.')
     await new Promise((resolve) => canvas.addEventListener('webglcontextrestored', resolve, { once: true }))
     document.documentElement.classList.remove('unavailable')
   }
-  const [{ model, sunlight, post, mirrors }] = await Promise.all([loadScene(), textures])
-  delete window.macAssets
-  async function upload() {
-    await decodeImages(model)
-    if (gl.isContextLost()) return
-    for (const image of model.images?.values() ?? []) image.upload(renderer)
-    sunlight()
-  }
+  const [{ model, sunlight, post, mirrors, targets, stream }] = await Promise.all([loadScene(), textures])
   // Losing the context discards geometry, textures and shadows.
   async function rebuild() {
-    model.populate?.()
-    await upload()
+    lost = false
+    await stream?.rebuild()
+    if (!gl.isContextLost()) sunlight()
   }
-  await waitForGraphics()
-  await upload()
+  while (lost) {
+    await waitForGraphics()
+    await rebuild()
+  }
+  sunlight()
   let ready = false,
     rebuilding = false,
     pending = 0,
@@ -123,7 +134,6 @@ async function init() {
     return
   }
 
-  const targets = dorm ? null : places(model.walls)
   const covers = targets && !test ? nearbyCovers(model.room, still) : null
   const output = !test && !software ? display(gl, still) : null
   let settings, cleanup
@@ -213,8 +223,15 @@ async function init() {
     clearTimeout(cleanup)
     if (!test) cleanup = setTimeout(release, 1250)
   }
+  // Holds the last picture when a link leads to a room that is still downloading.
+  function waiting() {
+    const { x, z } = camera.position
+    const missing = !!stream && !stream.has(zoneAt(x, z))
+    document.body.classList.toggle('loading', missing)
+    return missing
+  }
   function still() {
-    if (document.hidden || rebuilding || gl.isContextLost()) return
+    if (document.hidden || rebuilding || gl.isContextLost() || waiting()) return
     draw(0)
     if (!last) idle()
   }
@@ -244,6 +261,10 @@ async function init() {
     pending = 0
     if (document.hidden || gl.isContextLost()) return
     if (t < next - 1) return wake()
+    if (waiting()) {
+      last = next = 0
+      return
+    }
     const dt = last ? Math.min((t - last) * 0.001, 0.21) : 1 / 60
     if (!controls.update(dt)) {
       if (last) idle()
@@ -280,6 +301,26 @@ async function init() {
     else resume()
   })
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+  async function loadOtherRooms() {
+    let failures = 0
+    while (stream?.missing.length) {
+      const { missing } = stream
+      const nearest = mirrors.rooms(camera).find((zone) => missing.includes(zone))
+      try {
+        await stream.load([nearest ?? missing[0]])
+        failures = 0
+        if (gl.isContextLost()) continue
+        sunlight()
+        if (!last) still()
+        wake()
+      } catch (error) {
+        if (++failures > 5) throw error
+        await new Promise((resolve) => setTimeout(resolve, 3000))
+      }
+    }
+    delete window.macAssets
+    window.loaded = true
+  }
   await waitForGraphics()
   document.body.classList.remove('loading')
   window.ready = true
@@ -289,6 +330,7 @@ async function init() {
     if (targets) visit = visits({ controls, camera, canvas, targets, capture })
     wake()
   }
+  loadOtherRooms().catch(fail)
 }
 function fail(error) {
   console.error(error)

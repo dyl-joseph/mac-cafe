@@ -109,7 +109,7 @@ export function movingDoors(room, normal) {
   }
 }
 
-export function reflections(scene, { room, walls, plan, mirror: surface }, yard, renderer) {
+export function reflections(scene, { room, walls, plan, loaded, mirror: surface }, yard, renderer) {
   const glass = mirrorGlass(scene, surface)
   if (!plan) sealWallBases(scene, walls)
   const swing = !plan && movingDoors(room, scene.userData.shared.doorNormal.value)
@@ -163,12 +163,14 @@ export function reflections(scene, { room, walls, plan, mirror: surface }, yard,
     })),
   )
   function show(rooms) {
-    for (const mesh of room.children) {
-      const { zone } = mesh.userData
-      mesh.visible = rooms.has(zone) || (zone === 'lobby' && rooms.has('mail'))
+    const visible = {}
+    for (const zone of zones) {
+      const seen = rooms.has(zone) || (zone === 'lobby' && rooms.has('mail'))
+      visible[zone] = seen && (!loaded || loaded.has(zone))
     }
-    yard.garden.visible = rooms.has('park')
-    yard.street.visible = rooms.has('front')
+    for (const mesh of room.children) mesh.visible = visible[mesh.userData.zone]
+    yard.garden.visible = visible.park
+    yard.street.visible = visible.front
   }
   const screen = grow({ left: -1, right: 1, bottom: -1, top: 1 }, 1 / mirrorZoom - 1)
   const everywhere = new Map(zones.map((zone) => [zone, screen]))
@@ -300,6 +302,11 @@ export function reflections(scene, { room, walls, plan, mirror: surface }, yard,
 
   return {
     prepare,
+    rooms(camera) {
+      camera.updateMatrixWorld()
+      look(camera)
+      return zones.filter((zone) => visible.has(zone) || (zone === 'lobby' && visible.has('mail')))
+    },
     release() {
       glass.getRenderTarget().dispose()
       for (const { target } of surfaces) target.dispose()

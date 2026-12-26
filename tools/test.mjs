@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto'
 import { mock } from 'node:test'
 import { gzipSync, gunzipSync } from 'node:zlib'
 import { build } from 'vite'
-import { loadRoomParts } from '../src/roomParts.js'
+import { roomParts } from '../src/roomParts.js'
 import { floorHeight, isCarpet } from '../src/floor.js'
 import { terrain } from '../src/support.js'
 import { plan } from '../src/dorm/plan.js'
@@ -202,20 +202,23 @@ const download = mock.method(globalThis, 'fetch', async (url, { integrity, cache
   return new Response(gzipSync(url === '/first' ? 'ab' : 'cd'))
 })
 try {
-  assert.equal(Buffer.from(await loadRoomParts(manifest)).toString(), 'abcd')
+  assert.equal(Buffer.from(await roomParts(manifest)(0, 4)).toString(), 'abcd')
   assert.deepEqual(requests, [
     ['/first', 'first digest', undefined],
     ['/last', 'last digest', undefined],
     ['/first', 'first digest', 'reload'],
   ])
+  requests.length = 0
+  assert.equal(Buffer.from(await roomParts(manifest)(2, 4)).toString(), 'cd')
+  assert.deepEqual(requests, [['/last', 'last digest', undefined]], 'only the part holding the range')
   download.mock.mockImplementation(async () => {
     throw new TypeError('Still unavailable')
   })
   await assert.rejects(
-    loadRoomParts({ ...manifest, parts: manifest.parts.slice(0, 1) }),
+    roomParts({ ...manifest, parts: manifest.parts.slice(0, 1) })(0, 4),
     /Still unavailable/,
   )
-  assert.equal(download.mock.callCount(), 5, 'one retry per failed part')
+  assert.equal(download.mock.callCount(), 6, 'one retry per failed part')
 } finally {
   download.mock.restore()
 }

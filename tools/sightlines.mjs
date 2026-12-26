@@ -68,7 +68,7 @@ async function survey(dist) {
       }
     })
     await page.goto(`http://127.0.0.1:${server.address().port}/?test`)
-    await page.waitForFunction(() => window.ready && !window.loadingZones, null, { timeout: 60000 })
+    await page.waitForFunction(() => window.ready, null, { timeout: 60000 })
     const views = []
     for (const [name, x, z] of spots)
       for (let i = 0; i < headings; i++)

@@ -54,24 +54,54 @@ function reflectionMaps(plan) {
   return maps
 }
 
-async function loadReflections({ plan, probeUrl }, maps) {
-  const file = probeUrl ?? '/probe.bin'
-  const res = await fetch(window.macAssets?.[file] || (plan ? file : file + '?rev=hall-2'))
-  if (!res.ok) throw Error('Unable to load room reflections')
-  const data = await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
-  let start = 0
-  for (const tex of Object.values(maps)) {
-    const pixels = tex.image.width * tex.image.height
-    tex.image.data = new Uint32Array(data, start, pixels)
-    tex.needsUpdate = true
-    start += pixels * 4
+// Reads the file only as far as the maps asked for. The café comes first, so the
+// other rooms do not compete with it for bandwidth.
+function streamReflections({ plan, probeUrl }, maps, renderer) {
+  let reader, rest
+  async function open() {
+    const file = probeUrl ?? '/probe.bin'
+    const res = await fetch(window.macAssets?.[file] || (plan ? file : file + '?rev=hall-2'))
+    if (!res.ok) throw Error('Unable to load room reflections')
+    reader = res.body.pipeThrough(new DecompressionStream('gzip')).getReader()
+    rest = new Uint8Array()
+  }
+  async function fill(map) {
+    const pixels = new Uint32Array(map.image.width * map.image.height)
+    const bytes = new Uint8Array(pixels.buffer)
+    for (let at = 0; at < bytes.length; ) {
+      if (!rest.length) {
+        const { done, value } = await reader.read()
+        if (done) throw Error('Unable to load room reflections')
+        rest = value
+      }
+      const part = rest.subarray(0, bytes.length - at)
+      bytes.set(part, at)
+      at += part.length
+      rest = rest.subarray(part.length)
+    }
+    map.image.data = pixels
+    map.needsUpdate = true
+    renderer.initTexture(map)
+  }
+  const names = Object.keys(maps)
+  const filled = []
+  return (name) => {
+    const index = names.indexOf(name)
+    while (filled.length <= index) {
+      const map = maps[names[filled.length]]
+      const filling = (filled.at(-1) ?? open()).then(() => fill(map))
+      filled.push(filling)
+      // The next request starts the file again.
+      filling.catch(() => (filled.length = 0))
+    }
+    return filled[index]
   }
 }
 
 // The bake stores diffuse irradiance / pi. Direct sun and the view-dependent
 // specular lobe are evaluated independently from the current camera.
 export function light(renderer, scene, model, bake) {
-  const { room, plan } = model
+  const { room, plan, loaded } = model
   const shared = (scene.userData.shared = finishes())
   const cafe = plan
     ? depthMap(renderer, 2, { left: -3.1, right: 3.1, top: 2.8, bottom: -2.8, near: 22, far: 36 }, 29, plan)
@@ -187,7 +217,7 @@ export function light(renderer, scene, model, bake) {
   }
   const occluders = new T.MeshBasicMaterial({ colorWrite: false, side: T.DoubleSide })
   function sunlight() {
-    for (const mesh of room.children) mesh.visible = true
+    for (const mesh of room.children) mesh.visible = !loaded || loaded.has(mesh.userData.zone)
     for (const child of scene.children) if (child.isGroup) child.visible = true
     scene.overrideMaterial = occluders
     for (const { sun } of plan ? [cafe] : [cafe, campus]) {
@@ -206,10 +236,10 @@ export function light(renderer, scene, model, bake) {
     }
     renderer.setRenderTarget(null)
   }
-  const loading = plan ? [loadIrradiance(model, model.giUrl)] : []
+  let reflect
   if (!bake) {
     const maps = reflectionMaps(plan)
-    loading.push(loadReflections(model, maps))
+    reflect = streamReflections(model, maps, renderer)
     if (plan) {
       scene.environment = maps.bedroom
       shared.hallMap.value = maps.hall
@@ -217,7 +247,8 @@ export function light(renderer, scene, model, bake) {
       for (const mesh of room.children)
         mesh.material.envMap = maps[mesh.material.userData.probe ?? mesh.userData.zone]
   }
-  return { sunlight, loaded: Promise.all(loading) }
+  const irradiance = plan && loadIrradiance(model, model.giUrl)
+  return { sunlight, reflect, irradiance }
 }
 
 export function shootProbe(renderer, scene, plan) {
