@@ -16,6 +16,7 @@ function updateLink(year, scan) {
 
 const open = yearbooks({ show: (dialog) => dialog.show(), copy, updateLink })
 function follow() {
+  if (document.documentElement.classList.contains('unavailable')) return
   if (location.hash === displayedHash) return
   const book = readBook(location.hash)
   open(book?.year, book?.scan)

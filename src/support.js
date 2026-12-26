@@ -125,7 +125,8 @@ export function terrain(support) {
       roof = ceiling,
       push = 0,
       dx = 0,
-      dz = 0
+      dz = 0,
+      obstacle
     const step = grounded ? 0.065 : 0
     const clearance = Math.max(feet + minHeight, headY) - 1e-7
     for (let j = Math.floor(v - bodyRadius * scale); j < v + bodyRadius * scale; j++) {
@@ -154,13 +155,16 @@ export function terrain(support) {
         if (dist === 0) return null
         const distance = Math.sqrt(dist)
         if (radius - distance > push) {
+          const x0 = originX + i / scale,
+            z0 = originZ + j / scale
+          obstacle = [x0, z0, x0 + 1 / scale, z0 + 1 / scale, radius]
           push = radius - distance
           dx = (a * push) / distance
           dz = (b * push) / distance
         }
       }
     }
-    return { ground, roof: roof / 1000, dx, dz }
+    return { ground, roof: roof / 1000, dx, dz, obstacle }
   }
   return { rise, contact }
 }

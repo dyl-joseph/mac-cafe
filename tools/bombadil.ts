@@ -104,6 +104,50 @@ export const qualityChoices = always(() => {
   )
 })
 
+const album = extract(({ document }) => {
+  const dialog = document.querySelector('dialog.album[open]')
+  if (!dialog) return null
+  const tiles = [...dialog.querySelectorAll('[data-id]')]
+  return {
+    list: !!dialog.querySelector('.album-pages:not([hidden])'),
+    photo: !!dialog.querySelector('.album-photo:not([hidden])'),
+    label: dialog.getAttribute('aria-labelledby'),
+    empty: !!dialog.querySelector('.album-empty:not([hidden])'),
+    tiles: tiles.map((button) => button.getAttribute('aria-label')),
+    format: dialog.querySelector<HTMLInputElement>('[name=album-format]:checked')?.value ?? null,
+    preview: dialog.querySelector<HTMLElement>('[data-part=stage]')?.dataset.format ?? null,
+    save: !!dialog.querySelector('[data-part=save][href][aria-disabled=false]'),
+    picture: !!dialog.querySelector<HTMLImageElement>('[data-part=stage] img')?.naturalWidth,
+  }
+})
+
+export const albumView = always(() => {
+  const view = album.current
+  if (!view) return true
+  if (view.list === view.photo) return false
+  if (view.list) return view.label === 'album-title' && view.empty === !view.tiles.length
+  return view.label === 'album-place' && !!view.format && view.format === view.preview
+})
+export const photoReady = always(
+  eventually(() => !album.current?.photo || (album.current.picture && album.current.save)).within(
+    12,
+    'seconds',
+  ),
+)
+
+const albumButtons = clicks.filter((action) => {
+  if (!album.current || typeof action !== 'object' || !('Click' in action)) return false
+  const { tag, accessibleName, textContent, nameAttr } = action.Click.fingerprint
+  const name = accessibleName ?? textContent
+  if (nameAttr === 'album-format') return true
+  if (tag.toLowerCase() === 'label') return name === 'Print' || name === 'Post on social media'
+  return (
+    tag.toLowerCase() === 'button' &&
+    !!name &&
+    (album.current.tiles.includes(name) ||
+      ['Close album', 'All photos', 'Go to this spot', 'Remove photo', 'Keep', 'Remove'].includes(name))
+  )
+})
 const keys = actions(() =>
   [9, 27, 32, 37, 38, 39, 40, 65, 68, 70, 72, 77, 82, 83, 87].map((code) => ({ PressKey: { code } })),
 )
@@ -128,13 +172,18 @@ const resize = actions(() => [
   { SetViewport: { width: [540, 915], height: [320, 450] } },
   { SetViewport: { width: [685, 1280], height: [480, 900] } },
 ])
+const photos = clicks.filter(
+  (a) =>
+    typeof a === 'object' &&
+    'Click' in a &&
+    (a.Click.fingerprint.id === (room.current.hasPhotos ? 'album' : 'camera') ||
+      a.Click.fingerprint.accessibleName === 'Open your new photo to add a caption or share it'),
+)
 const toolbar = clicks.filter(
   (a) =>
     typeof a === 'object' &&
     'Click' in a &&
-    ['audio', 'reset', 'full', 'quality', 'jump', 'books', 'album', 'stand'].includes(
-      a.Click.fingerprint.id ?? '',
-    ),
+    ['audio', 'reset', 'full', 'quality', 'jump', 'books', 'stand'].includes(a.Click.fingerprint.id ?? ''),
 )
 const playing = () => room.current.ready && !room.current.modal
 export const play = weighted([
@@ -142,6 +191,8 @@ export const play = weighted([
   [1, visits.when(playing)],
   [3, toolbar.when(playing)],
   [2, turn.when(playing)],
+  [1, photos.when(playing)],
+  [10, albumButtons],
   [6, dialogKeys.when(() => room.current.modal)],
   [2, resize.when(() => room.current.ready)],
   [1, 'Wait'],

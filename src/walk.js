@@ -34,7 +34,46 @@ export function travel(state, walls, dx, dz, field, headY) {
   const radius = 0.222
   const marginSquared = radius * radius - 1e-10
   const onFloor = !field || state.feet <= floorHeight(state.x, state.z)
-  for (let pass = 0; pass < 14; pass++) {
+  const planes = []
+
+  function slide(nx, nz, gap) {
+    // Each contact allows steps with dot(step, normal) >= -gap. Project the
+    // original step onto this tangent, keeping it inside the earlier contacts.
+    let lo = -Infinity,
+      hi = Infinity
+    for (const p of planes) {
+      const cross = nx * p.nz - nz * p.nx
+      const limit = gap * (nx * p.nx + nz * p.nz) - p.gap
+      if (cross > 0) lo = Math.max(lo, limit / cross)
+      if (cross < 0) hi = Math.min(hi, limit / cross)
+    }
+    if (lo > hi) return false
+    const along = clamp(nx * dz - nz * dx, lo, hi)
+    x = state.x - nx * gap - nz * along
+    z = state.z - nz * gap + nx * along
+    planes.push({ nx, nz, gap })
+    return true
+  }
+
+  function avoid(x0, z0, x1, z1, r) {
+    const u = state.x - clamp(state.x, x0, x1)
+    const v = state.z - clamp(state.z, z0, z1)
+    const dist = u * u + v * v
+    // A landing or a change in headroom can put the start inside the margin.
+    if (dist < r * r - 1e-10) {
+      const a = x - clamp(x, x0, x1),
+        b = z - clamp(z, z0, z1)
+      const distance = Math.sqrt(a * a + b * b)
+      if (!distance) return false
+      x += a * (r / distance - 1)
+      z += b * (r / distance - 1)
+      return true
+    }
+    const length = Math.sqrt(dist)
+    return slide(u / length, v / length, Math.max(0, length - r))
+  }
+
+  resolve: for (let pass = 0; pass < 14; pass++) {
     let adjusted = false
     for (const [x0, z0, x1, z1, permanent] of walls) {
       if (!permanent && !onFloor) continue
@@ -48,24 +87,31 @@ export function travel(state, walls, dx, dz, field, headY) {
           const alreadyInsideMargin = du * du + dv * dv < marginSquared
           if (alreadyInsideMargin) continue
         }
-        if (dist === 0) return
+        if (dist === 0 || !avoid(x0, z0, x1, z1, radius)) break resolve
         adjusted = true
-        const scale = radius / Math.sqrt(dist) - 1
-        x += scale * u
-        z += scale * v
       }
     }
+    if (adjusted) continue
     const nx = clamp(x, bounds.left, bounds.right)
     const nz = clamp(z, bounds.back, bounds.front)
-    const contact = field?.contact(nx, nz, state.feet, state.vy === null, headY)
+    if (x !== nx) {
+      const sign = Math.sign(nx - x)
+      if (!slide(sign, 0, sign * (state.x - nx))) break
+      continue
+    }
+    if (z !== nz) {
+      const sign = Math.sign(nz - z)
+      if (!slide(0, sign, sign * (state.z - nz))) break
+      continue
+    }
+    const contact = field?.contact(x, z, state.feet, state.vy === null, headY)
     if (contact === null) break
-    if (!adjusted && x === nx && z === nz && !contact?.dx && !contact?.dz) {
-      state.x = nx
-      state.z = nz
+    if (!contact?.obstacle) {
+      state.x = x
+      state.z = z
       return contact
     }
-    x = nx + (contact?.dx ?? 0)
-    z = nz + (contact?.dz ?? 0)
+    if (!avoid(...contact.obstacle)) break
   }
   return field?.contact(state.x, state.z, state.feet, state.vy === null, headY)
 }
@@ -101,9 +147,11 @@ export function walk(camera, canvas, walls, wake = () => {}, support, navigation
     document.body.classList.toggle('moving', moving)
     nav.inert = moving
   }
-  function hideOverlay(hidden = !$('hud').inert) {
+  const hud = $('hud')
+  function hideOverlay(hidden = !hud.inert) {
+    if (hidden && hud.contains(document.activeElement)) document.activeElement.blur()
     document.body.classList.toggle('clean', hidden)
-    $('hud').inert = hidden
+    hud.inert = hidden
   }
   function placeAtSpawn() {
     const [x, y, z, a, b, c] = start

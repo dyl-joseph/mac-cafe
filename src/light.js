@@ -142,7 +142,7 @@ export async function light(renderer, scene, model, bake) {
     renderer.setRenderTarget(null)
     scene.overrideMaterial = null
   }
-  sunlight()
+  if (!renderer.getContext().isContextLost()) sunlight()
   renderer.domElement.addEventListener('webglcontextrestored', sunlight)
   scene.userData.sun = sun
   if (!bake) {

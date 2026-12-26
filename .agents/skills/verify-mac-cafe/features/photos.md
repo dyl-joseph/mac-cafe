@@ -18,6 +18,8 @@ Start with an empty disposable Chromium profile. Run `npm run verify -- visits`.
 
 The touch journey denies storage and checks the warning and file handed to the share API. The test intercepts sharing and clipboard operations. No message should be sent and the photo should never be uploaded.
 
+Run `npm run test:bombadil` to mix the album with movement, resizes and keyboard input. In the play trace, inspect the `album` snapshot. The grid and the photo should never appear together. The selected format should match the preview, and an open photo should decode and enable Save image. Replay any failing trace with the same build. Use the deterministic visits check for coverage of editing, downloads and sharing on every run.
+
 ## Gotchas
 
 A downloaded photo can look blank if the graphics buffer has gone idle. Verify its content alongside its dimensions. A missing album on a fresh visit is expected. Use a fresh profile for deletion tests.
