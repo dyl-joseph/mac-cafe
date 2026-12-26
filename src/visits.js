@@ -46,10 +46,16 @@ export function visits({ controls, camera, canvas, targets, capture }) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   let hideNotice
   function notify(text, time = 2600) {
+    notice.classList.remove('seat-hint')
     notice.textContent = text
     notice.hidden = false
     clearTimeout(hideNotice)
     hideNotice = setTimeout(() => (notice.hidden = true), time)
+  }
+  function seatHint() {
+    if (touch.matches) return
+    notify('Press E to stand up.', 3400)
+    notice.classList.add('seat-hint')
   }
   function show(dialog) {
     if (modal() && activeDialog !== dialog) activeDialog.close()
@@ -70,6 +76,7 @@ export function visits({ controls, camera, canvas, targets, capture }) {
       return false
     }
     clearAim()
+    if (view.seat) seatHint()
     return true
   }
   const photos = album({ show, copy, visit, capture })
@@ -98,7 +105,7 @@ export function visits({ controls, camera, canvas, targets, capture }) {
     canvas.classList.remove('can-use')
   }
   function aim(e) {
-    if (modal() || e?.buttons || e?.pointerType === 'touch') return clearAim()
+    if (modal() || (!e && controls.state.seat) || e?.buttons || e?.pointerType === 'touch') return clearAim()
     const choice = target(e)
     if (!choice || choice === controls.state.seat) return clearAim()
     const x = e?.clientX ?? innerWidth / 2,
@@ -127,7 +134,7 @@ export function visits({ controls, camera, canvas, targets, capture }) {
     if (choice === 'books') open()
     else {
       controls.suspend()
-      controls.restore({ seat: choice, yaw: choice.yaw, pitch: -0.13 }, true)
+      if (controls.restore({ seat: choice, yaw: choice.yaw, pitch: -0.13 }, true)) seatHint()
     }
     return true
   }
@@ -192,7 +199,12 @@ export function visits({ controls, camera, canvas, targets, capture }) {
     if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || modal() || e.target === $('quality')) return
     if (e.code === 'KeyC') take()
     if (e.code === 'KeyB') open()
-    if (e.code === 'KeyE' && !interact()) controls.stand()
+    if (e.code === 'KeyE') {
+      if (controls.state.seat) {
+        clearAim()
+        controls.stand()
+      } else interact()
+    }
   })
   follow()
   remind()
