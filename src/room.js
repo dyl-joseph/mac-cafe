@@ -16,16 +16,21 @@ function indices(bytes, count, vertices) {
 async function sourceRoom() {
   const { interior } = await import('./interior.js')
   const model = interior()
-  const gi = new Uint8Array(
-    await (await fetch(window.macAssets?.['/gi.bin'] || '/gi.bin?rev=8')).arrayBuffer(),
-  )
+  await loadIrradiance(model, '/gi.bin?rev=8')
+  return model
+}
+
+export async function loadIrradiance(model, path) {
+  const key = path.split('?')[0]
+  const response = await fetch(window.macAssets?.[key] || path)
+  if (!response.ok) throw Error('Unable to load indirect light for ' + key)
+  const gi = new Uint8Array(await response.arrayBuffer())
   if (gi.length !== 3 * model.count) throw Error('Rebake lighting for updated mesh')
   for (const o of model.room.children) {
     const start = 3 * o.userData.start
     const rgb = gi.subarray(start, start + 3 * o.geometry.attributes.position.count)
     o.geometry.setAttribute('indirect', new T.BufferAttribute(rgb, 3, true))
   }
-  return model
 }
 
 export async function loadRoom(canvas) {

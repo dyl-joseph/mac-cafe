@@ -1,8 +1,8 @@
 import { strict as assert } from 'node:assert'
-import { launchBrowser } from './browser.mjs'
+import { launchBrowser, openScene } from './browser.mjs'
 import { devUrl } from './dev.mjs'
 
-const browser = await launchBrowser(['--enable-unsafe-swiftshader'])
+const browser = await launchBrowser(['--enable-unsafe-swiftshader'], { graphics: true })
 const errors = []
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 })
@@ -91,8 +91,10 @@ try {
   })
   if (process.env.OFFLINE) {
     await page.context().setOffline(true)
-    await page.goto(new URL('../release/Mac-Cafe.html', import.meta.url).href)
-  } else await page.goto(process.env.URL || devUrl, { timeout: 90000 })
+    await openScene(page, new URL('../release/Mac-Cafe.html', import.meta.url).href, {
+      navigationTimeout: 30000,
+    })
+  } else await openScene(page, process.env.URL || devUrl)
   const wait = (fn) => page.waitForFunction(fn, null, { polling: 70, timeout: 90000 })
   const read = () =>
     page.evaluate(() => ({
@@ -107,7 +109,6 @@ try {
     assert.equal(b.draws, a.draws, label + ' issued GPU draws')
     assert.equal(b.callbacks, a.callbacks, label + ' kept requesting animation frames')
   }
-  await wait(() => window.ready)
   await page.waitForTimeout(450)
   const { software, compact } = await page.evaluate(() => {
     const gl = document.querySelector('canvas').getContext('webgl2')

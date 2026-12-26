@@ -3,15 +3,21 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#27251f">
 <title>Mac Café — McConnell Hall, UNT</title>
+<meta name="description" content="Find your seat in Mac Café, take a photo and flip through TAMS yearbooks from the UNT Digital Library.">
+<meta property="og:title" content="Mac Café · McConnell Hall, UNT">
+<meta property="og:description" content="Remember this spot? Step inside Mac Café and find your TAMS yearbook.">
 <link rel="icon" href="data:,">
-<link rel="preload" as="image" href="/welcome.jpg">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body class="loading">
+<script>
+if (new URLSearchParams(location.search).get('room') === '190') document.body.classList.add('dorm')
+</script>
 <div id="still"></div>
 <main id="hud">
  <header>
   <nav>
+   <a id="destination" href="?room=190" class="glass"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V3h12v18M13 12h.1"/></svg><span>Room 190</span></a>
    <button id="audio" class="glass" aria-pressed="false" title="Enable sound (M)" aria-label="Enable sound">
     <svg viewBox="0 0 24 24"><path d="M11 4.8 5.8 9H2.5v6h3.3l5.2 4.2z"/><path class="muted" d="m16 9 6 6m0-6-6 6"/><path class="sound" d="M15 8.5q3 3.5 0 7M18 5q6 7 0 14"/></svg>
    </button>
@@ -25,6 +31,19 @@
    <button id="full" class="glass" title="Fullscreen (F)" aria-label="Fullscreen">
     <svg viewBox="0 0 24 24"><path class="expand" d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/><path class="collapse" d="M9 4v5H4m11-5v5h5M4 15h5v5m6 0v-5h5"/></svg>
    </button>
+   <div id="actions">
+    <button id="camera" class="glass" title="Take a photo (C)" aria-label="Take a photo" aria-keyshortcuts="C">
+     <svg viewBox="0 0 24 24"><path d="M4 7h3l1.6-2.8h6.8L17 7h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="4.1"/></svg>
+     <span>Photo</span>
+    </button>
+    <button id="books" class="glass" title="Browse TAMS yearbooks (B)" aria-label="Yearbooks" aria-keyshortcuts="B">
+     <svg viewBox="0 0 24 24"><path d="M12 6v14m0-14C9 4 5 4 2 5v14c3-1 7-1 10 1 3-2 7-2 10-1V5c-3-1-7-1-10 1Z"/></svg>
+     <span>Yearbooks</span>
+    </button>
+    <button id="album" class="glass" title="Open photo album" aria-label="Photo album" hidden>
+     <img id="latest" alt="">
+    </button>
+   </div>
   </nav>
  </header>
  <footer>
@@ -35,18 +54,38 @@
   <div class="instructions">
     <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move</span>
     <span><svg viewBox="0 0 24 24"><rect x="5" y="1.8" width="14" height="20.4" rx="7"/><path d="M12 6v3.7"/></svg> Look</span>
-    <span><kbd>Shift</kbd> Sprint</span>
-    <span><kbd>Space</kbd> Jump</span>
+    <span class="on-foot"><kbd>Shift</kbd> Sprint</span>
+    <span class="on-foot"><kbd>Space</kbd> Jump</span>
+    <span class="sitting"><kbd>C</kbd> Photo</span>
+    <span class="sitting"><kbd>Space</kbd> Stand</span>
   </div>
-  <span class="touch-tip">Drag to look</span>
+  <span class="touch-tip">Drag to look<br>Tap a seat to sit</span>
   <div id="status"><i></i>Loading scene</div>
  </footer>
  <div id="pad"><div id="stick"></div></div>
  <button id="jump" class="glass" title="Jump (Space)" aria-label="Jump">
   <svg viewBox="0 0 24 24"><path d="M12 16V4m-6 6 6-6 6 6M5 20h14"/></svg>
  </button>
+ <div id="seatActions">
+  <button id="stand" class="glass">Stand up</button>
+  <button id="seatLink" class="glass">
+   <svg viewBox="0 0 24 24"><path d="m9 15 6-6m-4-3 1-1a5 5 0 1 1 7 7l-2 2m-4 4-1 1a5 5 0 1 1-7-7l2-2"/></svg>
+   Share seat
+  </button>
+ </div>
+ <div id="aim" class="glass" hidden></div>
+ <div id="notice" class="glass" role="status" hidden></div>
 </main>
+<div id="shutter" aria-hidden="true"></div>
 <script>
+if (document.body.classList.contains('dorm')) {
+  document.title = 'Room 190 · McConnell Hall, TAMS'
+  document.querySelector('h1').textContent = 'Room 190'
+  document.querySelector('.touch-tip').textContent = 'Drag to look'
+  const destination = document.getElementById('destination')
+  destination.querySelector('span').textContent = 'Mac Café'
+  destination.href = location.pathname
+}
 window.addEventListener('error',function(event){
  if(!document.body.classList.contains('loading'))return;
  document.getElementById('status').textContent='Scene unavailable. Reload in a browser with WebGL 2 enabled.'

@@ -324,17 +324,33 @@ function batten(parent, palette, x) {
   }
 }
 
-export function ceiling(scene) {
-  const palette = {
+function fixturePalette() {
+  return {
     enamel: material(0xdeddd5, 0.51, 0.075),
     indicator: material(0xd63021, 0.25, 0.08),
-    milk: diffuser(false),
     strip: diffuser(true),
     trim: material(0x8b8a84, 0.56, 0.32),
     nickel: material(0xbebbb4, 0.29, 0.76),
+    rubber: material(0x151518, 0.72, 0.04),
+  }
+}
+
+export function dormFixtures(parent, { width, height, windowZ }) {
+  const palette = fixturePalette()
+  const mounts = group(parent, 0, height - H, 0)
+  const lamp = group(mounts, width / 2, 0, windowZ / 2, Math.PI / 2)
+  panel(lamp, palette, 0, 0, 1.25, 0.42)
+  sensor(mounts, palette, width / 2, -0.46)
+  vent(mounts, palette, 2.29, -0.52)
+  sprinkler(mounts, palette, 0.81, -2.61)
+}
+
+export function ceiling(scene) {
+  const palette = {
+    ...fixturePalette(),
+    milk: diffuser(false),
     blade: material(0x888683, 0.41, 0.39),
     black: material(0x303237, 0.46, 0.42),
-    rubber: material(0x151518, 0.72, 0.04),
     optics: material(0x272e39, 0.105, 0.47),
   }
   const plaster = material(0xd6d1c7, 0.91, 0, {

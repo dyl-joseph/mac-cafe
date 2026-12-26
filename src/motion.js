@@ -1,7 +1,24 @@
 import * as T from 'three'
+import { Reflector } from 'three/addons/objects/Reflector.js'
 import { aisleX, stage } from './floor.js'
 
-export function reflections(scene, room, yard, renderer) {
+function vanityMirror(scene, surface) {
+  const glass = new Reflector(surface.geometry, {
+    color: 0xb1b7b5,
+    textureWidth: 1024,
+    textureHeight: 640,
+    multisample: 2,
+  })
+  glass.layers.set(1)
+  glass.camera.layers.enable(1)
+  glass.applyMatrix4(surface.matrix)
+  glass.translateZ(0.003)
+  scene.add(glass)
+  return glass
+}
+
+export function reflections(scene, { room, plan, mirror: surface }, yard, renderer) {
+  const glass = surface && vanityMirror(scene, surface)
   const { reflected, mirrorProjection, stageImage, stageProjection } = scene.userData.shared
   for (const o of room.children) {
     const finish = o.material.userData.finish
@@ -12,20 +29,23 @@ export function reflections(scene, room, yard, renderer) {
   }
   const frustum = new T.Frustum()
   const projection = new T.Matrix4()
-  const windows = new T.Box3(new T.Vector3(-6.42, 0, -10.2), new T.Vector3(-6.04, 3, 10.2))
+  const windows = plan
+    ? new T.Box3(
+        new T.Vector3((plan.width - plan.window) / 2, plan.sill, plan.windowZ - plan.reveal),
+        new T.Vector3((plan.width + plan.window) / 2, plan.head, plan.windowZ),
+      )
+    : new T.Box3(new T.Vector3(-6.42, 0, -10.2), new T.Vector3(-6.04, 3, 10.2))
   const mirror = new T.PerspectiveCamera()
   const clip = new T.Plane()
   const normal = new T.Vector3(0, 1, 0)
   const plane = new T.Vector4(),
     corner = new T.Vector4()
-  const surfaces = [
-    {
-      height: 0,
-      image: reflected,
-      matrix: mirrorProjection,
-      bounds: new T.Box3(new T.Vector3(aisleX, 0, -11), new T.Vector3(11, 0, 11)),
-    },
-    {
+  const floor = plan
+    ? new T.Box3(new T.Vector3(0, 0, plan.windowZ), new T.Vector3(plan.width, 0, plan.entryDepth))
+    : new T.Box3(new T.Vector3(aisleX, 0, -11), new T.Vector3(11, 0, 11))
+  const surfaces = [{ height: 0, image: reflected, matrix: mirrorProjection, bounds: floor }]
+  if (!plan)
+    surfaces.push({
       height: stage.height,
       image: stageImage,
       matrix: stageProjection,
@@ -33,8 +53,7 @@ export function reflections(scene, room, yard, renderer) {
         new T.Vector3(-6.1, stage.height, stage.front),
         new T.Vector3(stage.end, stage.height, 11),
       ),
-    },
-  ]
+    })
   const packed = renderer.extensions.has('EXT_color_buffer_float')
   for (const surface of surfaces) {
     surface.target = new T.WebGLRenderTarget(640, 448, {
@@ -47,6 +66,7 @@ export function reflections(scene, room, yard, renderer) {
   }
 
   function prepare(renderer, camera, saver) {
+    if (glass) glass.visible = !saver
     camera.updateMatrixWorld()
     projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     frustum.setFromProjectionMatrix(projection)
@@ -86,6 +106,7 @@ export function reflections(scene, room, yard, renderer) {
   return {
     prepare,
     release() {
+      glass?.getRenderTarget().dispose()
       for (const { target } of surfaces) target.dispose()
     },
   }

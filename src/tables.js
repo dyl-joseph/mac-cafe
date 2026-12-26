@@ -1,3 +1,4 @@
+import { desks } from './furniture.js'
 import { font } from './font.js'
 import { footprint } from './contact.js'
 import * as T from 'three'
@@ -1169,28 +1170,13 @@ export function tables(scene, block) {
   const low = chair(materials),
     high = chair(materials, 0.3),
     props = deskObjects(materials)
-  const layouts = [
-    // x, z, yaw, per-chair distance from desktop center and splay
-    [-4.852, -5.49, Math.PI / 2, [0.51, -0.05, 0.55, 0.03, 0.5, 0.06, 0.61, -0.2]],
-    [-4.86, -1.83, Math.PI / 2, [0.56, 0.05, 0.49, -0.08, 0.63, 0.38, 0.47, -0.03]],
-    [-4.87, 1.83, Math.PI / 2, [0.51, -0.09, 0.54, 0.05, 0.66, 0.22, 0.5, 0.02]],
-    [-4.85, 4.31, Math.PI / 2, [0.52, 0.14, 0.53, 0.01, 0.465, -0.09, 0.65, -0.37]],
-    [8.42, -4.86, -Math.PI / 2, [0.49, -0.05, 0.58, 0.13, 0.54, -0.01, 0.53, 0.04]],
-    [8.32, 3.64, -Math.PI / 2, [0.62, -0.18, 0.53, 0.05, 0.52, -0.1, 0.5, 0.04]],
-    [-2.69, -10.46, 0, [0.5, 0.02, 0.61, -0.15]],
-  ]
-  layouts.forEach(([x, z, yaw, locations], id) => {
-    const tall = yaw === 0
+  desks.forEach(({ x, z, yaw, tall, chairs }, id) => {
     const setting = put(scene, new T.Group(), x, floorHeight(x, z), z)
     setting.rotation.y = yaw
     const desk = put(setting, new T.Group(), 0, tall ? 1.05 : 0.75)
     studyTable(desk, materials, tall)
     block(x, z, tall ? 1.68 : 0.8, tall ? 0.8 : 1.68)
-    for (let i = 0; i < locations.length; i += 2) {
-      const side = i >= 4 || tall ? 1 : -1
-      const sx = (i % 4 ? 1 : -1) * (0.397 + 0.021 * Math.sin(i + id))
-      const sz = side * locations[i]
-      const a = locations[i + 1] + (side > 0 ? 0 : Math.PI)
+    for (const [sx, sz, a] of chairs) {
       put(setting, (tall ? high : low).clone(), sx, 0, sz).rotation.y = a
       const back = new T.Vector3(sx + 0.05 * Math.sin(a), 0, sz + 0.05 * Math.cos(a))
       setting.localToWorld(back)
