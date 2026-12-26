@@ -72,6 +72,23 @@ try {
       await page.close()
     }
   }
+
+  // The timer can finish a retry without a reconnect event.
+  const page = await browser.newPage()
+  const cdp = await page.context().newCDPSession(page)
+  const online = []
+  await page.route('**/hall-map.webp', async (route) => {
+    const { result } = await cdp.send('Runtime.evaluate', { expression: 'window' })
+    const { listeners } = await cdp.send('DOMDebugger.getEventListeners', { objectId: result.objectId })
+    online.push(listeners.filter((listener) => listener.type === 'online').length)
+    if (online.length === 1) return route.fulfill({ status: 503 })
+    await route.continue()
+  })
+  await page.goto(new URL('/?quality=fine', process.env.URL).href)
+  await page.waitForFunction(() => window.loaded, null, { timeout: 90000 })
+  assert.equal(online.length, 2)
+  assert.equal(online[1], online[0], 'Background retry left an online listener behind')
+  console.log('Recovered a background image and released its reconnect listener')
 } finally {
   await browser.close()
 }
