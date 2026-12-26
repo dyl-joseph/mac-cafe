@@ -42,35 +42,66 @@ function depthMap(renderer, layer, limits, distance, plan) {
   }
 }
 
-async function reflections({ plan, probeUrl }) {
-  const file = probeUrl ?? '/probe.bin'
-  const res = await fetch(window.macAssets?.[file] || (plan ? file : file + '?rev=hall-2'))
-  if (!res.ok) throw Error('Unable to load room reflections')
-  const data = await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+// Shaders depend on the size of each map, so the maps exist before their pixels.
+function reflectionMaps(plan) {
   const maps = {}
-  let start = 0
   for (const [zone, { size }] of Object.entries(plan ? dormProbes(plan) : probes)) {
-    const pixels = 12 * size * size
-    const tex = new T.DataTexture(
-      new Uint32Array(data, start, pixels),
-      3 * size,
-      4 * size,
-      T.RGBFormat,
-      T.UnsignedInt101111Type,
-    )
-    start += pixels * 4
+    const tex = new T.DataTexture(null, 3 * size, 4 * size, T.RGBFormat, T.UnsignedInt101111Type)
     tex.mapping = T.CubeUVReflectionMapping
     tex.minFilter = tex.magFilter = T.LinearFilter
-    tex.needsUpdate = true
     maps[zone] = tex
   }
   return maps
 }
 
+// Reads the file only as far as the maps asked for. The café comes first, so the
+// other rooms do not compete with it for bandwidth.
+function streamReflections({ plan, probeUrl }, maps, renderer) {
+  let reader, rest
+  async function open() {
+    const file = probeUrl ?? '/probe.bin'
+    const res = await fetch(window.macAssets?.[file] || (plan ? file : file + '?rev=hall-2'))
+    if (!res.ok) throw Error('Unable to load room reflections')
+    reader = res.body.pipeThrough(new DecompressionStream('gzip')).getReader()
+    rest = new Uint8Array()
+  }
+  async function fill(map) {
+    const pixels = new Uint32Array(map.image.width * map.image.height)
+    const bytes = new Uint8Array(pixels.buffer)
+    for (let at = 0; at < bytes.length; ) {
+      if (!rest.length) {
+        const { done, value } = await reader.read()
+        if (done) throw Error('Unable to load room reflections')
+        rest = value
+      }
+      const part = rest.subarray(0, bytes.length - at)
+      bytes.set(part, at)
+      at += part.length
+      rest = rest.subarray(part.length)
+    }
+    map.image.data = pixels
+    map.needsUpdate = true
+    renderer.initTexture(map)
+  }
+  const names = Object.keys(maps)
+  const filled = []
+  return (name) => {
+    const index = names.indexOf(name)
+    while (filled.length <= index) {
+      const map = maps[names[filled.length]]
+      const filling = (filled.at(-1) ?? open()).then(() => fill(map))
+      filled.push(filling)
+      // The next request starts the file again.
+      filling.catch(() => (filled.length = 0))
+    }
+    return filled[index]
+  }
+}
+
 // The bake stores diffuse irradiance / pi. Direct sun and the view-dependent
 // specular lobe are evaluated independently from the current camera.
-export async function light(renderer, scene, model, bake, loaded) {
-  const { room, plan } = model
+export function light(renderer, scene, model, bake) {
+  const { room, plan, loaded } = model
   const shared = (scene.userData.shared = finishes())
   const cafe = plan
     ? depthMap(renderer, 2, { left: -3.1, right: 3.1, top: 2.8, bottom: -2.8, near: 22, far: 36 }, 29, plan)
@@ -95,7 +126,6 @@ export async function light(renderer, scene, model, bake, loaded) {
       interiorRoom: { value: true },
       irradianceGain: { value: bounceGain },
     })
-    await loadIrradiance(model, model.giUrl)
   } else
     for (const [zone, { eye, walls }] of Object.entries(probes)) {
       uniforms[zone] = {
@@ -187,7 +217,7 @@ export async function light(renderer, scene, model, bake, loaded) {
   }
   const occluders = new T.MeshBasicMaterial({ colorWrite: false, side: T.DoubleSide })
   function sunlight() {
-    for (const mesh of room.children) mesh.visible = true
+    for (const mesh of room.children) mesh.visible = !loaded || loaded.has(mesh.userData.zone)
     for (const child of scene.children) if (child.isGroup) child.visible = true
     scene.overrideMaterial = occluders
     for (const { sun } of plan ? [cafe] : [cafe, campus]) {
@@ -206,11 +236,23 @@ export async function light(renderer, scene, model, bake, loaded) {
     }
     renderer.setRenderTarget(null)
   }
-  await loaded
-  if (!renderer.getContext().isContextLost()) sunlight()
-  renderer.domElement.addEventListener('webglcontextrestored', sunlight)
+  // The leaf shadows are first drawn when the park arrives, too late to build a shader.
+  async function compile() {
+    if (!campus) return
+    renderer.setRenderTarget(campus.sun.shadow.map)
+    const [, , mask] = cutouts[0]
+    const leaves = renderer.compileAsync(
+      new T.Mesh(new T.BufferGeometry(), mask),
+      campus.sun.shadow.camera,
+      scene,
+    )
+    renderer.setRenderTarget(null)
+    await leaves
+  }
+  let reflect
   if (!bake) {
-    const maps = await reflections(model)
+    const maps = reflectionMaps(plan)
+    reflect = streamReflections(model, maps, renderer)
     if (plan) {
       scene.environment = maps.bedroom
       shared.hallMap.value = maps.hall
@@ -218,6 +260,8 @@ export async function light(renderer, scene, model, bake, loaded) {
       for (const mesh of room.children)
         mesh.material.envMap = maps[mesh.material.userData.probe ?? mesh.userData.zone]
   }
+  const irradiance = plan && loadIrradiance(model, model.giUrl)
+  return { sunlight, compile, reflect, irradiance }
 }
 
 export function shootProbe(renderer, scene, plan) {

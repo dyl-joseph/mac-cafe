@@ -9,9 +9,7 @@ export function lens(renderer, camera, metering, fast, shared) {
   const packed = !full && renderer.extensions.has('EXT_color_buffer_float')
   const gl = renderer.getContext()
   const format = packed ? gl.R11F_G11F_B10F : gl.RGBA16F
-  const supported = gl
-    .getInternalformatParameter(gl.RENDERBUFFER, format, gl.SAMPLES)
-    .filter((n) => n > 0)
+  const supported = gl.getInternalformatParameter(gl.RENDERBUFFER, format, gl.SAMPLES).filter((n) => n > 0)
   const target = new T.WebGLRenderTarget(1, 1, {
     type: packed ? T.UnsignedInt101111Type : T.HalfFloatType,
     format: packed ? T.RGBFormat : T.RGBAFormat,
@@ -187,6 +185,14 @@ export function lens(renderer, camera, metering, fast, shared) {
       }
       target.setSize(w, h)
     },
+    // Queues every shader so the driver can build them while the room downloads.
+    async compile(scene, objects) {
+      renderer.setRenderTarget(target)
+      const programs = objects.map((object) => renderer.compileAsync(object, camera, scene))
+      renderer.setRenderTarget(null)
+      await Promise.all(programs)
+    },
+    ready: renderer.compileAsync(new T.Mesh(new T.BufferGeometry(), mat), camera),
     render(scene, t, extended = false) {
       uniforms.extended.value = extended
       renderer.setRenderTarget(target)

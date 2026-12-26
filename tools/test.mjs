@@ -1,9 +1,11 @@
+import { Box3, PerspectiveCamera, Vector3 } from 'three'
+import { sightlines } from '../src/sight.js'
 import { probes } from '../src/probes.js'
 import { createHash } from 'node:crypto'
 import { mock } from 'node:test'
 import { gzipSync, gunzipSync } from 'node:zlib'
 import { build } from 'vite'
-import { loadRoomParts } from '../src/roomParts.js'
+import { roomParts } from '../src/roomParts.js'
 import { floorHeight, isCarpet } from '../src/floor.js'
 import { terrain } from '../src/support.js'
 import { plan } from '../src/dorm/plan.js'
@@ -200,20 +202,23 @@ const download = mock.method(globalThis, 'fetch', async (url, { integrity, cache
   return new Response(gzipSync(url === '/first' ? 'ab' : 'cd'))
 })
 try {
-  assert.equal(Buffer.from(await loadRoomParts(manifest)).toString(), 'abcd')
+  assert.equal(Buffer.from(await roomParts(manifest)(0, 4)).toString(), 'abcd')
   assert.deepEqual(requests, [
     ['/first', 'first digest', undefined],
     ['/last', 'last digest', undefined],
     ['/first', 'first digest', 'reload'],
   ])
+  requests.length = 0
+  assert.equal(Buffer.from(await roomParts(manifest)(2, 4)).toString(), 'cd')
+  assert.deepEqual(requests, [['/last', 'last digest', undefined]], 'only the part holding the range')
   download.mock.mockImplementation(async () => {
     throw new TypeError('Still unavailable')
   })
   await assert.rejects(
-    loadRoomParts({ ...manifest, parts: manifest.parts.slice(0, 1) }),
+    roomParts({ ...manifest, parts: manifest.parts.slice(0, 1) })(0, 4),
     /Still unavailable/,
   )
-  assert.equal(download.mock.callCount(), 5, 'one retry per failed part')
+  assert.equal(download.mock.callCount(), 6, 'one retry per failed part')
 } finally {
   download.mock.restore()
 }
@@ -254,3 +259,33 @@ for (const file of standalone.output) {
   assert(!file.moduleIds.some((id) => id.endsWith('/src/interior.js')), 'hall model in the standalone room')
 }
 console.log('Verified the standalone room excludes the hall model')
+
+{
+  // A hall runs away from the eye. Its left door opens on a den, whose far window
+  // is only visible through that door.
+  const box = (...n) => new Box3(new Vector3(...n.slice(0, 3)), new Vector3(...n.slice(3)))
+  const door = box(-2.1, 0, -10, -1.9, 2.2, -9)
+  const sight = sightlines([
+    { zones: ['hall', 'den'], box: door },
+    { zones: ['den', 'yard'], box: box(-30, 0, -4, -29, 2.2, -3) },
+    {
+      zones: ['hall', 'shop'],
+      box: box(1.9, 0, -20, 2.1, 3, -1),
+      gap: box(1.9, 0, -20, 2.1, 3, -19),
+    },
+    { zones: ['shop', 'street'], box: box(9, 0, -20, 9.1, 3, -16) },
+  ])
+  const camera = new PerspectiveCamera(90, 1.6, 0.05, 100)
+  const screen = { left: -1, right: 1, bottom: -1, top: 1 }
+  function rooms(x, z, yaw) {
+    camera.position.set(x, 1.6, z)
+    camera.rotation.set(0, yaw, 0)
+    camera.updateMatrixWorld()
+    sight.aim(camera)
+    return [...sight.trace([['hall', screen]]).keys()].sort().join()
+  }
+  assert.equal(rooms(0, 0, 0), 'den,hall,shop', 'windows beyond a door stay hidden behind its wall')
+  assert.equal(rooms(0, 0, Math.PI), 'hall', 'doors behind the eye reveal nothing')
+  assert.equal(rooms(-1, -9.5, Math.PI / 2), 'den,hall,yard', 'a window lined up with the door is visible')
+  assert.equal(rooms(1.95, -19.5, -Math.PI / 2), 'hall,shop,street', 'standing in a doorway sees through it')
+}

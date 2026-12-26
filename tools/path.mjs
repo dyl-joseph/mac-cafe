@@ -19,6 +19,7 @@ try {
     const { Box3, BufferGeometry, Mesh, Raycaster, Sphere, Vector2, Vector3 } = await import('/@id/three')
     const { walls, count, tri, room, lamps, support, patches } = interior()
     const packed = await loadRoom()
+    for (const { batches } of Object.values(packed.zones)) await Promise.all(batches.map(packed.unpackBatch))
     if (JSON.stringify(patches) !== JSON.stringify(packed.patches))
       throw Error('Contact shadows differ between builds')
     if (JSON.stringify(support) !== JSON.stringify(packed.support))

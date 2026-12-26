@@ -47,8 +47,8 @@ async function room(mobile) {
       }
     })
   if (offline) await page.context().setOffline(true)
-  await page.goto(base + reception, { timeout: 120000 })
-  await page.waitForFunction(() => window.ready, null, { timeout: 120000 })
+  await page.goto(base + '?quality=fine' + reception, { timeout: 120000 })
+  await page.waitForFunction(() => window.loaded, null, { timeout: 120000 })
   await page.waitForFunction(() => getComputedStyle(document.querySelector('#still')).opacity === '0')
   assert.equal(await page.locator('#quality').inputValue(), 'fine')
   assert.equal(await page.locator(location).textContent(), 'Lobby')
