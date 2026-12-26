@@ -20,11 +20,25 @@ async function sourceRoom() {
   return model
 }
 
+async function loadBinary(url, message) {
+  const prefix = 'data:application/octet-stream;base64,'
+  if (Uint8Array.fromBase64 && typeof url === 'string' && url.startsWith(prefix)) {
+    try {
+      return Uint8Array.fromBase64(url.slice(prefix.length)).buffer
+    } catch (error) {
+      // Fetch also accepts percent-escaped data URLs.
+      if (!(error instanceof SyntaxError)) throw error
+    }
+  }
+  const response = await fetch(url)
+  if (!response.ok) throw Error(message)
+  return response.arrayBuffer()
+}
+
 export async function loadIrradiance(model, path) {
   const key = path.split('?')[0]
-  const response = await fetch(window.macAssets?.[key] || path)
-  if (!response.ok) throw Error('Unable to load indirect light for ' + key)
-  const gi = new Uint8Array(await response.arrayBuffer())
+  const url = window.macAssets?.[key] || path
+  const gi = new Uint8Array(await loadBinary(url, 'Unable to load indirect light for ' + key))
   if (gi.length !== 3 * model.count) throw Error('Rebake lighting for updated mesh')
   for (const o of model.room.children) {
     const start = 3 * o.userData.start
@@ -39,9 +53,12 @@ export async function loadRoom(canvas) {
     await fonts
     return sourceRoom()
   }
-  const response = await fetch(window.macAssets?.['/room.bin'] || '/room.bin?rev=gallery-paint-1')
-  if (!response.ok) throw Error('Unable to load the room')
-  const [data] = await Promise.all([response.arrayBuffer(), MeshoptDecoder.ready, fonts])
+  const url = window.macAssets?.['/room.bin'] || '/room.bin?rev=gallery-paint-1'
+  const [data] = await Promise.all([
+    loadBinary(url, 'Unable to load the room'),
+    MeshoptDecoder.ready,
+    fonts,
+  ])
   let at = 4
   function read(n) {
     const bytes = new Uint8Array(data, at, n)

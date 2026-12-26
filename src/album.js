@@ -138,6 +138,8 @@ export function album({ capture, show, copy, visit }) {
   )
 
   let entries = []
+  let unlisted = 0
+  let fromCard = false
   let unread = false
   let current = null
   let format = 'print'
@@ -152,6 +154,20 @@ export function album({ capture, show, copy, visit }) {
     entries.push(entry)
   }
 
+  async function loadCover() {
+    try {
+      const { count, photo } = await film.cover()
+      if (photo) {
+        add({ photo, storage: 'saved', landed: true })
+        unlisted = count - 1
+        badge()
+      }
+    } catch {
+      unread = true
+      warn()
+    }
+  }
+
   // A page that is closing may not finish writing the last edit.
   function store(entry) {
     entry.changed = true
@@ -159,6 +175,7 @@ export function album({ capture, show, copy, visit }) {
   }
 
   async function write(entry) {
+    await ready
     while (entry.changed) {
       entry.changed = false
       entry.storage = await film.put(entry.photo).then(
@@ -170,8 +187,13 @@ export function album({ capture, show, copy, visit }) {
     warn()
   }
 
+  function retry() {
+    return Promise.all(entries.filter((entry) => entry.storage === 'temporary').map(store))
+  }
+
   async function retryAndSync() {
-    await Promise.all(entries.filter((entry) => entry.storage === 'temporary').map(store))
+    await ready
+    await retry()
     const before = entries.filter((entry) => entry.storage === 'saved')
     try {
       const photos = await film.all()
@@ -183,6 +205,7 @@ export function album({ capture, show, copy, visit }) {
         known.delete(photo.id)
       }
       for (const entry of before) if (known.has(entry.photo.id) && entry !== current) forget(entry)
+      unlisted = 0
       unread = false
     } catch {
       unread = true
@@ -207,7 +230,10 @@ export function album({ capture, show, copy, visit }) {
     button.ariaLabel = `Photo album, ${tally()}`
   }
 
-  const tally = () => `${entries.length} ${entries.length === 1 ? 'photo' : 'photos'}`
+  function tally() {
+    const count = entries.length + unlisted
+    return `${count} ${count === 1 ? 'photo' : 'photos'}`
+  }
 
   function warn() {
     const loose = entries.filter((entry) => entry.storage === 'temporary').length
@@ -333,12 +359,12 @@ export function album({ capture, show, copy, visit }) {
   }
 
   function start(entry) {
-    if (entry) turnTo(entry)
-    else showPages()
+    fromCard = !!entry
+    if (entry) {
+      turnTo(entry)
+      retry()
+    } else showPages()
     if (!dialog.open) show(dialog)
-    retryAndSync().then(() => {
-      if (!current) fill()
-    })
   }
 
   function fill() {
@@ -381,6 +407,12 @@ export function album({ capture, show, copy, visit }) {
     const tile = from && tileOf(from.photo.id)
     if (tile) tile.focus()
     else if (dialog.open) dialog.querySelector('#album-title').focus()
+    if (!from || fromCard) {
+      fromCard = false
+      retryAndSync().then(() => {
+        if (!current) fill()
+      })
+    }
   }
 
   function turnTo(entry) {
@@ -555,7 +587,7 @@ export function album({ capture, show, copy, visit }) {
       forget(entry)
       badge()
       if (entry === current) showPages()
-      retryAndSync()
+      else retryAndSync()
     },
   }
 
@@ -592,7 +624,7 @@ export function album({ capture, show, copy, visit }) {
   paper().then((url) => {
     for (const root of [dialog, tray]) root.style.setProperty('--paper', `url(${url})`)
   })
-  retryAndSync()
+  const ready = loadCover()
 
   return {
     take,

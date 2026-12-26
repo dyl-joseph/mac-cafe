@@ -1,0 +1,69 @@
+import assert from 'node:assert/strict'
+import { launchBrowser } from './browser.mjs'
+
+const browser = await launchBrowser(['--enable-unsafe-swiftshader'], { graphics: true })
+const url = new URL('/?room=190&quality=fine#book=2025.1', process.env.URL)
+try {
+  for (const [file, fault] of [
+    ['room.bin', 'drop'],
+    ['room.bin', 'packed image'],
+    ['compact/carpet.webp', '503'],
+    ['probe.bin', 'truncated'],
+    ['room.bin', 'context loss'],
+    ['probe.bin', 'context loss'],
+  ]) {
+    const page = await browser.newPage({
+      viewport: { width: 320, height: 568 },
+      hasTouch: true,
+      isMobile: true,
+    })
+    const errors = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    let requests = 0
+    const lost = fault === 'context loss'
+    await page.route(
+      (request) => request.pathname === '/' + file,
+      async (route) => {
+        if (++requests > 1) return route.continue()
+        if (lost) {
+          await page.evaluate(() => {
+            const canvas = document.querySelector('canvas')
+            window.loss = canvas.getContext('webgl2').getExtension('WEBGL_lose_context')
+            window.loss.loseContext()
+            return new Promise((resolve) => canvas.addEventListener('webglcontextlost', () => resolve()))
+          })
+          return route.continue()
+        }
+        if (fault === 'drop') return route.abort('internetdisconnected')
+        if (fault === '503') return route.fulfill({ status: 503, body: 'Unavailable' })
+        if (fault === 'truncated') return route.fulfill({ body: 'bad data' })
+        const response = await route.fetch()
+        const body = await response.body()
+        const start = 4 + body.readUInt32LE()
+        body.fill(0, start, start + 32)
+        await route.fulfill({ response, body })
+      },
+    )
+    await page.goto(url.href, { waitUntil: 'domcontentloaded' })
+    const retry = page.getByRole('button', { name: 'Reload page' })
+    await retry.waitFor()
+    assert.equal(requests, 1)
+    assert(await retry.evaluate((button) => button === document.activeElement))
+    assert.equal(await page.evaluate(() => !!window.ready), false)
+    const message = await page.getByRole('alert').innerText()
+    assert.match(message, lost ? /graphics/i : /connection/i)
+    if (lost) await page.evaluate(() => window.loss.restoreContext())
+    else await Promise.all([page.waitForEvent('domcontentloaded'), retry.tap()])
+    await page.waitForFunction(() => window.ready, null, { timeout: 90000 })
+    await page.locator('.sheet[data-state="ready"] img').first().waitFor()
+    assert.equal(page.url(), url.href)
+    assert.equal(await page.locator('#quality').inputValue(), 'fine')
+    assert.equal(await retry.count(), 0)
+    assert.equal(requests, lost ? 1 : 2)
+    assert.deepEqual(errors, [])
+    console.log('Recovered', file, fault)
+    await page.close()
+  }
+} finally {
+  await browser.close()
+}
