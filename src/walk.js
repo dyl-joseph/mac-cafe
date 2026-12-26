@@ -147,9 +147,11 @@ export function walk(camera, canvas, walls, wake = () => {}, support, navigation
     document.body.classList.toggle('moving', moving)
     nav.inert = moving
   }
-  function hideOverlay(hidden = !$('hud').inert) {
+  const hud = $('hud')
+  function hideOverlay(hidden = !hud.inert) {
+    if (hidden && hud.contains(document.activeElement)) document.activeElement.blur()
     document.body.classList.toggle('clean', hidden)
-    $('hud').inert = hidden
+    hud.inert = hidden
   }
   function placeAtSpawn() {
     const [x, y, z, a, b, c] = start

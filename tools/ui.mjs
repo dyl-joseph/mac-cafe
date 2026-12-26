@@ -153,8 +153,16 @@ async function check(browser, touch) {
       await page.waitForTimeout(350)
       const reset = scene(await shot('reset'))
       assert(difference(before, reset) < difference(before, prior) / 2, 'reset did not restore the room')
-      await page.keyboard.press('h')
       const overlay = page.locator('#hud')
+      await page.keyboard.press('Tab')
+      assert(await overlay.locator('button:focus').count())
+      await overlay.evaluate((el) => {
+        window.addEventListener('keydown', () => (window.hiddenFocus = el.contains(document.activeElement)), {
+          once: true,
+        })
+      })
+      await page.keyboard.press('h')
+      assert.equal(await page.evaluate(() => window.hiddenFocus), false, 'release focus before the next key')
       await page.keyboard.press('Tab')
       const hidden = await overlay.evaluate((el) => {
         const box = el.querySelector('#reset').getBoundingClientRect()
