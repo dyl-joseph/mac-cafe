@@ -1,3 +1,4 @@
+import { loadRoomParts } from './roomParts.js'
 import { loadFonts } from './font.js'
 import * as T from 'three'
 import { MeshoptDecoder } from 'meshoptimizer/decoder'
@@ -54,8 +55,9 @@ export async function loadRoom(canvas) {
     return sourceRoom()
   }
   const url = window.macAssets?.['/room.bin'] || '/room.bin?rev=gallery-paint-1'
+  const manifest = import.meta.env.ROOM_PARTS
   const [data] = await Promise.all([
-    loadBinary(url, 'Unable to load the room'),
+    manifest ? loadRoomParts(manifest) : loadBinary(url, 'Unable to load the room'),
     MeshoptDecoder.ready,
     fonts,
   ])
