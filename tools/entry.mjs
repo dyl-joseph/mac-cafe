@@ -22,6 +22,8 @@ try {
         return route.abort()
       }
       if (request.isNavigationRequest()) navigations++
+      if (blocked && /\/(room\.bin|probe\.bin|assets\/room-[^/]+\.dat)$/.test(new URL(request.url()).pathname))
+        errors.push('Loaded the room behind the retry button')
       if (request.url() === blocked) {
         drops++
         return route.abort('internetdisconnected')
@@ -43,6 +45,7 @@ try {
       await page.reload()
       assert(drops > 0, resource)
       assert.equal(navigations, 1)
+      assert.equal(await page.locator('canvas, dialog[open]').count(), 0, resource)
       assert.equal(await retry.count(), 1, resource)
       assert(await retry.evaluate((button) => button === document.activeElement))
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))

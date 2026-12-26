@@ -19,6 +19,7 @@ import { visits } from './visits.js'
 if (import.meta.env.MODE === 'vercel') inject()
 
 async function init() {
+  if (document.documentElement.classList.contains('unavailable')) return
   const search = new URLSearchParams(location.search)
   const dorm =
     import.meta.env.MODE === 'dorm' || (import.meta.env.DEV_SERVER && search.get('room') === '190')
