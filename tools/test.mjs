@@ -108,6 +108,9 @@ for (const { year, book, scan } of classes) {
 }
 for (const book of library) {
   const { year, attribution, sections, printed, joined, pages } = book
+  for (const path of [book.cover, book.thumbnail]) {
+    assert(path && statSync('public' + path).size > 0, 'missing local cover for ' + year)
+  }
   assert(attribution && printed.length === pages, 'scan index for ' + year)
   const sequence = sections.map(([, at]) => at)
   assert.equal(sequence[0], 1)

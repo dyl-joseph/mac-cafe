@@ -228,31 +228,18 @@
 .yearbooks .cover:is(:hover, :focus-visible) .board {
   transform: translateY(-4px);
 }
-.yearbooks .cover-label {
-  display: none;
-}
-.yearbooks .junior .cover-label,
-.yearbooks .unavailable .cover-label {
-  display: block;
-  position: relative;
-  margin: 8px;
-  border-radius: 5px;
-  padding: 4px 9px;
-  background: var(--pine);
-  color: #fffdf6;
-  font-size: 13px;
-  font-weight: 600;
-}
 .yearbooks .unavailable,
 .yearbooks .loading-cover {
   background: #e8e2d5;
 }
-.yearbooks .unavailable .cover-label {
-  align-self: center;
-  text-align: center;
-  font-size: 16px;
-  background: none;
+.yearbooks .unavailable {
+  place-items: center;
   color: var(--soft);
+  font-weight: 600;
+}
+.yearbooks .junior .board {
+  background: #f0ebe0;
+  border: 1px solid var(--edge);
 }
 .yearbooks .junior small {
   color: var(--amber);

@@ -58,6 +58,7 @@ const license = [
   'public/font/instrumentsans.txt',
   'public/font/caveat.txt',
   'public/outside/SOURCES.md',
+  'public/covers/SOURCES.md',
 ]
   .map((p) => read(p, 'utf8'))
   .join('\n')

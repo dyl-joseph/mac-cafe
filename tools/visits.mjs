@@ -239,24 +239,30 @@ async function books(page) {
   await page.mouse.click(615, 279)
   await at('[data-year="2025"]').waitFor()
   assert.equal(await at('.cover:not(.junior)').count(), 32)
-  if (!offline) {
-    await at('[data-year="2025"] .board img').waitFor()
-    assert(
-      images.every((url) => url.includes('/m1/1/')),
-      'The shelf may request cover scans only',
-    )
-    assert.match(await at('[data-year="2025"] img').getAttribute('src'), /metadc2476437\/m1\/1\//)
+  await at('[data-year="2025"] .board img').evaluate((img) => img.decode())
+  assert.equal(images.length, 0, 'The table and shelf must not contact UNT')
+  for (const year of [2021, 2026]) {
+    const card = at(`[data-year="${year}"]`)
+    assert.equal(await card.locator('.board img').count(), 0)
+    assert.equal(await card.locator('.board').textContent(), '')
+    assert.match(await card.innerText(), /Junior pages only/i)
   }
   await at('[data-year="2025"]').click()
-  if (offline) {
-    await at('.sheet button:visible').waitFor()
-    assert.match(await at('.source').getAttribute('href'), /metadc2476437\/m1\/1\//)
-  } else {
-    await at('.sheet img').first().waitFor()
-    assert(images.some((url) => url.includes('/metadc2476437/m1/1/')))
-  }
+  const cover = at('.sheet[data-state="ready"] img')
+  await cover.waitFor()
+  assert.match(await at('.source').getAttribute('href'), /metadc2476437\/m1\/1\//)
+  assert.equal(await cover.evaluate((img) => img.naturalWidth), 1500)
+  await control('larger').click()
+  await control('fit').click()
+  assert.equal(images.length, 0, 'Opening or zooming the cover must not contact UNT')
   await page.keyboard.press('ArrowRight')
   await at('.source[href$="/m1/2/"]').waitFor()
+  if (offline) await at('.sheet button:visible').first().waitFor()
+  else {
+    await at('.sheet img').first().waitFor()
+    assert(images.some((url) => url.includes('/m1/2/')))
+  }
+  console.log('Verified local covers, blank junior cards and loading inside scans only after turning')
   await page.keyboard.press('c')
   const search = at('input[type=search]')
   await search.fill('junior')
@@ -292,6 +298,10 @@ async function books(page) {
   await at('.saved .row').first().click()
   await at('.source[href$="/m1/11/"]').waitFor()
   await control('shelf').click()
+  await at('[data-year="2026"]').click()
+  assert.match(await at('.subtitle').innerText(), /2026.*junior/i)
+  assert.match(await at('.source').getAttribute('href'), /metadc2476437\/m1\/11\/$/)
+  await control('shelf').click()
   await at('[data-year="2021"]').click()
   assert.match(await at('.subtitle').innerText(), /2021.*junior/i)
   assert.match(await at('.source').getAttribute('href'), /\/m1\/12\/$/)
@@ -299,6 +309,8 @@ async function books(page) {
     location.hash = 'book=1993.1'
   })
   await at('.source[href$="/metadc179651/m1/1/"]').waitFor()
+  await at('.sheet[data-state="ready"] img').waitFor()
+  assert(!images.some((url) => url.includes('/m1/1/')), 'Cover links must also be local')
   await control('panel').click()
   await search.fill('mac cafe')
   assert.match(await at('.found .row').first().innerText(), /Mac Café photo/)
