@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { gunzipSync } from 'node:zlib'
 import { build } from 'vite'
 import { floorHeight, isCarpet } from '../src/floor.js'
@@ -136,6 +137,23 @@ assert(
 console.log('Verified class links, contents and page turns across', library.length, 'yearbooks')
 
 const { output } = await build({ mode: 'vercel', build: { write: false }, logLevel: 'error' })
+const parts = output.filter((file) => file.fileName.startsWith('assets/room-') && file.type === 'asset')
+assert(parts.length > 1, 'the room must be resumable after a dropped download')
+const app = output.find((file) => file.type === 'chunk' && file.code.includes('/' + parts[0].fileName))
+const position = (file) => app.code.indexOf('/' + file.fileName)
+const room = parts
+  .sort((a, b) => position(a) - position(b))
+  .map((part) => {
+    assert(position(part) >= 0, 'missing room part ' + part.fileName)
+    const digest = createHash('sha256').update(part.source).digest('base64')
+    assert(app.code.includes('sha256-' + digest), 'wrong integrity for ' + part.fileName)
+    return gunzipSync(part.source)
+  })
+assert(
+  Buffer.concat(room).equals(readFileSync('public/room.bin')),
+  'room download changed geometry or textures',
+)
+
 assert(
   output.some((file) => file.fileName === 'yearbooks.html'),
   'missing standalone yearbooks',
