@@ -1,8 +1,8 @@
 # Mac Café • McConnell Hall, UNT
 
-Start in Mac Café. Walk down the wood aisle and through the middle door into McConnell Hall. Turn right for the mail alcove or left for the main stairwell just before reception. Follow the hall past the front desk to the foyer and Smitty.
+Start in Mac Café. Choose **Enter McConnell Hall** above the café name to go straight to reception. To walk there, follow the wood aisle through the middle door. Turn right for the mail alcove or left for the main stairwell. Continue past the front desk to the foyer and Smitty.
 
-[Open the walkthrough](https://mac-cafe.vercel.app/) · [Browse TAMS yearbooks](https://mac-cafe.vercel.app/yearbooks) · [Explore McConnell Hall and its reference footage](docs/McConnell.md)
+[Open Mac Café](https://mac-cafe.vercel.app/) · [Enter McConnell Hall](https://mac-cafe.vercel.app/#hall) · [Browse TAMS yearbooks](https://mac-cafe.vercel.app/yearbooks) · [Interior guide and reference footage](docs/McConnell.md)
 
 This independent Three.js reconstruction combines [campus tours and event photos](#reference-photographs). The furniture placement, room dimensions, sunlight and view outside are estimates. The grounds remain provisional.
 

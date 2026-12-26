@@ -153,14 +153,18 @@ export function walk(camera, canvas, walls, wake = () => {}, support, navigation
   const locked = () => document.pointerLockElement === canvas
   const nav = document.querySelector('nav')
   const heading = document.querySelector('#location h1')
+  const enterHall = $('enterHall')
   function updateLocation() {
     if (navigation.start) return
     const name = locationName(state.x, state.z)
     if (heading.textContent !== name) heading.textContent = name
+    const hideEntry = name !== 'Mac Café' || !!state.seat
+    if (enterHall.hidden !== hideEntry) enterHall.hidden = hideEntry
   }
   function setMoving(moving) {
     document.body.classList.toggle('moving', moving)
     nav.inert = moving
+    enterHall.disabled = moving
   }
   const hud = $('hud')
   function hideOverlay(hidden = !hud.inert) {

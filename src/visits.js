@@ -53,8 +53,10 @@ export function visits({ controls, camera, canvas, targets, capture }) {
   }
   const photos = album({ show, copy, visit, capture })
   const open = yearbooks({ show, copy })
+  const lobby = '#view=1,9.15,25.4,0,-0.588,-0.037'
+  $('enterHall').onclick = () => visit(lobby)
   function follow() {
-    const hash = location.hash
+    const hash = location.hash === '#hall' ? lobby : location.hash
     if (!hash) return
     const book = readBook(hash)
     if (book) {

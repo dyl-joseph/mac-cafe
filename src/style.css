@@ -190,6 +190,20 @@ h1 {
   gap: 9px;
   font-weight: bold;
 }
+.loading #enterHall,
+body:not(.loading) #enterHall:not([hidden]) + .eyebrow {
+  display: none;
+}
+#hud #enterHall {
+  width: auto;
+  height: 36px;
+  padding-inline: 12px;
+  gap: 6px;
+  font-size: clamp(12px, 1.15vw, 14px);
+  font-weight: 600;
+  white-space: nowrap;
+}
+#enterHall svg,
 .eyebrow svg {
   width: 15px;
   height: 15px;
@@ -327,6 +341,12 @@ body.clean #hud {
     padding: 0 12px;
     height: 44px;
     font-size: 13px;
+  }
+  #hud #enterHall {
+    height: 32px;
+  }
+  #enterHall:not([hidden]) ~ h1 {
+    margin-top: 4px;
   }
   .touch-tip {
     flex: none;

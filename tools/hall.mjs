@@ -47,12 +47,23 @@ async function room(mobile) {
       }
     })
   if (offline) await page.context().setOffline(true)
-  await page.goto(base + reception, { timeout: 120000 })
+  await page.goto(base + (mobile ? '#hall' : reception), { timeout: 120000 })
   await page.waitForFunction(() => window.ready, null, { timeout: 120000 })
   await page.waitForFunction(() => getComputedStyle(document.querySelector('#still')).opacity === '0')
   assert.equal(await page.locator('#quality').inputValue(), 'fine')
   assert.equal(await page.locator(location).textContent(), 'Lobby')
   return page
+}
+
+async function enterHall(page, touch) {
+  const entry = page.getByRole('button', { name: 'Enter McConnell Hall' })
+  assert(await entry.isVisible(), 'Missing hall entrance in Mac Café')
+  const address = page.url()
+  if (touch) await entry.tap()
+  else await entry.click()
+  assert.equal(await page.locator(location).textContent(), 'Lobby')
+  assert.equal(page.url(), address)
+  assert(await entry.isHidden())
 }
 
 async function openView(page, destination, fragment) {
@@ -203,6 +214,7 @@ try {
   assert.equal(await desktop.locator(location).textContent(), 'Mac Café')
   links.cafe = ''
   await shot(desktop, 'cafe')
+  await enterHall(desktop, false)
   async function visit(name, room, ...pose) {
     await go(desktop, room, ...pose)
     assert.notEqual(await desktop.locator('#notice').textContent(), 'This spot is unavailable.', name)
@@ -283,6 +295,8 @@ try {
   )
 
   const touch = await room(true)
+  await touch.locator('#reset').tap()
+  await enterHall(touch, true)
   await go(touch, 'Mail Alcove', 7.23, 15.12, 1.526, -0.045)
   for (const [width, height] of [
     [390, 844],
