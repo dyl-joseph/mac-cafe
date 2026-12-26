@@ -117,7 +117,10 @@ async function init() {
   }
   const around = (room) => scene.children.filter((object) => object !== room)
   let lost = false
-  canvas.addEventListener('webglcontextlost', () => (lost = true))
+  canvas.addEventListener('webglcontextlost', () => {
+    lost = true
+    document.body.classList.add('loading')
+  })
   async function waitForGraphics() {
     if (!gl.isContextLost()) return
     retry('Graphics were interrupted. Wait for them to return or reload the page.')
