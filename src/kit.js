@@ -1,20 +1,39 @@
 import * as T from 'three'
 import { compactPath } from './textureSizes.js'
+import { sceneImage } from './images.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 if (window.macAssets) T.DefaultLoadingManager.setURLModifier((url) => window.macAssets?.[url] || url)
 
 const query = new URLSearchParams(location.search)
-export const full = window.macAssets
-  ? '/gi.bin' in window.macAssets
-  : query.has('full') || query.has('probe')
+export const full = window.macAssets ? '/gi.bin' in window.macAssets : query.has('full') || query.has('probe')
 const loader = new T.TextureLoader()
 const files = new Map(),
   materials = new Map()
 
+// Exported models need image elements to read pixels from. The packed room only
+// draws its images, so it decodes them off the main thread.
+let images = null
+export function decodeOffThread() {
+  return (images = new Map())
+}
+
+function fileImage(name) {
+  if (!images.has(name)) {
+    const path = '/' + compactPath(name)
+    const open = async () => {
+      const response = await fetch(window.macAssets?.[path] || path)
+      if (!response.ok) throw Error('Unable to load scene texture ' + name)
+      return response.blob()
+    }
+    images.set(name, sceneImage(open))
+  }
+  return images.get(name).view()
+}
+
 export function fileTexture(name, colorSpace = T.SRGBColorSpace) {
-  if (!files.has(name)) files.set(name, loader.load('/' + (full ? name : compactPath(name))))
-  const view = files.get(name).clone()
+  if (!images && !files.has(name)) files.set(name, loader.load('/' + (full ? name : compactPath(name))))
+  const view = images ? fileImage(name) : files.get(name).clone()
   view.name = name
   view.colorSpace = colorSpace
   if (colorSpace === T.NoColorSpace) {

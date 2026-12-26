@@ -2,7 +2,8 @@ import { loadRoomParts } from './roomParts.js'
 import { loadFonts } from './font.js'
 import * as T from 'three'
 import { MeshoptDecoder } from 'meshoptimizer/decoder'
-import { fileTexture, full, roomMesh } from './kit.js'
+import { decodeOffThread, fileTexture, full, roomMesh } from './kit.js'
+import { sceneImage } from './images.js'
 
 function discard() {
   this.array = null
@@ -48,7 +49,7 @@ export async function loadIrradiance(model, path) {
   }
 }
 
-export async function loadRoom(canvas) {
+export async function loadRoom() {
   const fonts = loadFonts(full).catch((error) => console.warn('Unable to load scene font', error))
   if (full && import.meta.env.MODE !== 'dorm') {
     await fonts
@@ -71,15 +72,17 @@ export async function loadRoom(canvas) {
   const { walls, support, patches, textures, imageSizes, meshes } = JSON.parse(
     new TextDecoder().decode(header),
   )
-  const loader = new T.TextureLoader()
-  const images = imageSizes.map((n) => {
-    const url = URL.createObjectURL(new Blob([read(n)], { type: 'image/webp' }))
-    const done = () => URL.revokeObjectURL(url)
-    return loader.load(url, done, undefined, done)
-  })
+  const images = decodeOffThread()
+  for (const [i, n] of imageSizes.entries()) {
+    const bytes = read(n)
+    images.set(
+      i,
+      sceneImage(() => new Blob([bytes], { type: 'image/webp' })),
+    )
+  }
   const materials = new T.MaterialLoader().setTextures(
     textures.map(({ name, repeat, colorSpace, ...options }) => {
-      const texture = typeof name === 'number' ? images[name].clone() : fileTexture(name, colorSpace)
+      const texture = typeof name === 'number' ? images.get(name).view() : fileTexture(name, colorSpace)
       texture.colorSpace = colorSpace
       texture.repeat.fromArray(repeat)
       return Object.assign(texture, options)
@@ -111,10 +114,7 @@ export async function loadRoom(canvas) {
           read(sizes[slot]),
           packed ? 'EXPONENTIAL' : 'NONE',
         )
-        g.setAttribute(
-          name,
-          new T.BufferAttribute(new Type(bytes.buffer), stride, !packed).onUpload(discard),
-        )
+        g.setAttribute(name, new T.BufferAttribute(new Type(bytes.buffer), stride, !packed).onUpload(discard))
       }
       unpack('position', Float32Array, 3, 0)
       if (sizes[1]) unpack('uv', Float32Array, 2, 1)
@@ -125,7 +125,6 @@ export async function loadRoom(canvas) {
     }
   }
   populate()
-  canvas?.addEventListener('webglcontextrestored', populate)
   console.log('interior', vertices, tri, meshes.length)
-  return { room, count: vertices, tri, walls, support, patches }
+  return { room, count: vertices, tri, walls, support, patches, populate, images }
 }

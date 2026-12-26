@@ -55,9 +55,7 @@ async function init() {
   const gl = renderer.getContext(),
     info = gl.getExtension('WEBGL_debug_renderer_info')
   const software =
-    !full &&
-    !!info &&
-    /swiftshader|llvmpipe|software/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))
+    !full && !!info && /swiftshader|llvmpipe|software/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))
   document.body.prepend(canvas)
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(66, 1, 0.065, dorm ? 82 : 175)
@@ -69,26 +67,40 @@ async function init() {
   })
   async function loadScene() {
     T.DefaultLoadingManager.itemStart('room')
-    const model = dorm ? dorm.loadDorm() : await loadRoom(canvas)
+    const model = dorm ? dorm.loadDorm() : await loadRoom()
     scene.add(model.room)
     const yard = outside(scene, breeze, model.plan)
-    const lighting = light(renderer, scene, model, bake, textures)
+    const lighting = light(renderer, scene, model, bake)
     T.DefaultLoadingManager.itemEnd('room')
-    await lighting
-    return { model, yard }
+    const [sunlight] = await Promise.all([lighting, decodeImages(model)])
+    return { model, yard, sunlight }
+  }
+  function decodeImages({ images = new Map() }) {
+    return Promise.all(Array.from(images.values(), (image) => image.load()))
   }
   async function waitForGraphics() {
     if (!gl.isContextLost()) return
     retry('Graphics were interrupted. Wait for them to return or reload the page.')
-    await new Promise((resolve) =>
-      canvas.addEventListener('webglcontextrestored', resolve, { once: true }),
-    )
+    await new Promise((resolve) => canvas.addEventListener('webglcontextrestored', resolve, { once: true }))
     document.documentElement.classList.remove('unavailable')
   }
-  const [{ model, yard }] = await Promise.all([loadScene(), textures])
+  const [{ model, yard, sunlight }] = await Promise.all([loadScene(), textures])
   delete window.macAssets
+  async function upload() {
+    await decodeImages(model)
+    if (gl.isContextLost()) return
+    for (const image of model.images?.values() ?? []) image.upload(renderer)
+    sunlight()
+  }
+  // Losing the context discards geometry, textures and shadows.
+  async function rebuild() {
+    model.populate?.()
+    await upload()
+  }
   await waitForGraphics()
+  await upload()
   let ready = false,
+    rebuilding = false,
     pending = 0,
     last = 0,
     next = 0
@@ -175,7 +187,7 @@ async function init() {
     if (!photo) output?.present()
   }
   function capture() {
-    if (gl.isContextLost()) throw Error('The scene is unavailable.')
+    if (rebuilding || gl.isContextLost()) throw Error('The scene is unavailable.')
     const image = document.createElement('canvas')
     try {
       // Copy a fresh SDR frame before the browser discards the WebGL buffer.
@@ -199,7 +211,7 @@ async function init() {
     if (!test) cleanup = setTimeout(release, 1250)
   }
   function still() {
-    if (document.hidden || gl.isContextLost()) return
+    if (document.hidden || rebuilding || gl.isContextLost()) return
     draw(0)
     if (!last) idle()
   }
@@ -211,7 +223,7 @@ async function init() {
 
   function wake({ relocated = false } = {}) {
     resetExposure ||= relocated
-    if (ready && !pending && !document.hidden && !gl.isContextLost())
+    if (ready && !rebuilding && !pending && !document.hidden && !gl.isContextLost())
       pending = requestAnimationFrame(frame)
   }
   function pause() {
@@ -252,7 +264,13 @@ async function init() {
   canvas.addEventListener('webglcontextlost', pause)
   canvas.addEventListener('webglcontextrestored', () => {
     firstFrame = true
-    resume()
+    rebuilding = true
+    rebuild()
+      .then(() => {
+        rebuilding = false
+        resume()
+      })
+      .catch(fail)
   })
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) pause()
@@ -269,7 +287,8 @@ async function init() {
     wake()
   }
 }
-init().catch((error) => {
+function fail(error) {
   console.error(error)
   retry()
-})
+}
+init().catch(fail)

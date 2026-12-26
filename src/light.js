@@ -69,7 +69,7 @@ async function reflections({ plan, probeUrl }) {
 
 // The bake stores diffuse irradiance / pi. Direct sun and the view-dependent
 // specular lobe are evaluated independently from the current camera.
-export async function light(renderer, scene, model, bake, loaded) {
+export async function light(renderer, scene, model, bake) {
   const { room, plan } = model
   const shared = (scene.userData.shared = finishes())
   const cafe = plan
@@ -206,9 +206,6 @@ export async function light(renderer, scene, model, bake, loaded) {
     }
     renderer.setRenderTarget(null)
   }
-  await loaded
-  if (!renderer.getContext().isContextLost()) sunlight()
-  renderer.domElement.addEventListener('webglcontextrestored', sunlight)
   if (!bake) {
     const maps = await reflections(model)
     if (plan) {
@@ -218,6 +215,7 @@ export async function light(renderer, scene, model, bake, loaded) {
       for (const mesh of room.children)
         mesh.material.envMap = maps[mesh.material.userData.probe ?? mesh.userData.zone]
   }
+  return sunlight
 }
 
 export function shootProbe(renderer, scene, plan) {
