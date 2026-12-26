@@ -15,11 +15,11 @@ const STORE = 'mac-cafe.yearbooks'
 const ZOOMS = [1, 1.5, 2, 3, 4]
 const SLOW_SCAN_MS = 7000
 
-const titleOf = ({ year }) => (year < 2007 ? 'The Witness' : year < 2011 ? 'TAMS Yearbook' : 'The Replay')
+const titleOf = ({ year }) => `Class of ${year}`
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value))
-const named = (book, scan) => `${titleOf(book)} ${book.year}, scan ${scan}`
+const named = (book, scan) => `${titleOf(book)}, scan ${scan}`
 
 const searchable = (text) =>
   text
@@ -338,7 +338,7 @@ export function yearbooks({ show, copy, updateLink }) {
           onload: () => board.classList.remove('loading-cover'),
           onerror: () => {
             board.className = 'board unavailable'
-            board.textContent = titleOf(book)
+            board.textContent = 'Cover unavailable'
           },
           src: book.thumbnail,
         }),
@@ -352,13 +352,13 @@ export function yearbooks({ show, copy, updateLink }) {
         onclick: () => read(entry, entry.scan),
       },
       board,
-      el('strong', { textContent: `Class of ${year}` }),
+      el('strong', { textContent: titleOf(entry) }),
       el('small', {
         textContent: junior ? 'Junior pages only' : `${book.pages} scans`,
       }),
     )
     if (junior)
-      node.setAttribute('aria-label', `Class of ${year}, Junior pages only in the ${book.year} yearbook`)
+      node.setAttribute('aria-label', `${titleOf(entry)}, Junior pages only in the ${book.year} yearbook`)
     node.dataset.year = year
     return node
   }
@@ -431,7 +431,7 @@ export function yearbooks({ show, copy, updateLink }) {
   function read(entry, at) {
     clear()
     choice = entry
-    const { book, year, junior } = entry
+    const { book, junior } = entry
     frame.dataset.view = 'book'
     measured = false
     zoom = 1
@@ -439,9 +439,8 @@ export function yearbooks({ show, copy, updateLink }) {
     query.value = ''
     scrub.max = book.pages
     find('.attribution').textContent = book.attribution
-    find('h2').textContent = `${titleOf(book)} ${book.year}`
-    find('.subtitle').classList.toggle('junior', !!junior)
-    find('.subtitle').textContent = junior ? `Class of ${year} as juniors` : `Class of ${year}`
+    find('h2').textContent = titleOf(entry)
+    find('.subtitle').textContent = junior ? 'Junior pages only' : ''
     togglePanel(innerWidth >= 1280)
     go(at)
     desk.focus()

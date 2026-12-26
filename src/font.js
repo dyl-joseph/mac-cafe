@@ -1,11 +1,11 @@
 import './font.css'
 
 export function font(size, style = 'normal') {
-  return `${style} ${size}px "Instrument Sans", sans-serif`
+  const bold = Number(style) >= 600 || String(style).includes('bold')
+  return `${style} ${size}px "${bold ? 'Rethink Sans' : 'Instrument Sans'}", sans-serif`
 }
 
 export function loadFonts(italic) {
-  const faces = [document.fonts.load(font(16))]
-  if (italic) faces.push(document.fonts.load(font(16, 'italic')))
-  return Promise.all(faces)
+  const styles = italic ? ['normal', 'bold', 'italic', 'italic bold'] : ['normal', 'bold']
+  return Promise.all(styles.map((style) => document.fonts.load(font(16, style))))
 }

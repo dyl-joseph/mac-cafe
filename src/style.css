@@ -5,9 +5,13 @@
   -webkit-user-select: none;
 }
 :root {
+  --bold-font: 'Rethink Sans', 'Instrument Sans', sans-serif;
   --pad: clamp(20px, 3.1vw, 64px);
   color: #fff;
   font-family: 'Instrument Sans', sans-serif;
+}
+strong {
+  font-family: var(--bold-font);
 }
 body {
   background: #211f1b;
@@ -105,6 +109,7 @@ body:not(.dorm) #still {
   height: 41px;
   text-decoration: none;
   font-size: 14px;
+  font-family: var(--bold-font);
   font-weight: 600;
 }
 #destination svg {
@@ -185,6 +190,7 @@ h1 {
   text-transform: uppercase;
   letter-spacing: 2px;
   gap: 9px;
+  font-family: var(--bold-font);
   font-weight: bold;
 }
 .eyebrow svg {
@@ -397,6 +403,7 @@ body.clean #hud {
   gap: 8px;
   padding-inline: 16px;
   font-size: 14px;
+  font-family: var(--bold-font);
   font-weight: 600;
   white-space: nowrap;
   text-shadow: 0 1px 3px #0004;
