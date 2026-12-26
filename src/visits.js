@@ -47,6 +47,11 @@ export function visits({ controls, camera, canvas, targets, capture }) {
       notify('This spot is unavailable.')
       return false
     }
+    if (!notice.hidden) {
+      clearTimeout(hideNotice)
+      notice.hidden = true
+      remind()
+    }
     clearAim()
     if (view.seat) seatHint()
     return true
