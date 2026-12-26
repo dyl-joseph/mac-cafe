@@ -5,19 +5,47 @@ import { gzipSync } from 'node:zlib'
 import { defineConfig } from 'vite'
 import { devPort } from './tools/dev.mjs'
 
+// Offsets where the packed room moves on to another room's images or geometry.
+function roomBoundaries(room) {
+  const start = 4 + room.readUInt32LE()
+  const { textures, imageSizes, meshes } = JSON.parse(room.toString('utf8', 4, start))
+  const owners = imageSizes.map((_, image) =>
+    meshes.find(({ material }) => Object.values(material).some((id) => textures[id]?.name === image)),
+  )
+  const cuts = [start]
+  let offset = start,
+    zone = owners[0]?.zone
+  function add(next, size) {
+    if (next !== zone) cuts.push(offset)
+    zone = next
+    offset += size
+  }
+  for (const [image, size] of imageSizes.entries()) add(owners[image]?.zone, size)
+  cuts.push(offset)
+  for (const { zone, sizes } of meshes)
+    add(
+      zone,
+      sizes.reduce((sum, n) => sum + n),
+    )
+  return [...new Set([...cuts, room.length])]
+}
+
 function roomParts() {
   const room = readFileSync('public/room.bin')
   const files = new Map()
   const parts = []
-  // Stagger parallel downloads so smaller parts can finish and cache before a disconnect.
-  for (let offset = 0; offset < room.length; ) {
-    const end = offset + (offset === 0 ? 6_000_000 : 4_000_000)
-    const source = gzipSync(room.subarray(offset, end))
-    const hash = createHash('sha256').update(source).digest()
-    const fileName = 'assets/room-' + hash.toString('base64url') + '.dat'
-    files.set(fileName, source)
-    parts.push({ offset, url: '/' + fileName, integrity: 'sha256-' + hash.toString('base64') })
-    offset = end
+  let offset = 0
+  for (const cut of roomBoundaries(room)) {
+    // Smaller parts can finish and cache before a disconnect.
+    const count = Math.ceil((cut - offset) / 4_000_000)
+    const length = Math.ceil((cut - offset) / count)
+    for (; offset < cut; offset = Math.min(cut, offset + length)) {
+      const source = gzipSync(room.subarray(offset, Math.min(cut, offset + length)), { level: 9 })
+      const hash = createHash('sha256').update(source).digest()
+      const fileName = 'assets/room-' + hash.toString('base64url') + '.dat'
+      files.set(fileName, source)
+      parts.push({ offset, url: '/' + fileName, integrity: 'sha256-' + hash.toString('base64') })
+    }
   }
   const manifest = JSON.stringify({ size: room.length, parts })
   return {

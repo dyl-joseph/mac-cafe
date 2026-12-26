@@ -6,7 +6,7 @@ Start in Mac Café. Choose **Enter McConnell Hall** above the café name to go s
 
 This independent Three.js reconstruction combines [campus tours and event photos](#reference-photographs). The furniture placement, room dimensions, sunlight and view outside are estimates. The grounds remain provisional.
 
-[Run locally](#run-locally) · [Controls](#controls) · [Photos](#photos-and-seat-links) · [Yearbooks](#tams-yearbooks) · [Views of the room](#views-of-the-room) · [Rebuild lighting](#rebuilding-the-lighting)
+[Run locally](#run-locally) · [Controls](#controls) · [Photos](#photos) · [Yearbooks](#tams-yearbooks) · [Views of the room](#views-of-the-room) · [Rebuild lighting](#rebuilding-the-lighting)
 
 ## Run locally
 
@@ -39,7 +39,7 @@ See [dorm development](docs/Dorm-development.md) for the local preview, furnitur
 | `npm run build` | Builds the static files in `dist/`. Serve this directory at the site root and map `/yearbooks` to `/yearbooks.html`. |
 | `npm run portable` | Builds a self-contained `release/Mac-Cafe.html` with code, textures, fonts and lighting embedded. Open this file directly or copy it to another computer. |
 | `npm run portable -- --full` | Builds `release/Mac-Cafe-Full.html` for inspecting the original meshes and unscaled texture sources offline. |
-| `npm test` | Checks collisions, floor heights, footstep surfaces, baked file sizes and the yearbook index. |
+| `npm test` | Checks collisions, floor heights, baked file sizes and the yearbook index. |
 | [Build the indoor guide](#build-the-indoor-guide) | Packages the portable walkthrough with 30 linked 4K views in `release/McConnell-Interiors.zip`. |
 
 The development `src/index.html` needs Vite. Use the portable build to open the walkthrough from disk. Generated folders are ignored by Git. Pushing changes to this repository does not redeploy the separate ChatGPT Site.
@@ -73,17 +73,14 @@ Enable [Web Analytics](https://vercel.com/docs/analytics/quickstart) in the proj
 | C or the camera | Take a photo. Tap the print to caption, save or share it. |
 | B or the book | Choose a class and open a TAMS yearbook |
 | R | Return to the starting position |
-| M | Toggle synthesized ambience and footsteps |
-| Sliders beside the sound button | Choose Power saver, Balanced or High detail |
+| Sliders at the top right | Choose Power saver, Balanced or High detail |
 | H | Hide or show the camera overlay |
 | F | Toggle fullscreen if supported |
 | Touch | Steer with the left thumbstick, drag to look and tap the up arrow on the right to jump |
 
 The system’s reduced-motion setting turns off walking sway, leaf motion, the opening fade, shutter flash and page turns. Press Space near an object and steer over its top. The jump adjusts for nearby height and the camera ducks under low ceilings. You can land on seats, desk tops, props, the piano and the ice machine. Step off to drop back down. Reset cancels a jump. Walls and posts stay solid. The courtyard door opens as you approach. The equipment is decorative.
 
-## Photos and seat links
-
-Pick a couch, study chair, foyer bench or piano seat. Use **Share seat** to invite a friend to that seat facing the same way. They can look around or stand up and walk away. No sign-in is required.
+## Photos
 
 After 30 seconds of exploring, a hint points out the camera. The timer pauses while a dialog or another notice is visible. Press **C** or tap the camera anytime. The photo develops on screen and slips into the album beside the camera. Tap a print to add a caption and class year, revisit the spot or remove the photo.
 
@@ -116,7 +113,7 @@ Start with [page 48 of the 1993 yearbook](https://digital.library.unt.edu/ark:/6
 
 ## Display quality
 
-**High detail** is the first-run setting. Each mode keeps the same shapes and drawing resolution throughout a turn, jump and stop. The browser saves menu selections when local storage is available. On a laptop, [open directly in Power saver](https://mac-cafe.vercel.app/?quality=saver) to limit work from the first frame. The link leaves your saved choice intact.
+**High detail** is the first-run setting on computers that can draw it smoothly. Before the scene opens, it times its own first frames and picks a lighter mode if they run late. A saved or linked choice always wins. Each mode keeps the same shapes and drawing resolution throughout a turn, jump and stop. The browser saves menu selections when local storage is available. On a laptop, [open directly in Power saver](https://mac-cafe.vercel.app/?quality=saver) to limit work from the first frame. The link leaves your saved choice intact.
 
 | Mode | Pixel budget | Frame limit | Use it for |
 | --- | ---: | ---: | --- |
@@ -149,12 +146,13 @@ The browser console prints the vertex, triangle and material batch counts. Open 
 | --- | --- |
 | Scene setup, render loop, resolution and HDR output | `main.js`, `quality.js`, `display.js` |
 | Packed meshes, scene generators and textures | `room.js`, `interior.js`, `kit.js`, `textureSizes.js` |
-| Controls, player height, movement, collision and audio | `walk.js`, `floor.js`, `support.js`, `audio.js` |
+| Controls, player height, movement and collision | `walk.js`, `floor.js`, `support.js` |
 | Café walls, trim and ceiling | `hall.js`, `millwork.js`, `ceiling.js` |
 | Lobby, main stairwell, mail alcove and entrance | `lobby.js`, `mainStairs.js`, `lobbyMail.js`, `lobbyEntry.js`, `lobbyFixtures.js` |
 | Front desk and supplies | `lobbyDesk.js`, `lobbyPost.js` |
 | Smitty, games, seating and vending machines | `smitty.js`, `smittyGames.js`, `smittySeats.js`, `smittyMachines.js`, `drinks.js` |
 | Views through the windows | `outside.js`, `campus.js`, `facade.js`, `landscape.js` |
+| Sign that closes the hall | `closure.js` |
 | Aisle, entrance, AV room and dispenser | `aisle.js`, `booth.js`, `ice.js`, `fixtures.js` |
 | Seats, view links and yearbook table | `furniture.js`, `places.js`, `views.js`, `bookTable.js`, `visits.js` |
 | Photo storage, prints and yearbook reader | `film.js`, `prints.js`, `album.js`, `editions.js`, `yearbookPages.js`, `yearbookReader.js`, `shelf.js`, `links.js` |
@@ -198,7 +196,9 @@ npm run test:power
 npm run capture -- -2.64,1.56,-5.11,-4.60,2.85,-10.12 7.4,1.49,6.18,10.4,1.33,10.95
 ```
 
-The path test traces rays down to the rendered floor, compares them to the player’s height and footstep material, and checks access to the main destinations. It also checks that light panels clear the walls and that the packed and editable rooms agree on support heights and contact shadows. The browser suite tests jumping, landing, key repeat, focus, touch, sound, movement, pointer lock and reset. The capture command saves the opening view and both supplied poses in `research/`.
+The path test traces rays down to the rendered floor, compares them to the player’s height, and checks access to the main destinations. It also checks that light panels clear the walls and that the packed and editable rooms agree on support heights and contact shadows. The browser suite tests jumping, landing, key repeat, focus, touch, movement, pointer lock and reset. The capture command saves the opening view and both supplied poses in `research/`.
+
+The walkthrough opens all five public zones. To temporarily close the hall, list only `'cafe'` in `openZones` in `src/floor.js`. In that configuration, `npm run test:hall` checks the doorway sign and verifies that walking, jumping, touch and saved links keep visitors in the café.
 
 The hall check walks through the café door, mail alcove, foyer, vestibule and Smitty. It opens standing and seated views, checks touch controls, rejects links into closed areas and compares reception brightness before and after a visit to the vestibule. It samples the café ceiling for mottling, compares the restroom doors with the plaster beside them, and checks the door glass and Smitty shades for glare. Set `UHD=1` on hardware WebGL to require 3840 × 2160 draws while walking. Set `SHOTS=research/hall` to save images. Set `OFFLINE=1` to test the portable file or `OFFLINE=1 FULL=1` for the full edition.
 

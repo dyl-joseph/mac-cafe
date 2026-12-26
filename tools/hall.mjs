@@ -3,9 +3,13 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { PNG } from 'pngjs'
 import { launchBrowser, measurePhoto } from './browser.mjs'
 import { devUrl } from './dev.mjs'
-import { floorHeight } from '../src/floor.js'
+import { floorHeight, openZones } from '../src/floor.js'
 import { viewLink } from '../src/views.js'
 
+if (!openZones.includes('lobby')) {
+  console.log('The hall is closed. Run tools/closed.mjs instead.')
+  process.exit()
+}
 const browser = await launchBrowser(['--enable-unsafe-swiftshader'], { graphics: true })
 const offline = process.env.OFFLINE
 const file = process.env.FULL ? 'Mac-Cafe-Full.html' : 'Mac-Cafe.html'
@@ -47,8 +51,8 @@ async function room(mobile) {
       }
     })
   if (offline) await page.context().setOffline(true)
-  await page.goto(base + (mobile ? '#hall' : reception), { timeout: 120000 })
-  await page.waitForFunction(() => window.ready, null, { timeout: 120000 })
+  await page.goto(base + '?quality=fine' + (mobile ? '#hall' : reception), { timeout: 120000 })
+  await page.waitForFunction(() => window.loaded, null, { timeout: 120000 })
   await page.waitForFunction(() => getComputedStyle(document.querySelector('#still')).opacity === '0')
   assert.equal(await page.locator('#quality').inputValue(), 'fine')
   assert.equal(await page.locator(location).textContent(), 'Lobby')

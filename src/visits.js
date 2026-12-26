@@ -1,4 +1,4 @@
-import { copy, readBook, shareUrl } from './links.js'
+import { copy, readBook } from './links.js'
 import { album } from './album.js'
 import { yearbooks } from './yearbookReader.js'
 import { readView } from './views.js'
@@ -53,15 +53,14 @@ export function visits({ controls, camera, canvas, targets, capture }) {
   }
   const photos = album({ show, copy, visit, capture })
   const open = yearbooks({ show, copy })
-  const lobby = '#view=1,9.15,25.4,0,-0.588,-0.037'
-  $('enterHall').onclick = () => visit(lobby)
+  $('enterHall').onclick = () => visit('#hall')
   function follow() {
-    const hash = location.hash === '#hall' ? lobby : location.hash
+    const hash = location.hash
     if (!hash) return
     const book = readBook(hash)
     if (book) {
       open(book.year, book.scan)
-    } else if (hash.startsWith('#view=')) {
+    } else if (hash === '#hall' || hash.startsWith('#view=')) {
       modal()?.close()
       visit(hash)
     }
@@ -95,11 +94,14 @@ export function visits({ controls, camera, canvas, targets, capture }) {
   })
   canvas.addEventListener('pointerleave', clearAim)
   canvas.addEventListener('pointerdown', clearAim)
-  document.addEventListener('pointerlockchange', () => {
+  function lockChanged() {
     document.body.classList.toggle('locked', locked())
     if (locked()) aim()
     else clearAim()
-  })
+  }
+  document.addEventListener('pointerlockchange', lockChanged)
+  // A click on the loading picture can lock the pointer before this listens.
+  lockChanged()
   function interact(e) {
     if (modal()) return false
     const choice = target(e)
@@ -156,20 +158,6 @@ export function visits({ controls, camera, canvas, targets, capture }) {
   $('album').onclick = () => photos.open()
   $('books').onclick = () => open()
   $('stand').onclick = () => controls.stand()
-  $('seatLink').onclick = async () => {
-    const where = controls.view()
-    const url = shareUrl(where)
-    if (!url) return notify('Open the web version to share a seat link.')
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: 'My seat in McConnell Hall', url })
-        return
-      } catch (error) {
-        if (error.name === 'AbortError') return
-      }
-    }
-    notify((await copy(where)) ? 'Seat link copied' : 'Could not copy a seat link.')
-  }
   window.addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || modal() || e.target === $('quality')) return
     if (e.code === 'KeyC') take()

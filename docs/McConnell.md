@@ -44,7 +44,7 @@ Enter [Smitty](https://mac-cafe.vercel.app/#view=1,6.1,30.75,0,1.65,-0.081). Wal
 | --- | --- |
 | ![Pool table, saucer chair and sectionals in the game lounge](McConnell/smitty.jpg) | ![Can rims, labels and tabs behind the curved selectors](McConnell/drinks.jpg) |
 
-Use **WASD** or the touch pad to move. Choose a seat to sit down. **Space** stands up or jumps. Press **C** to take a photo, **H** to hide the controls or **R** to return to the café. High detail is the first-run setting. See the [controls and display options](../README.md#controls).
+Use **WASD** or the touch pad to move. Choose a seat to sit down. **Space** stands up or jumps. Press **C** to take a photo, **H** to hide the controls or **R** to return to the café. The walkthrough starts in High detail and can choose a lighter mode on slower devices. See the [controls and display options](../README.md#controls).
 
 ## Photographs, footage and estimates
 

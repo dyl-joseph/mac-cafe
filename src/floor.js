@@ -93,13 +93,6 @@ export function floorHeight(x, z) {
   return 0
 }
 
-export function isCarpet(x, z) {
-  if (inSmitty(x, z)) return true
-  if (onRamp(x, z)) return x <= ramp.high
-  if (distanceUpStairs(x, z) >= lobbySteps.count * lobbySteps.tread) return true
-  return x >= cafe.left && x < aisleX && z >= cafe.back && z < tread.front
-}
-
 export const lobbyBays = [
   [7.5, 10.8, 10.98, 22.7],
   [mailBay.left, mailBay.right, mailBay.back, mailBay.front],
@@ -120,6 +113,13 @@ export function zoneAt(x, z) {
   for (const [left, right, back, front] of lobbyBays) {
     if (x >= left && x <= right && z >= back && z <= front) return 'lobby'
   }
+}
+
+// Listing only the café puts the closure sign back in the doorway.
+export const openZones = ['cafe', 'lobby', 'smitty', 'front', 'park']
+
+export function isOpen(x, z) {
+  return openZones.includes(zoneAt(x, z))
 }
 
 export function locationName(x, z) {

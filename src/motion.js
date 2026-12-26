@@ -1,9 +1,39 @@
 import * as T from 'three'
 import { Reflector } from 'three/addons/objects/Reflector.js'
-import { aisleX, stage, zoneAt, mailBay, gardenHinge, entrance, cafe, smittyBounds, screen } from './floor.js'
+import { sightlines } from './sight.js'
+import {
+  aisleX,
+  stage,
+  zoneAt,
+  mailBay,
+  gardenHinge,
+  entrance,
+  cafe,
+  smittyBounds,
+  screen as display,
+  landingHeight,
+} from './floor.js'
 
 const wallBaseDepth = 0.85
 const reflectionLayer = 5
+// Reflections render slightly beyond the screen for rough floors to sample.
+const mirrorZoom = 0.86
+// Rough floors blur and bend what they reflect.
+const mirrorReach = 0.12
+const grow = ({ left, right, bottom, top }, by) => ({
+  left: left - by,
+  right: right + by,
+  bottom: bottom - by,
+  top: top + by,
+})
+const zones = ['cafe', 'lobby', 'smitty', 'front', 'park']
+
+// The mail alcove hides its garden door from the rest of the lobby.
+function areaAt({ x, z }) {
+  const zone = zoneAt(x, z)
+  const alcove = x < mailBay.right && z >= mailBay.back && z <= mailBay.shelfWall
+  return zone === 'lobby' && alcove ? 'mail' : zone
+}
 
 function sealWallBases(scene, walls) {
   const bases = walls.filter(
@@ -26,7 +56,7 @@ function sealWallBases(scene, walls) {
 }
 
 function mirrorGlass(scene, surface) {
-  const geometry = surface?.geometry ?? new T.PlaneGeometry(screen.width, screen.height)
+  const geometry = surface?.geometry ?? new T.PlaneGeometry(display.width, display.height)
   const glass = new Reflector(geometry, {
     color: surface ? 0xb1b7b5 : 0x656b72,
     textureWidth: 1024,
@@ -40,7 +70,7 @@ function mirrorGlass(scene, surface) {
     glass.translateZ(0.003)
   } else {
     glass.rotation.y = Math.PI / 2
-    glass.position.set(screen.x + 0.001, screen.y, screen.z)
+    glass.position.set(display.x + 0.001, display.y, display.z)
   }
   glass.updateMatrixWorld()
   scene.add(glass)
@@ -79,7 +109,7 @@ export function movingDoors(room, normal) {
   }
 }
 
-export function reflections(scene, { room, walls, plan, mirror: surface }, yard, renderer) {
+export function reflections(scene, { room, walls, plan, loaded, mirror: surface }, yard, renderer) {
   const glass = mirrorGlass(scene, surface)
   if (!plan) sealWallBases(scene, walls)
   const swing = !plan && movingDoors(room, scene.userData.shared.doorNormal.value)
@@ -93,54 +123,75 @@ export function reflections(scene, { room, walls, plan, mirror: surface }, yard,
   }
   const frustum = new T.Frustum()
   const projection = new T.Matrix4()
-  const opening = (x0, z0, x1, z1) => new T.Box3(new T.Vector3(x0, -0.1, z0), new T.Vector3(x1, 3.2, z1))
+  // Openings extend below ground to cover their reflections in the floor.
+  const opening = (x0, z0, x1, z1) => new T.Box3(new T.Vector3(x0, -3.2, z0), new T.Vector3(x1, 3.2, z1))
   const windows = plan
     ? new T.Box3(
         new T.Vector3((plan.width - plan.window) / 2, plan.sill, plan.windowZ - plan.reveal),
         new T.Vector3((plan.width + plan.window) / 2, plan.head, plan.windowZ),
       )
     : opening(-6.5, -10.3, -6, 10.3)
-  const doors = opening(7.5, 10.7, 10.85, 11.3)
-  const gardenDoor = opening(mailBay.left - 1.4, mailBay.door - 0.75, mailBay.left + 0.2, mailBay.door + 0.75)
-  const foyer = opening(7.8, 34, 10.6, 35.2)
-  const arcade = opening(-3.6, 34, 6.3, 35)
-  const gameDoor = opening(7.1, 26.3, 7.95, 34.65)
-  const hallFloor = opening(-6.4, 11, 21.1, 34.6)
-  const reflectedOpening = (box) =>
-    opening(2 * glass.position.x - box.max.x, box.min.z, 2 * glass.position.x - box.min.x, box.max.z)
+  const openings = [
+    { zones: ['cafe', 'park'], box: windows },
+    { zones: ['cafe', 'lobby'], box: opening(7.5, 10.7, 10.85, 11.3) },
+    { zones: ['lobby', 'front'], box: opening(7.8, 34, 10.6, 35.2) },
+    {
+      zones: ['lobby', 'mail'],
+      box: opening(7.4, mailBay.back - 0.05, 7.6, mailBay.front + 0.07),
+    },
+    {
+      zones: ['mail', 'park'],
+      box: opening(mailBay.left - 1.4, mailBay.door - 0.75, mailBay.left + 0.2, mailBay.door + 0.75),
+    },
+    {
+      zones: ['lobby', 'smitty'],
+      box: opening(7.1, 26.3, 7.95, 34.65),
+      gap: opening(7.1, 29.8, 7.95, 31.7),
+    },
+    { zones: ['smitty', 'front'], box: opening(-3.6, 34, 6.3, 35) },
+  ]
+  const sight = sightlines(openings)
   const glassBounds = new T.Box3().setFromObject(glass)
-  const reflectedDoors = reflectedOpening(doors)
-  const reflectedFoyer = reflectedOpening(foyer)
-  const visible = {}
-  function select(position, warm = false) {
-    const { x, z } = position
-    const zone = zoneAt(x, z)
-    const street = zone === 'front'
-    const outdoors = zone === 'park'
-    const cafe = zone === 'cafe'
-    const games = zone === 'smitty'
-    const lobby = zone === 'lobby'
-    warm ||= !zone
-    const sees = (box) => frustum.intersectsBox(box)
-    visible.lobby =
-      warm ||
-      lobby ||
-      (cafe && sees(doors)) ||
-      (outdoors && sees(gardenDoor)) ||
-      (street && sees(foyer)) ||
-      (games && sees(gameDoor))
-    visible.cafe = warm || cafe || (outdoors && sees(windows)) || (visible.lobby && sees(doors))
-    visible.smitty = warm || games || (street && sees(arcade)) || (visible.lobby && sees(gameDoor))
-    visible.front = warm || street || (visible.smitty && sees(arcade)) || (visible.lobby && sees(foyer))
-    visible.park =
-      warm || (!street && outdoors) || (visible.cafe && sees(windows)) || (visible.lobby && sees(gardenDoor))
-    if (visible.lobby && glass.visible) {
-      visible.cafe ||= sees(reflectedDoors)
-      visible.front ||= sees(reflectedFoyer)
+  // The kiosk glass shows the building mirrored across its own plane.
+  const mirrorX = 2 * glass.position.x
+  const flip = ({ min, max }) => opening(mirrorX - max.x, min.z, mirrorX - min.x, max.z)
+  const reflectedSight = sightlines(
+    openings.map(({ zones, box, gap }) => ({
+      zones,
+      box: flip(box),
+      gap: gap && flip(gap),
+    })),
+  )
+  function show(rooms) {
+    const visible = {}
+    for (const zone of zones) {
+      const seen = rooms.has(zone) || (zone === 'lobby' && rooms.has('mail'))
+      visible[zone] = seen && (!loaded || loaded.has(zone))
     }
     for (const mesh of room.children) mesh.visible = visible[mesh.userData.zone]
     yard.garden.visible = visible.park
     yard.street.visible = visible.front
+  }
+  const screen = grow({ left: -1, right: 1, bottom: -1, top: 1 }, 1 / mirrorZoom - 1)
+  const everywhere = new Map(zones.map((zone) => [zone, screen]))
+  let visible, reflectedRooms
+  function look(camera) {
+    const zone = areaAt(camera.position)
+    sight.aim(camera)
+    visible = sight.trace(zone ? [[zone, screen]] : everywhere)
+    const pane = visible.has('lobby') && sight.clip(glassBounds, visible.get('lobby'))
+    glass.visible &&= !!pane
+    if (!glass.visible) return
+    reflectedSight.aim(camera)
+    reflectedRooms = reflectedSight.trace([['lobby', pane]])
+  }
+  if (!plan) {
+    const reflect = glass.onBeforeRender
+    glass.onBeforeRender = function (...args) {
+      show(reflectedRooms)
+      reflect.apply(this, args)
+      show(visible)
+    }
   }
   const mirror = new T.PerspectiveCamera()
   const clip = new T.Plane()
@@ -150,16 +201,33 @@ export function reflections(scene, { room, walls, plan, mirror: surface }, yard,
   const floor = plan
     ? new T.Box3(new T.Vector3(0, 0, plan.windowZ), new T.Vector3(plan.width, 0, plan.entryDepth))
     : new T.Box3(new T.Vector3(aisleX, 0, -11), new T.Vector3(11, 0, 11))
-  const surfaces = [{ height: 0, image: reflected, matrix: mirrorProjection, bounds: floor }]
+  const hallFloor = new T.Box3(new T.Vector3(-6.4, 0, 11), new T.Vector3(21.1, landingHeight, 34.6))
+  const surfaces = [
+    {
+      height: 0,
+      image: reflected,
+      matrix: mirrorProjection,
+      floors: [
+        ['cafe', floor],
+        ['lobby', hallFloor],
+        ['mail', hallFloor],
+      ],
+    },
+  ]
   if (!plan)
     surfaces.push({
       height: stage.height,
       image: stageImage,
       matrix: stageProjection,
-      bounds: new T.Box3(
-        new T.Vector3(-6.1, stage.height, stage.front),
-        new T.Vector3(stage.end, stage.height, 11),
-      ),
+      floors: [
+        [
+          'cafe',
+          new T.Box3(
+            new T.Vector3(-6.1, stage.height, stage.front),
+            new T.Vector3(stage.end, stage.height, 11),
+          ),
+        ],
+      ],
     })
   const packed = renderer.extensions.has('EXT_color_buffer_float')
   for (const surface of surfaces) {
@@ -177,26 +245,35 @@ export function reflections(scene, { room, walls, plan, mirror: surface }, yard,
     projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     frustum.setFromProjectionMatrix(projection)
     const direct = plan && frustum.intersectsBox(windows)
-    glass.visible = !saver && (!!plan || (camera.position.x > screen.x && frustum.intersectsBox(glassBounds)))
+    glass.visible =
+      !saver && (!!plan || (camera.position.x > display.x && frustum.intersectsBox(glassBounds)))
     if (!plan) {
       swing(camera.position)
-      select(camera.position)
-      glass.visible &&= visible.lobby
+      look(camera)
     }
     for (const surface of surfaces) {
       surface.image.value = null
-      surface.visible =
-        !saver &&
-        (((plan || visible.cafe) && frustum.intersectsBox(surface.bounds)) ||
-          (surface.height === 0 && visible.lobby && frustum.intersectsBox(hallFloor)))
+      surface.visible = !saver
+      if (plan) surface.visible &&= frustum.intersectsBox(floor)
+      else if (!saver) {
+        // A reflection only needs the rooms seen from the visible part of its floor.
+        const starts = []
+        for (const [zone, box] of surface.floors) {
+          const area = visible.has(zone) && sight.clip(box, visible.get(zone))
+          if (area) starts.push([zone, grow(area, mirrorReach)])
+        }
+        surface.visible = starts.length > 0
+        surface.rooms = sight.trace(starts)
+      }
     }
     if (!plan) yard.dome.visible = false
-    for (const { height, visible, target, matrix } of surfaces) {
+    for (const { height, visible, rooms, target, matrix } of surfaces) {
       if (!visible) continue
+      if (!plan) show(rooms)
       mirror.copy(camera)
       mirror.layers.set(0)
       mirror.layers.enable(reflectionLayer)
-      mirror.zoom = 0.86
+      mirror.zoom = mirrorZoom
       mirror.updateProjectionMatrix()
       mirror.position.y = 2 * height - camera.position.y
       mirror.quaternion.x *= -1
@@ -220,11 +297,16 @@ export function reflections(scene, { room, walls, plan, mirror: surface }, yard,
     if (plan) yard.visible = direct
     else yard.dome.visible = true
     for (const { visible, image, target } of surfaces) if (visible) image.value = target.texture
-    if (!plan && warm) select(camera.position, true)
+    if (!plan) show(warm ? everywhere : visible)
   }
 
   return {
     prepare,
+    rooms(camera) {
+      camera.updateMatrixWorld()
+      look(camera)
+      return zones.filter((zone) => visible.has(zone) || (zone === 'lobby' && visible.has('mail')))
+    },
     release() {
       glass.getRenderTarget().dispose()
       for (const { target } of surfaces) target.dispose()

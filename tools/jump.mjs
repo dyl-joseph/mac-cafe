@@ -32,17 +32,10 @@ try {
     const controls = walk(camera, canvas, [[-0.5, -2, -0.3, 2]], () => {
       drawing = true
     })
-    const play = AudioBufferSourceNode.prototype.start
-    let steps = 0
-    AudioBufferSourceNode.prototype.start = function (...args) {
-      window.soundContext = this.context
-      if (!this.loop && this.buffer.duration < 1) steps++
-      return play.apply(this, args)
-    }
     window.draw = (frames) => {
       for (let i = 0; drawing && i < frames; i++) drawing = controls.update(1 / 60)
       const { x, y, z } = camera.position
-      return { x, y, z, steps, drawing }
+      return { x, y, z, drawing }
     }
   })
   const draw = (frames = 1) => page.evaluate((n) => window.draw(n), frames)
@@ -66,15 +59,13 @@ try {
   await keys('up', 'Shift', 's')
   await keyboard.press('r')
   await draw(2)
-  const audio = page.locator('#audio')
+  const button = page.locator('#reset')
   assert.equal(await page.getByRole('link', { name: 'Room 190' }).count(), 0)
   await keyboard.press('Tab')
-  assert(await audio.evaluate((button) => document.activeElement === button))
+  assert(await button.evaluate((el) => document.activeElement === el))
   await keyboard.press('Space')
-  assert.equal(await audio.getAttribute('aria-pressed'), 'true')
-  assert.equal((await draw(6)).y, start.y)
-  await audio.click()
-  assert.equal(await audio.getAttribute('aria-pressed'), 'false')
+  assert.equal((await draw(6)).y, start.y, 'Space presses a focused button without jumping')
+  await button.click()
 
   await keyboard.down('Space')
   assert((await draw(12)).y > start.y + 0.2)
@@ -85,9 +76,6 @@ try {
   await keyboard.down('Space')
   assert.equal((await draw()).drawing, false, 'holding Space stays grounded')
   await keyboard.up('Space')
-  assert.equal(await audio.getAttribute('aria-pressed'), 'false', 'Space jumps after clicking sound')
-  await audio.click()
-  await page.waitForFunction(() => window.soundContext?.state === 'running')
   await keyboard.press('Space')
   await draw(6)
   await keyboard.press('r')
@@ -97,14 +85,11 @@ try {
   await keys('down', 'Shift', 's', 'a')
   const approach = await draw(72)
   assert.equal(floorHeight(approach.x, approach.z), 0)
-  assert(approach.steps > 1)
   await keyboard.press('Space')
   const crossing = await draw(24)
   assert(floorHeight(crossing.x, crossing.z) > 0 && crossing.y > start.y + 0.2)
-  assert.equal(crossing.steps, approach.steps, 'no footsteps in flight')
   const stage = await draw(34)
   assert.equal(stage.y, start.y + floorHeight(stage.x, stage.z))
-  assert.equal(stage.steps, approach.steps + 1, 'one landing sound')
   await keys('up', 's', 'a')
   await draw(60)
   await keys('down', 'w', 'd')
@@ -118,7 +103,7 @@ try {
   await keys('up', 'w', 'Shift')
   await keyboard.press('r')
   await draw()
-  await audio.focus()
+  await button.focus()
   await keys('down', 'Shift', 's', 'a')
   await draw(28)
   await keyboard.press('Space')
@@ -146,10 +131,10 @@ try {
   assert.equal((await draw(10)).y, start.y, 'holding Enter on Jump cannot launch again')
   await keyboard.up('Enter')
   const pad = await page.locator('#pad').boundingBox()
-  const button = await jump.boundingBox()
+  const box = await jump.boundingBox()
   const session = await page.context().newCDPSession(page)
   const touch = (type, ...touchPoints) => session.send('Input.dispatchTouchEvent', { type, touchPoints })
-  const tap = { id: 2, x: button.x + button.width / 2, y: button.y + button.height / 2 }
+  const tap = { id: 2, x: box.x + box.width / 2, y: box.y + box.height / 2 }
   async function touchJump(direction, approachFrames, from, to) {
     const steer = {
       id: 1,
@@ -173,7 +158,7 @@ try {
   await draw(60)
   await touchJump(-1, 25, stage.y, start.y)
   console.log(
-    'Standing, sprinting, collision, audio, focus, reset and two-finger jumps up and down the stage passed',
+    'Standing, sprinting, collision, focus, reset and two-finger jumps up and down the stage passed',
   )
   const packed = readFileSync(new URL('../public/room.bin', import.meta.url))
   const { walls, support } = JSON.parse(packed.toString('utf8', 4, 4 + packed.readUInt32LE(0)))

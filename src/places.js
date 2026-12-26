@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { picnicSites } from './planting.js'
 import { bookTable, desks, hallSeats, loungeLayout } from './furniture.js'
-import { floorHeight } from './floor.js'
+import { floorHeight, isOpen } from './floor.js'
 
 const half = Math.PI / 2
 
@@ -23,6 +23,7 @@ export function places(walls) {
     yaw,
     { height = 0.45, width = 0.74, depth = 0.78, back = 0.21, question = 'Who sat next to you?' } = {},
   ) {
+    if (!isOpen(x, z)) return
     const base = floorHeight(x, z)
     const value = { id, x, z, yaw, eye: base + height + 0.735, question }
     seats.set(id, value)

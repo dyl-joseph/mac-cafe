@@ -8,6 +8,7 @@ export function viewLink({ x, z, feet, seat }, yaw, pitch) {
 }
 
 export function readView(hash, seats) {
+  if (hash === '#hall') return { x: 9.15, z: 25.4, feet: 0, yaw: -0.588, pitch: -0.037 }
   if (!hash.startsWith('#view=1,') || hash.length > 100) return
   const parts = hash.slice(8).split(',')
   if (parts.length !== 3 && parts.length !== 5) return

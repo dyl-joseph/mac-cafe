@@ -1,8 +1,7 @@
 import * as T from 'three'
 import { exitSeat } from './places.js'
 import { viewLink } from './views.js'
-import { audio } from './audio.js'
-import { bounds, floorHeight, isCarpet, locationName, maxStepDown, zoneAt } from './floor.js'
+import { bounds, floorHeight, isOpen, locationName, maxStepDown, openZones } from './floor.js'
 import { ceilingHeight, minHeight, terrain } from './support.js'
 
 const clamp = T.MathUtils.clamp,
@@ -117,9 +116,8 @@ export function travel(state, walls, dx, dz, field, headY) {
 }
 
 export function walk(camera, canvas, walls, wake = () => {}, support, navigation = {}) {
-  const { start = spawn, ceiling = ceilingHeight, carpet = isCarpet, interact } = navigation
+  const { start = spawn, ceiling = ceilingHeight, interact } = navigation
   const field = support && terrain(support)
-  const step = audio($('audio'))
   const pressed = new Set(),
     state = { x: 0, z: 0 }
   let yaw,
@@ -149,7 +147,7 @@ export function walk(camera, canvas, walls, wake = () => {}, support, navigation
     if (navigation.start) return
     const name = locationName(state.x, state.z)
     if (heading.textContent !== name) heading.textContent = name
-    const hideEntry = name !== 'Mac Café' || !!state.seat
+    const hideEntry = name !== 'Mac Café' || !!state.seat || !openZones.includes('lobby')
     if (enterHall.hidden !== hideEntry) enterHall.hidden = hideEntry
   }
   function setMoving(moving) {
@@ -193,7 +191,7 @@ export function walk(camera, canvas, walls, wake = () => {}, support, navigation
       x > bounds.right ||
       z < bounds.back ||
       z > bounds.front ||
-      !zoneAt(x, z) ||
+      !isOpen(x, z) ||
       feet + 0.00001 < floorHeight(x, z) ||
       feet > ceiling - minHeight
     )
@@ -388,7 +386,6 @@ export function walk(camera, canvas, walls, wake = () => {}, support, navigation
     }
     if (k === 'KeyR') reset()
     if (k === 'KeyH') hideOverlay()
-    if (k === 'KeyM') $('audio').click()
     if (k === 'KeyF') fullscreen()
     if (k === 'Escape') {
       hideOverlay(false)
@@ -471,15 +468,12 @@ export function walk(camera, canvas, walls, wake = () => {}, support, navigation
         const dist = Math.hypot(state.x - x, state.z - z)
         const ground = surface?.ground ?? floorHeight(state.x, state.z)
         roof = surface?.roof ?? ceiling
-        let footfall = false
         const stepDown = state.feet === floorHeight(x, z) ? maxStepDown : 0.06
         if (state.vy === null && state.feet - ground > stepDown) state.vy = 0
         if (state.vy === null) {
           offset += state.feet - ground
           state.feet = ground
-          const prior = stride
           stride += (dist * Math.PI) / (running ? 0.91 : 0.82)
-          footfall = Math.floor(prior / Math.PI) !== Math.floor(stride / Math.PI)
         } else {
           const next = state.feet + (state.vy - 0.5 * gravity * d) * d
           state.vy -= gravity * d
@@ -491,14 +485,12 @@ export function walk(camera, canvas, walls, wake = () => {}, support, navigation
             state.feet = ground
             state.vy = null
             stride = 0
-            footfall = true
           } else state.feet = next
         }
         const target = crouch()
         offset = damp(offset, target, 15, d)
         if (Math.abs(offset - target) < 0.00001) offset = target
         dirty = offset !== target
-        if (footfall) step(ground > floorHeight(state.x, state.z) || !carpet(state.x, state.z), !!running)
         sway = damp(sway, state.vy === null ? dist / d / 2.05 : 0, 11, d)
         const targetLean = clamp((tyaw - yaw) * 0.11 - lateral * 0.019, -0.055, 0.055)
         lean = damp(lean, targetLean, 9, d)

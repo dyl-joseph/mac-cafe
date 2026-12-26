@@ -6,12 +6,9 @@ import { printed, grain, sequence } from './stationery.js'
 import { plan } from './plan.js'
 import { build, surfaceGrid, tuples } from './props.js'
 
-const { PI, abs, cos, floor, max, min, sin, sqrt } = Math
+const { PI, cos, floor, max, min, sin, sqrt } = Math
 
 const rug = { x: 1.96, z: -1.055, width: 1.23, depth: 1.77 }
-export function onRug(x, z) {
-  return abs(x - rug.x) < rug.width / 2 && abs(z - rug.z) < rug.depth / 2
-}
 
 function flatweave() {
   const map = canvas(512, 512, (ctx, w, h) => {
@@ -262,8 +259,8 @@ function wallPrint(parent) {
   const profile = tuples(
     2,
     [
-      0, 0.001, 0, 0.0185, 0.0015, 0.021, 0.0085, 0.0215, 0.014, 0.0185, 0.0165, 0.0175, 0.018, 0.0155,
-      0.018, 0.009,
+      0, 0.001, 0, 0.0185, 0.0015, 0.021, 0.0085, 0.0215, 0.014, 0.0185, 0.0165, 0.0175, 0.018, 0.0155, 0.018,
+      0.009,
     ],
   )
   for (let side = 0; side < 4; side++) {
