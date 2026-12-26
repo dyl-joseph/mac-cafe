@@ -2,8 +2,8 @@ import fs from 'node:fs'
 import assert from 'node:assert/strict'
 const output = process.env.SHOTS || 'research'
 fs.mkdirSync(output, { recursive: true })
-import { launchBrowser } from './browser.mjs'
-const browser = await launchBrowser(['--enable-unsafe-swiftshader'])
+import { launchBrowser, openScene } from './browser.mjs'
+const browser = await launchBrowser(['--enable-unsafe-swiftshader'], { graphics: true })
 const page = await browser.newPage({ viewport: { width: 1120, height: 700 } })
 const start = Date.now()
 const ts = () => Date.now() - start
@@ -26,9 +26,8 @@ try {
     page.on('request', (request) => {
       if (/^https?:/.test(request.url())) errors.push('Unexpected network request ' + request.url())
     })
-    await page.goto(new URL('../release/Mac-Cafe.html', import.meta.url).href, { timeout: 90000 })
-  } else await page.goto(process.env.URL || 'http://localhost:5174/', { timeout: 90000 })
-  await page.waitForFunction(() => window.ready, true, { timeout: 90000 })
+    await openScene(page, new URL('../release/Mac-Cafe.html', import.meta.url).href)
+  } else await openScene(page, process.env.URL || 'http://localhost:5174/')
   console.log(ts(), 'ready')
   await page.waitForTimeout(700)
   assert.doesNotMatch(await page.locator('body').innerText(), /\bREC\b/)
@@ -70,15 +69,17 @@ try {
   await page.waitForTimeout(1800)
   await shot('turn')
   await page.keyboard.press('r')
-  await page.waitForTimeout(2200)
+  await page.evaluate(() => new Promise(requestAnimationFrame))
   await shot('reset')
-  await page.mouse.click(500, 400)
-  await page.waitForTimeout(300)
-  console.log('pointerlock', await page.evaluate(() => !!document.pointerLockElement))
+  await page.mouse.click(500, 125)
+  await page.waitForFunction(() => document.pointerLockElement === document.querySelector('body > canvas'))
   await page.keyboard.press('Escape')
   await page.evaluate(() => document.exitPointerLock())
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.waitForTimeout(1900)
+  await page.waitForFunction(() => {
+    const canvas = document.querySelector('canvas')
+    return canvas.height > canvas.width && getComputedStyle(document.querySelector('nav')).opacity === '1'
+  })
   await shot('mobile')
   await page.getByRole('button', { name: 'Jump' }).click()
   await page.waitForFunction(() => document.body.classList.contains('moving'))
@@ -89,8 +90,7 @@ try {
     isMobile: true,
   })
   if (process.env.OFFLINE) await touch.context().setOffline(true)
-  await touch.goto(page.url())
-  await touch.waitForFunction(() => window.ready, null, { timeout: 90000 })
+  await openScene(touch, page.url(), { navigationTimeout: 30000 })
   for (const [width, height] of [
     [820, 1180],
     [1180, 820],
