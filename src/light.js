@@ -147,7 +147,7 @@ export async function light(renderer, scene, model, bake) {
   scene.userData.sun = sun
   if (!bake) {
     const file = plan ? '/room190-probe.bin' : '/probe.bin'
-    const rev = plan ? '8' : 'yearbooks-1'
+    const rev = plan ? '8' : 'gallery-paint-1'
     const res = await fetch(window.macAssets?.[file] || file + '?rev=' + rev)
     if (!res.ok) throw Error('Unable to load room reflections')
     const data = await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()

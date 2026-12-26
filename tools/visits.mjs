@@ -223,6 +223,7 @@ async function books(page) {
     )
   await visit(table)
   if (!offline && !process.env.LIVE_UNT) {
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('#still')).opacity === '0')
     const brightness = async () => {
       const jpeg = await page.screenshot({ type: 'jpeg', quality: 94 })
       const src = 'data:image/jpeg;base64,' + jpeg.toString('base64')
