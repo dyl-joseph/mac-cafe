@@ -1,7 +1,8 @@
 import { strict as assert } from 'node:assert'
-import { launchBrowser } from './browser.mjs'
+import { launchBrowser, measurePhoto, openScene } from './browser.mjs'
+import { devUrl } from './dev.mjs'
 
-const browser = await launchBrowser()
+const browser = await launchBrowser([], { graphics: true })
 try {
   const page = await browser.newPage({ viewport: { width: 1152, height: 720 } })
   const errors = []
@@ -69,9 +70,8 @@ try {
   }
   if (process.env.OFFLINE) {
     await page.context().setOffline(true)
-    await page.goto(new URL('../release/Mac-Cafe.html', import.meta.url).href, { timeout: 90000 })
-  } else await page.goto(process.env.URL || 'http://localhost:5174/', { timeout: 90000 })
-  await page.waitForFunction(() => window.ready, null, { timeout: 90000 })
+    await openScene(page, new URL('../release/Mac-Cafe.html', import.meta.url).href)
+  } else await openScene(page, process.env.URL || devUrl)
   assert.deepEqual(errors, [])
   await wait(() => window.highlights.length === 1)
   await page.evaluate(() => {
@@ -100,6 +100,15 @@ try {
     window.setHDR(true)
   })
   await wait(() => window.highlights.length === 4)
+  await page.evaluate(() => {
+    window.readNext = true
+  })
+  await page.keyboard.press('c')
+  await page.locator('.album-card').click()
+  const { range } = await page.locator('.album-stage .print-photo').evaluate(measurePhoto)
+  assert(range > 50, 'Expected a visible photo while HDR is active')
+  await page.keyboard.press('Escape')
+  await wait(() => window.highlights.length === 5)
   const samples = await page.evaluate(() => window.highlights)
   for (const { peak } of samples) assert(Number.isFinite(peak) && peak > 1, 'expected HDR whites')
   assert.deepEqual(
@@ -109,12 +118,13 @@ try {
       [1320, 848],
       [1320, 848],
       [1320, 848],
+      [1320, 848],
     ],
   )
   await page.evaluate(() => window.testDevice.destroy())
   await checkSDR()
   assert.deepEqual(errors, [])
-  console.log('HDR output with emulated display capability, resize and device recovery passed', samples)
+  console.log('HDR output with emulated display capability, photos, resize and device recovery passed', samples)
 } finally {
   await browser.close()
 }

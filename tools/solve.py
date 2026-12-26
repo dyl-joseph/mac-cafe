@@ -6,11 +6,12 @@ from pathlib import Path
 
 from PIL import Image
 
-scene = Path('tools/input.bin')
+dorm = sys.argv[2:3] == ['--dorm']
+scene = Path('tools/dorm-input.bin' if dorm else 'tools/input.bin')
 mask = Path('tools/transmission.raw')
 solver = Path('tools/bake')
-output = Path('tools/gi.bin')
-stamp = Path('tools/gi.bin.sha256')
+output = Path('tools/dorm-gi.bin' if dorm else 'tools/gi.bin')
+stamp = output.with_name(output.name + '.sha256')
 
 
 def digest(path):

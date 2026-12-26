@@ -1,10 +1,66 @@
-// Use CHROMIUM_PATH if set, a system Chromium on Linux, or the browser
-// installed with "npx playwright-core install chromium".
-import { existsSync } from 'node:fs'
+import { existsSync, renameSync, rmSync } from 'node:fs'
 import { chromium } from 'playwright-core'
 
-export function launchBrowser(args = []) {
-  const executablePath =
-    process.env.CHROMIUM_PATH || ['/usr/bin/chromium', '/usr/bin/chromium-browser'].find(existsSync)
+export function launchBrowser(args = [], { graphics = false } = {}) {
+  const candidates = [
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser',
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  ]
+  if (graphics && process.platform === 'darwin') candidates.unshift(chromium.executablePath())
+  const executablePath = process.env.CHROMIUM_PATH || candidates.find(existsSync)
   return chromium.launch({ executablePath, args: ['--disable-dev-shm-usage', ...args] })
+}
+
+export async function measurePhoto({ href, src }) {
+  const image = new Image()
+  image.src = href || src
+  await image.decode()
+  const ctx = document.createElement('canvas').getContext('2d')
+  const { width, height } = image
+  ctx.drawImage(image, width * 0.2, height * 0.23, width * 0.6, height * 0.32, 0, 0, 32, 32)
+  const pixels = ctx.getImageData(0, 0, 32, 32).data.filter((_, i) => i % 4 === 1)
+  return { width, height, range: Math.max(...pixels) - Math.min(...pixels) }
+}
+
+export async function openScene(page, url, { navigationTimeout = 90000, readyTimeout = 90000 } = {}) {
+  await page.addInitScript(() => {
+    window.addEventListener(
+      'error',
+      ({ target }) => {
+        if (target instanceof HTMLScriptElement && target.type === 'module') window.failedModule = target.src
+      },
+      true,
+    )
+  })
+  await page.goto(url, { timeout: navigationTimeout })
+  await page.waitForFunction(
+    () => {
+      if (window.failedModule) throw Error('Failed to load scene module ' + window.failedModule)
+      return window.ready
+    },
+    null,
+    { timeout: readyTimeout },
+  )
+}
+
+export async function downloadScene(page, url, target) {
+  await page.addInitScript(() => {
+    window.download = (blob) => {
+      const link = document.createElement('a')
+      link.href = URL.createObjectURL(blob)
+      link.download = 'scene.bin'
+      link.click()
+    }
+  })
+  try {
+    const [download] = await Promise.race([
+      new Promise((_, reject) => page.once('pageerror', reject)),
+      Promise.all([page.waitForEvent('download', { timeout: 90000 }), page.goto(url)]),
+    ])
+    await download.saveAs(target + '.tmp')
+    renameSync(target + '.tmp', target)
+  } finally {
+    rmSync(target + '.tmp', { force: true })
+  }
 }

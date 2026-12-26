@@ -1,3 +1,4 @@
+import { loungeLayout } from './furniture.js'
 import { font } from './font.js'
 import { footprint } from './contact.js'
 import * as T from 'three'
@@ -430,57 +431,7 @@ export function lounge(scene, block) {
     return base
   }
 
-  // Two banks with a north-south aisle and two full-width cross aisles.
-  // Individual modules abut but don't form a perfectly regular grid.
-  function sofa(x, z, a, count = 2) {
-    for (let i = 0; i < count; i++) {
-      const u = (i - (count - 1) / 2) * 0.758
-      const v = (rand() - 0.5) * 0.031
-      loungeChair(x + u * cos(a) + v * sin(a), z - u * sin(a) + v * cos(a), a + (rand() - 0.5) * 0.027)
-    }
-  }
-  const sideTable = (x, z, a = 0) => loungeChair(x, z, a, 0.352, 0.755)
-  const coffeeTable = (x, z, a = 0, w = 1.19) => loungeChair(x, z, a, w, 0.742)
-
-  sofa(-1.98, -7.42, 0)
-  sideTable(-0.999, -7.42)
-  sofa(-1.98, -5.01, PI + 0.036)
-  sideTable(-0.999, -5.01)
-  sofa(-3.32, -6.23, PI / 2 + 0.042)
-  const games = coffeeTable(-1.89, -6.19, -0.037)
-
-  sofa(3.26, -7.06, 0, 3)
-  sideTable(1.91, -7.06)
-  coffeeTable(3.28, -5.89, 0.008, 1.41)
-  loungeChair(4.62, -5.4, -2.58)
-
-  sofa(-3.09, -1.53, PI / 2)
-  sideTable(-3.09, -0.565, PI / 2)
-  sofa(-0.659, -1.47, -PI / 2 - 0.052)
-  const study = coffeeTable(-1.91, -1.52, PI / 2 - 0.035)
-  loungeChair(-1.84, -2.88, 0.12)
-
-  sofa(3.32, -2.77, 0)
-  sideTable(4.29, -2.77)
-  loungeChair(2.17, -0.64, 2.5)
-  coffeeTable(3.3, -1.59, -0.08, 0.854)
-  loungeChair(4.49, -1.48, -1.63)
-  loungeChair(3.47, -0.34, PI - 0.04)
-
-  sofa(-1.952, 2.21, 0, 3)
-  const bottleStand = sideTable(-0.593, 2.21)
-  const books = coffeeTable(-1.93, 3.38, 0.017, 1.423)
-  loungeChair(-3.39, 3.98, 0.65 * PI)
-  sofa(-1.59, 4.66, PI - 0.088)
-  sideTable(-2.604, 4.66)
-
-  sofa(2.42, 3.56, PI / 2, 3)
-  sideTable(2.42, 2.2, PI / 2)
-  coffeeTable(3.62, 3.48, PI / 2)
-  sofa(4.79, 3.42, -PI / 2 - 0.104)
-
-  sofa(3.26, 7.682, PI - 0.069)
-  sideTable(4.218, 7.752, 0.068)
+  const { games, study, books, bottleStand } = loungeLayout(loungeChair, rand)
 
   // Turned stainless bottle, enamel body, exposed collar and ribbed screw cap.
   const flask = add(bottleStand, new T.Group(), 0.028, tabletop, -0.056, -0.22)

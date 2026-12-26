@@ -5,6 +5,7 @@
 #include <vector>
 #include <cmath>
 #include <algorithm>
+#include <cstring>
 #include <omp.h>
 using namespace std;
 struct V{
@@ -29,11 +30,18 @@ inline bool clear(V p,V d,float len=64){
  rtcOccluded1(scene,&r);
  return r.tfar>0;
 }
-const V sun=V{-1,.42,-.52}.unit(), beam={6.3,3.648,1.751};
+const V beam={6.3,3.648,1.751};
+struct Window{float x,z,radius,sill,head,ceiling;V sun;};
+Window opening{};
 unsigned char leaves[512][3072];
 // A ray escaping through the shared edges of two walls, the floor or the
 // ceiling must never sample outdoor sky. Test it on the window plane.
 inline bool aperture(V p,V d){
+ if(opening.radius>0){
+   if(d.z>=-.00001f)return false;
+   const V hit=p+d*max(0.f,(opening.z-p.z)/d.z);
+   return fabsf(hit.x-opening.x)<=opening.radius && hit.y>=opening.sill && hit.y<=opening.head;
+ }
  if(d.x>=-.00001f)return false;
  if(p.x<=-6.101f)return true;
  const V h=p+d*((-6.10f-p.x)/d.x);
@@ -43,6 +51,11 @@ inline bool aperture(V p,V d){
  return h.y>=(bay?.675f:-.002f)&&h.y<=(bay?2.945f:2.765f);
 }
 inline V emittedFrom(V p,V n){
+ if(opening.radius>0){
+   V o=p+n*.0015f;
+   o.y=clamp(o.y,.0005f,opening.ceiling-.0005f);
+   return o;
+ }
  V o=p+n*.003f;
  o.y=clamp(o.y,.001f,3.658f);
  if(p.z<=10.9801f)o.z=clamp(o.z,-10.978f,10.978f);
@@ -52,17 +65,22 @@ inline V emittedFrom(V p,V n){
 }
 // Foliage on the exterior glazing plane. Same projection as the material shaders.
 float transmission(V p){
+ if(opening.radius>0){
+   V hit=p+opening.sun*((opening.z-p.z)/opening.sun.z);
+   p={-6.1f,hit.y,opening.x-hit.x+1.83f};
+ }
  int u=clamp(int((12+p.z-.52f*(p.x+6.1f))*128),0,3071);
  int v=clamp(int((4-p.y-.42f*(p.x+6.1f))*128),0,511);
  return leaves[v][u]*(1.f/255);
 }
 int main(int argc,char** argv){
+ const bool dorm=argc>2 && !strcmp(argv[2],"--dorm");
  int samples=argc>1?atoi(argv[1]):1536;
  if(samples<1)return 1;
  FILE* mask=fopen("tools/transmission.raw","rb");
  if(!mask||fread(leaves,1,sizeof(leaves),mask)!=sizeof(leaves))return 2;
  fclose(mask);
- FILE* in=fopen("tools/input.bin","rb");
+ FILE* in=fopen(dorm?"tools/dorm-input.bin":"tools/input.bin","rb");
  unsigned N,M;
  if (!in || fread(&N,4,1,in)!=1 || fread(&M,4,1,in)!=1 || N==0 || M==0) return 3;
  fseek(in,0,SEEK_END);
@@ -70,11 +88,13 @@ int main(int argc,char** argv){
  const auto geometrySize=8+N*sizeof(Vert)+M*sizeof(Tri);
  unsigned count;
  if(fseek(in,geometrySize,SEEK_SET)||fread(&count,4,1,in)!=1||!count||
-    bytes!=geometrySize+4+count*sizeof(Lamp)){
-   fprintf(stderr,"Incomplete scene export. Run node tools/export.mjs again.\n");return 3;
+    bytes!=geometrySize+4+count*sizeof(Lamp)+(dorm?sizeof(Window):0)){
+   fprintf(stderr,"Incomplete scene export. Run %s again.\n",dorm?"npm run bake:dorm":"node tools/export.mjs");return 3;
  }
  vector<Lamp> lamps(count);
  if(fread(lamps.data(),sizeof(Lamp),count,in)!=count)return 3;
+ if(dorm && fread(&opening,sizeof(Window),1,in)!=1)return 3;
+ const V sun=dorm?opening.sun:V{-1,.42,-.52}.unit();
  fseek(in,8,SEEK_SET);
  vector<Vert> v(N);vector<Tri> f(M);
  fread(v.data(),sizeof(Vert),N,in);fread(f.data(),sizeof(Tri),M,in);fclose(in);
@@ -87,7 +107,7 @@ int main(int argc,char** argv){
  rtcSetSharedGeometryBuffer(geo,RTC_BUFFER_TYPE_VERTEX,0,RTC_FORMAT_FLOAT3,v.data(),0,sizeof(Vert),N);
  rtcSetSharedGeometryBuffer(geo,RTC_BUFFER_TYPE_INDEX,0,RTC_FORMAT_UINT3,f.data(),0,sizeof(Tri),M);
  rtcCommitGeometry(geo);rtcAttachGeometry(scene,geo);rtcReleaseGeometry(geo);rtcCommitScene(scene);
- vector<V> energy(N),old(N),work(N),dir(N),sum(N);
+ vector<V> energy(N),old(N),work(N);
  vector<float> weight(N);
  vector<V> seq(samples);
  for(int i=0;i<samples;i++){
@@ -103,16 +123,18 @@ int main(int argc,char** argv){
    // Integrate the rectangular area of each ceiling panel. A staggered grid
    // suppresses the hard point-source shadows below the chair legs.
    if(l.p.y<=p.y || (l.p-p).dot(l.p-p)>56) continue;
-   for(int j=0;j<4;j++){
-    V mid=l.p+V{l.width*(j*.25f-.375f),0,l.depth*((j*3+2)%4*.25f-.375f)};
-
-   V d=mid-p;float r2=d.dot(d);
-   if(d.y<=0||r2>48||n.dot(d)<=0)continue;
-   float r=sqrtf(r2);
-   if(clear(p,d*(1/r),r-.01f))power+=.25f*l.area*n.dot(d)*d.y/(r2*(r2+l.area*.22f));
+   const int taps=dorm?32:4;
+   for(int j=0;j<taps;j++){
+    float u=dorm?((j%4+.5f)/4-.5f):j*.25f-.375f;
+    float v=dorm?((j/4+.5f)/8-.5f):((j*3+2)%4*.25f-.375f);
+    V mid=l.p+V{l.width*u,0,l.depth*v};
+    V d=mid-p;float r2=d.dot(d);
+    if(d.y<=0||r2>48||n.dot(d)<=0)continue;
+    float r=sqrtf(r2);
+    if(clear(p,d*(1/r),r-.01f))power+=(l.area/taps)*n.dot(d)*d.y/(r2*(r2+l.area*.22f));
    }
   }
-  dir[i]=V{.96f,.985f,1.f}*(power*1.02f);
+  energy[i]=V{.96f,.985f,1.f}*(power*1.02f);
  }
  fprintf(stderr,"lights %.2f\n",omp_get_wtime()-t0);
  for(int pass=0;pass<3;pass++){
@@ -145,7 +167,10 @@ int main(int argc,char** argv){
    work[i]=light*(1.f/samples);
   }
   // Local spatial filter restricted to connected surfaces, preserving normal discontinuities.
+  auto& sum=old;
   for(int k=0;k<3;k++){
+   if(dorm && !pass && k==2)
+    for(unsigned i=0;i<N;i++)work[i]=work[i]+energy[i];
    fill(sum.begin(),sum.end(),V{});fill(weight.begin(),weight.end(),0);
    auto connect=[&](unsigned a,unsigned b){
     V d=v[a].p-v[b].p;
@@ -157,12 +182,14 @@ int main(int argc,char** argv){
    for(int i=0;i<(int)N;i++)work[i]=(work[i]*2+sum[i])*(1/(2+weight[i]));
   }
   for(int i=0;i<(int)N;i++){
-   old[i]=work[i]+(pass?V{}:dir[i]);
-   energy[i]=energy[i]+old[i];
+   // The dorm filters its lamp light with the first bounce, so work already holds it.
+   energy[i]=dorm&&!pass?work[i]:energy[i]+work[i];
+   old[i]=pass?work[i]:energy[i];
   }
   fprintf(stderr,"pass %d %.2f\n",pass,omp_get_wtime()-t0);
  }
- auto out=fopen("tools/gi.bin","wb");
+ auto out=fopen(dorm?"tools/dorm-gi.bin":"tools/gi.bin","wb");
+ if(!out)return 5;
  for(V c:energy){
   c=c+V{.009,.008,.008};
   for(float q:{c.x,c.y,c.z})fputc(clamp(int(sqrtf(q)*165+.5f),0,255),out);

@@ -36,6 +36,13 @@ export function tex(name, rx = 1, ry = 1, color = true) {
 export function mat(color, roughness = 0.63, metalness = 0, extra = {}) {
   return new T.MeshStandardMaterial({ color, roughness, metalness, ...extra })
 }
+export const windowGlass = mat(0xc8def0, 0.15, 0.32, {
+  transparent: true,
+  opacity: 0.135,
+  depthWrite: false,
+  userData: { finish: 'window' },
+})
+
 export function roomMesh(geometry, material) {
   const part = new T.Mesh(geometry, material)
   part.castShadow = part.receiveShadow = !material.transparent || material.userData.finish === 'shade'
@@ -63,9 +70,9 @@ export function mesh(p, g, m, x, y, z) {
 export function box(p, m, x, y, z, w, h, d, r = 0) {
   return mesh(p, r ? new RoundedBoxGeometry(w, h, d, 2, r) : new T.BoxGeometry(w, h, d), m, x, y, z)
 }
-export function easedBox(w, h, d, r) {
+export function easedBox(w, h, d, r, step = 0.095) {
   const size = [w, h, d]
-  const steps = size.map((side) => Math.ceil(side / 0.095) + 2)
+  const steps = size.map((side) => Math.ceil(side / step) + 2)
   const g = new T.BoxGeometry(...size, ...steps)
   const { position, normal, uv } = g.attributes
   const corner = new T.Vector3(),
