@@ -14,7 +14,7 @@ function updateLink(year, scan) {
   else history.replaceState(history.state, '', hash || location.pathname)
 }
 
-const open = yearbooks({ show: (dialog) => dialog.showModal(), copy, updateLink })
+const open = yearbooks({ show: (dialog) => dialog.show(), copy, updateLink })
 function follow() {
   if (location.hash === displayedHash) return
   const book = readBook(location.hash)

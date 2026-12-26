@@ -807,6 +807,7 @@ export function yearbooks({ show, copy, updateLink }) {
   const onKey = (event) => {
     if (!dialog.open) return
     event.stopPropagation()
+    if (updateLink && event.key === 'Escape' && !event.isComposing) return dismiss(event)
     if (!choice || event.ctrlKey || event.metaKey || event.altKey || event.target.matches('input')) return
     if (panel.contains(event.target) || (!panel.hidden && !docked.matches)) return
     const act = keys[event.key.length === 1 ? event.key.toLowerCase() : event.key]
@@ -815,7 +816,7 @@ export function yearbooks({ show, copy, updateLink }) {
     act()
   }
   addEventListener('keydown', onKey, true)
-  dialog.addEventListener('cancel', (event) => {
+  function dismiss(event) {
     if (choice && !panel.hidden && !docked.matches) {
       event.preventDefault()
       togglePanel(false)
@@ -824,7 +825,8 @@ export function yearbooks({ show, copy, updateLink }) {
       event.preventDefault()
       if (choice) shelve()
     }
-  })
+  }
+  dialog.addEventListener('cancel', dismiss)
   dialog.addEventListener('close', () => {
     if (dialog.open) return
     clear()

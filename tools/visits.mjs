@@ -510,6 +510,15 @@ async function directShelf() {
     '1993',
     'return to the selected class',
   )
+  for (const year of [2025, 2024]) {
+    await shelf.locator(`[data-year="${year}"]`).tap()
+    await page.locator('.sheet[data-state="ready"] img').waitFor()
+    await page.keyboard.press('Escape')
+    await page.waitForURL(new URL('/yearbooks', url).href)
+    assert(await shelf.isVisible(), `Escape after ${year} must return to the class picker`)
+  }
+  await page.keyboard.press('Escape')
+  assert(await shelf.isVisible(), 'Escape on the class picker must not close the page')
   assert.equal(await page.locator('canvas').count(), 0)
   assert.deepEqual(requests, [], 'The class picker should open without the room or the archive')
   await page.close()
