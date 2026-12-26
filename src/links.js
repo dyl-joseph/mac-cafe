@@ -1,4 +1,4 @@
-export function shareUrl(fragment) {
+function shareUrl(fragment) {
   if (!/^https?:$/.test(location.protocol)) return null
   const address = new URL(fragment.startsWith('#book=') ? '/yearbooks' : location.pathname, location.origin)
   address.hash = fragment

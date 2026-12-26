@@ -167,13 +167,10 @@ svg {
 }
 [hidden],
 .collapse,
-:fullscreen .expand,
-.sound,
-[aria-pressed='true'] .muted {
+:fullscreen .expand {
   display: none;
 }
-:fullscreen .collapse,
-[aria-pressed='true'] .sound {
+:fullscreen .collapse {
   display: block;
 }
 h1 {
@@ -273,7 +270,7 @@ body.clean #hud {
   opacity: 0;
   pointer-events: none;
 }
-.moving #hud button:not(#jump, #stand, #seatLink),
+.moving #hud button:not(#jump, #stand),
 .clean #hud button {
   pointer-events: none;
 }
@@ -457,9 +454,6 @@ body.clean #hud {
   background: #131915cd;
   box-shadow: 0 2px 12px #0001;
 }
-#seatLink svg {
-  width: 17px;
-}
 #hud #seatActions #stand {
   background: #fffaf0;
   color: #202722;
@@ -543,9 +537,6 @@ body > canvas.can-use {
   }
   #seatActions {
     bottom: max(88px, env(safe-area-inset-bottom));
-  }
-  #seatLink svg {
-    display: none;
   }
   #hud #seatActions button {
     padding-inline: 13px;

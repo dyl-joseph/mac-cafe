@@ -39,16 +39,10 @@ try {
     ),
   )
   await shot('desktop')
-  await page.getByRole('button', { name: /sound/i }).click()
-  assert.equal(await page.locator('#audio').getAttribute('aria-pressed'), 'true')
+  await page.getByRole('button', { name: 'Reset view' }).click()
   await page.keyboard.press('Space')
   await page.waitForFunction(() => document.body.classList.contains('moving'))
   await page.waitForFunction(() => !document.body.classList.contains('moving'))
-  assert.equal(
-    await page.locator('#audio').getAttribute('aria-pressed'),
-    'true',
-    'Space still jumps after enabling sound',
-  )
   await page.keyboard.down('w')
   await page.waitForTimeout(1800)
   await shot('moving')

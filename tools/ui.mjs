@@ -180,9 +180,6 @@ async function check(browser, touch) {
         await page.keyboard.press('f')
         await page.waitForFunction(() => !document.fullscreenElement)
       }
-      await page.keyboard.press('m')
-      await page.getByRole('button', { name: 'Mute sound', pressed: true }).click()
-      await page.getByRole('button', { name: 'Enable sound', pressed: false }).waitFor()
       await quality.selectOption('balanced')
       await page.goto(origin, { timeout: 90000 })
       await page.waitForFunction(() => window.ready, null, { timeout: 90000 })
@@ -210,25 +207,22 @@ async function check(browser, touch) {
     const stand = page.getByRole('button', { name: 'Stand up' })
     await stand.waitFor()
     await page.setViewportSize(touch ? { width: 480, height: 285 } : { width: 740, height: 360 })
-    for (const button of [stand, page.getByRole('button', { name: 'Share seat' })]) {
-      const issues = await button.evaluate((el) => {
-        const b = el.getBoundingClientRect()
-        const problems = []
-        if (b.left < 0 || b.top < 0 || b.right > innerWidth || b.bottom > innerHeight)
-          problems.push('clipped')
-        for (const part of document.querySelectorAll('#location, .instructions, #pad, #notice')) {
-          const r = part.getBoundingClientRect()
-          if (r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top)
-            problems.push(part.id || part.className)
-        }
-        for (const x of [0.15, 0.5, 0.85]) {
-          if (!el.contains(document.elementFromPoint(b.x + x * b.width, b.y + b.height / 2)))
-            problems.push('blocked')
-        }
-        return problems
-      })
-      assert.deepEqual(issues, [], device + ' ' + (await button.innerText()))
-    }
+    const issues = await stand.evaluate((el) => {
+      const b = el.getBoundingClientRect()
+      const problems = []
+      if (b.left < 0 || b.top < 0 || b.right > innerWidth || b.bottom > innerHeight) problems.push('clipped')
+      for (const part of document.querySelectorAll('#location, .instructions, #pad, #notice')) {
+        const r = part.getBoundingClientRect()
+        if (r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top)
+          problems.push(part.id || part.className)
+      }
+      for (const x of [0.15, 0.5, 0.85]) {
+        if (!el.contains(document.elementFromPoint(b.x + x * b.width, b.y + b.height / 2)))
+          problems.push('blocked')
+      }
+      return problems
+    })
+    assert.deepEqual(issues, [], device + ' Stand up')
     if (touch) await stand.tap()
     else await stand.click()
     await stand.waitFor({ state: 'hidden' })
@@ -241,7 +235,7 @@ async function check(browser, touch) {
     await context.close()
   }
 }
-const browser = await launchBrowser(['--mute-audio', '--enable-unsafe-swiftshader'], { graphics: true })
+const browser = await launchBrowser(['--enable-unsafe-swiftshader'], { graphics: true })
 try {
   await check(browser, false)
   if (!doctor) await check(browser, true)

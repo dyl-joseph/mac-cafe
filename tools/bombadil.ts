@@ -1,6 +1,7 @@
 import { always, eventually, next } from '@antithesishq/bombadil'
 import { actions, extract, weighted } from '@antithesishq/bombadil/browser'
 import { clicks } from '@antithesishq/bombadil/browser/defaults/actions'
+import { openZones } from '../src/floor.js'
 export * from '@antithesishq/bombadil/browser/defaults/properties'
 
 const room = extract(({ document, window, lastAction }) => {
@@ -8,7 +9,6 @@ const room = extract(({ document, window, lastAction }) => {
   const canvas = document.querySelector('canvas')
   const dialogs = [...document.querySelectorAll('dialog[open]')]
   const quality = document.querySelector<HTMLSelectElement>('#quality')
-  const sound = document.querySelector('#audio')
   const width = window.innerWidth
   const height = window.innerHeight
   const bounds = canvas?.getBoundingClientRect()
@@ -35,7 +35,6 @@ const room = extract(({ document, window, lastAction }) => {
     width,
     height,
     clipped,
-    mutedUnavailable: sound?.hasAttribute('disabled') ?? true,
     menuFocused: quality === document.activeElement,
     pressed:
       lastAction && typeof lastAction === 'object' && 'PressKey' in lastAction ? lastAction.PressKey.code : 0,
@@ -54,8 +53,6 @@ const room = extract(({ document, window, lastAction }) => {
         ? [...quality.options].map((option) => option.text.split('·')[0].trim())
         : [],
     mode: quality?.value ?? '',
-    sound: sound?.getAttribute('aria-pressed') ?? '',
-    label: sound?.getAttribute('aria-label') ?? '',
     hiddenFocus: !!document.activeElement?.closest('[inert]'),
     hiddenInput:
       !!hud?.hasAttribute('inert') &&
@@ -73,16 +70,14 @@ export const noStartupFailure = always(() => !room.current.failed)
 export const canvasCoversView = always(() => !room.current.ready || room.current.covered)
 export const controlsFit = always(() => !room.current.ready || !room.current.clipped.length)
 export const hiddenControlsReleaseInput = always(() => !room.current.hiddenFocus && !room.current.hiddenInput)
-export const audioMatchesButton = always(() => {
-  const { ready, sound, label } = room.current
-  return (
-    !ready || (sound === 'true' && label === 'Mute sound') || (sound === 'false' && label === 'Enable sound')
-  )
-})
-const publicLocations = [
-  'Mac Café', 'Front Entrance', 'Mac Park', 'Courtyard', 'Smitty',
-  'Vestibule', 'Foyer', 'Main Stairs', 'Mail Alcove', 'Lobby',
-]
+const names = {
+  cafe: ['Mac Café'],
+  lobby: ['Vestibule', 'Foyer', 'Main Stairs', 'Mail Alcove', 'Lobby'],
+  smitty: ['Smitty'],
+  front: ['Front Entrance'],
+  park: ['Mac Park', 'Courtyard'],
+}
+const publicLocations = openZones.flatMap((zone) => names[zone as keyof typeof names])
 export const publicLocationsOnly = always(() => {
   const { ready, dorm, heading, destination, cafeTools } = room.current
   return !ready || (!dorm && publicLocations.includes(heading) && !destination && cafeTools)
@@ -92,10 +87,9 @@ export const oneDialogAtATime = always(() => {
   return !focusBehindModal && modalNames.length <= 1 && modalNames.every(Boolean)
 })
 export const shortcutsTakeEffect = always(() => {
-  const { ready, menuFocused, mutedUnavailable, sound, hidden } = room.current
+  const { ready, menuFocused, hidden } = room.current
   if (!ready || menuFocused || room.current.modal) return true
   return next(() => {
-    if (room.current.pressed === 77 && !mutedUnavailable) return room.current.sound !== sound
     if (room.current.pressed === 72) return room.current.hidden !== hidden
     return true
   })
@@ -153,7 +147,7 @@ const albumButtons = clicks.filter((action) => {
   )
 })
 const keys = actions(() =>
-  [9, 27, 32, 37, 38, 39, 40, 65, 68, 70, 72, 77, 82, 83, 87].map((code) => ({ PressKey: { code } })),
+  [9, 27, 32, 37, 38, 39, 40, 65, 68, 70, 72, 82, 83, 87].map((code) => ({ PressKey: { code } })),
 )
 const visits = actions(() =>
   [66, 69, ...(room.current.hasPhotos ? [] : [67])].map((code) => ({ PressKey: { code } })),
@@ -187,7 +181,7 @@ const toolbar = clicks.filter(
   (a) =>
     typeof a === 'object' &&
     'Click' in a &&
-    ['audio', 'reset', 'full', 'quality', 'jump', 'books', 'stand'].includes(a.Click.fingerprint.id ?? ''),
+    ['reset', 'full', 'quality', 'jump', 'books', 'stand'].includes(a.Click.fingerprint.id ?? ''),
 )
 const playing = () => room.current.ready && !room.current.modal
 export const play = weighted([

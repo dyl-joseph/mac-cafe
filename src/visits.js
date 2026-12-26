@@ -1,4 +1,4 @@
-import { copy, readBook, shareUrl } from './links.js'
+import { copy, readBook } from './links.js'
 import { album } from './album.js'
 import { yearbooks } from './yearbookReader.js'
 import { readView } from './views.js'
@@ -157,20 +157,6 @@ export function visits({ controls, camera, canvas, targets, capture }) {
   $('album').onclick = () => photos.open()
   $('books').onclick = () => open()
   $('stand').onclick = () => controls.stand()
-  $('seatLink').onclick = async () => {
-    const where = controls.view()
-    const url = shareUrl(where)
-    if (!url) return notify('Open the web version to share a seat link.')
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: 'My seat in McConnell Hall', url })
-        return
-      } catch (error) {
-        if (error.name === 'AbortError') return
-      }
-    }
-    notify((await copy(where)) ? 'Seat link copied' : 'Could not copy a seat link.')
-  }
   window.addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || modal() || e.target === $('quality')) return
     if (e.code === 'KeyC') take()
