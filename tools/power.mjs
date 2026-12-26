@@ -24,6 +24,7 @@ try {
       callbacks: 0,
       programs: 0,
       uploads: 0,
+      repeatedImages: 0,
       scenePixels: 0,
       smallestScene: Infinity,
       largestScene: 0,
@@ -42,9 +43,17 @@ try {
       stats.programs++
       return link.call(this, program)
     }
+    const images = new WeakMap()
     const upload = gl.texSubImage2D
     gl.texSubImage2D = function (...args) {
       stats.uploads++
+      const pixels = args.at(-1)
+      // Each image starts at (0, 0). Subsequent bands have a positive row offset.
+      if (pixels instanceof ImageBitmap && args[1] === 0 && args[2] === 0 && args[3] === 0) {
+        const texture = this.getParameter(this.TEXTURE_BINDING_2D)
+        if (texture && images.get(texture) === pixels) stats.repeatedImages++
+        if (texture) images.set(texture, pixels)
+      }
       return upload.apply(this, args)
     }
     const triangleCounts = new WeakMap()
@@ -110,6 +119,7 @@ try {
     assert.equal(b.draws, a.draws, label + ' issued GPU draws')
     assert.equal(b.callbacks, a.callbacks, label + ' kept requesting animation frames')
   }
+  assert.equal((await read()).repeatedImages, 0, 'uploaded the same image to one GPU texture twice')
   await page.waitForTimeout(450)
   const { software, compact } = await page.evaluate(() => {
     const gl = document.querySelector('canvas').getContext('webgl2')
@@ -241,6 +251,7 @@ try {
   await wait(() => window.work.restored)
   await page.waitForTimeout(1500)
   assert((await read()).frames > beforeLoss, 'the room must redraw after context restoration')
+  assert.equal((await read()).repeatedImages, 0, 'uploaded duplicate images on recovery')
   await quiet('Restored graphics')
   assert.equal(await page.evaluate(() => document.querySelector('canvas').getContext('webgl2').getError()), 0)
   await page.close()

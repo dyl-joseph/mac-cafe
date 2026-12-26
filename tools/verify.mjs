@@ -62,6 +62,7 @@ if (task === 'all') {
   await node('test')
   await node('geometry')
   await node('browser.test')
+  await node('album-storage')
 }
 
 if (task === 'all' || task === 'paths') {

@@ -76,8 +76,7 @@ const shell = `
     </div>
   </section>`
 
-const moment = (created) =>
-  new Date(created).toLocaleString('en-US', { dateStyle: 'long', timeStyle: 'short' })
+const moment = new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeStyle: 'short' }).format
 
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -143,14 +142,64 @@ export function album({ capture, show, copy, visit }) {
   let unread = false
   let current = null
   let format = 'print'
+  let prepared = null
   let file = null
   let fileUrl = ''
   let render = 0
   let flying = null
   let last = 0
+  let sync = 0
+
+  // Keep every button in tab order. Only nearby prints need the original JPEG.
+  const tiles = new WeakMap()
+  const nearby = new IntersectionObserver(
+    (changes) => {
+      for (const { target, isIntersecting } of changes) {
+        const entry = tiles.get(target)
+        if (!entry) continue
+        entry.near = isIntersecting
+        if (isIntersecting) load(entry)
+        else if (dialog.open && !current) release(entry)
+      }
+    },
+    { root: part('prints'), rootMargin: '400px 0px' },
+  )
+
+  function release(entry) {
+    if (!entry.url || entry.writing || entry.storage !== 'saved' || latest.src === entry.url) return
+    URL.revokeObjectURL(entry.url)
+    entry.url = ''
+    delete entry.photo.blob
+    entry.listing.tile.replaceChildren()
+    entry.listing.print = null
+  }
+
+  async function load(entry, activate = false) {
+    if (entry.url) return itemOf(entry)
+    const stub = entry.photo
+    try {
+      const photo = await (entry.reading ??= film.get(stub.id))
+      if (entry.photo !== stub || !tiles.has(entry.listing.tile)) return
+      if (!photo) {
+        forget(entry)
+        badge()
+        if (!current) fill()
+        return
+      }
+      if (!entry.near && !activate && document.activeElement !== entry.listing.tile) return
+      entry.photo = photo
+      entry.url = URL.createObjectURL(photo.blob)
+      itemOf(entry)
+    } catch {
+      unread = true
+      warn()
+    } finally {
+      entry.reading = null
+    }
+  }
 
   function add(entry) {
-    entry.url = URL.createObjectURL(entry.photo.blob)
+    if (entry.photo.blob) entry.url = URL.createObjectURL(entry.photo.blob)
     entries.push(entry)
   }
 
@@ -196,12 +245,20 @@ export function album({ capture, show, copy, visit }) {
     await retry()
     const before = entries.filter((entry) => entry.storage === 'saved')
     try {
-      const photos = await film.all()
+      const turn = ++sync
+      const loaded = before.filter((entry) => entry.url && entry.listing)
+      const photos = await film.list(new Set(loaded.map((entry) => entry.photo.id)))
+      if (turn !== sync) return
       const known = new Map(entries.map((entry) => [entry.photo.id, entry]))
       for (const photo of photos) {
         const entry = known.get(photo.id)
         if (!entry) add({ photo, storage: 'saved', landed: true })
-        else if (entry !== current && !entry.writing && entry.storage === 'saved') entry.photo = photo
+        else if (entry !== current && !entry.writing && entry.storage === 'saved') {
+          if (photo.blob) {
+            entry.url ||= URL.createObjectURL(photo.blob)
+            entry.photo = photo
+          } else entry.photo.created = photo.created
+        }
         known.delete(photo.id)
       }
       for (const entry of before) if (known.has(entry.photo.id) && entry !== current) forget(entry)
@@ -215,8 +272,12 @@ export function album({ capture, show, copy, visit }) {
   }
 
   function forget(entry) {
+    if (entry.listing) {
+      nearby.unobserve(entry.listing.tile)
+      tiles.delete(entry.listing.tile)
+    }
     entries = entries.filter((other) => other !== entry)
-    URL.revokeObjectURL(entry.url)
+    if (entry.url) URL.revokeObjectURL(entry.url)
   }
 
   function badge() {
@@ -226,7 +287,7 @@ export function album({ capture, show, copy, visit }) {
     latest.hidden = !shown
     if (!shown) return latest.removeAttribute('src')
     latest.alt = ''
-    if (latest.src !== shown.url) latest.src = shown.url
+    if (shown.url && latest.src !== shown.url) latest.src = shown.url
     button.ariaLabel = `Photo album, ${tally()}`
   }
 
@@ -374,18 +435,29 @@ export function album({ capture, show, copy, visit }) {
     part('empty').hidden = entries.length > 0
     const list = part('prints')
     const items = entries.map(itemOf)
+    // Recheck loaded tiles after returning to the grid or refreshing saved photos.
+    for (const entry of entries) {
+      if (!entry.url) continue
+      nearby.unobserve(entry.listing.tile)
+      nearby.observe(entry.listing.tile)
+    }
     if (list.children.length === items.length && items.every((item, i) => list.children[i] === item))
       return
-    const focused = list.contains(document.activeElement) && document.activeElement.dataset.id
+    const focused = tiles.get(document.activeElement)
     list.replaceChildren(...items)
-    if (focused) tileOf(focused)?.focus()
+    focused?.listing.tile.focus()
   }
 
   function itemOf(entry) {
     const { caption, year, location, created } = entry.photo
-    const listed = entry.listing
+    const listed = (entry.listing ??= makeItem(entry))
+    const { item, tile, print } = listed
+    if (!entry.url) {
+      if (!tile.ariaLabel) tile.ariaLabel = 'Photo, ' + moment(created)
+      return item
+    }
     if (
-      listed &&
+      print &&
       listed.caption === caption &&
       listed.year === year &&
       listed.location === location &&
@@ -393,10 +465,13 @@ export function album({ capture, show, copy, visit }) {
     )
       return listed.item
 
-    const { item, tile, print } = listed ?? makeItem(entry)
-    if (listed) letter(print, entry.photo)
+    if (print) letter(print, entry.photo)
+    else if (entry.near) {
+      listed.print = printOf(entry.photo, pictureOf(entry))
+      tile.append(listed.print)
+    }
     tile.ariaLabel = [caption, location, moment(created)].filter(Boolean).join(', ')
-    entry.listing = { item, tile, print, caption, year, location, created }
+    Object.assign(listed, { caption, year, location, created })
     return item
   }
 
@@ -405,28 +480,29 @@ export function album({ capture, show, copy, visit }) {
     const tile = document.createElement('button')
     tile.type = 'button'
     tile.dataset.id = entry.photo.id
-    const picture = pictureOf(entry)
-    picture.loading = 'lazy'
-    const print = printOf(entry.photo, picture)
-    tile.append(print)
-    tile.onclick = () => {
+    tile.style.aspectRatio = `${printMm.width} / ${printMm.height}`
+    tiles.set(tile, entry)
+    nearby.observe(tile)
+    tile.onfocus = () => load(entry)
+    tile.onclick = async () => {
+      const turn = ++render
+      if (!entry.url) await load(entry, true)
+      if (!entry.url || turn !== render || !dialog.open || !tiles.has(tile)) return
       turnTo(entry)
       part('place').focus({ preventScroll: true })
     }
     item.append(tile)
-    return { item, tile, print }
+    return { item, tile }
   }
 
-  const tileOf = (id) => part('prints').querySelector(`[data-id="${id}"]`)
-
   function showPages(from) {
-    leave()
+    leave(from)
     pages.hidden = false
     page.hidden = true
     dialog.setAttribute('aria-labelledby', 'album-title')
     fill()
     warn()
-    const tile = from && tileOf(from.photo.id)
+    const tile = from?.listing?.tile
     if (tile) tile.focus()
     else if (dialog.open) dialog.querySelector('#album-title').focus()
     if (!from || fromCard) {
@@ -438,7 +514,7 @@ export function album({ capture, show, copy, visit }) {
   }
 
   function turnTo(entry) {
-    leave()
+    leave(entry)
     current = entry
     const { photo } = entry
     pages.hidden = true
@@ -458,8 +534,9 @@ export function album({ capture, show, copy, visit }) {
     prepare()
   }
 
-  function leave() {
+  function leave(entry) {
     render++
+    if (prepared?.entry !== entry) prepared = null
     current = null
     part('stage').replaceChildren()
     offer(null)
@@ -482,8 +559,19 @@ export function album({ capture, show, copy, visit }) {
     await new Promise((resolve) => setTimeout(resolve, delay))
     if (turn !== render) return
     try {
+      const { blob, created, caption, year, location, question } = current.photo
+      const fonts = Array.from(document.fonts, (face) => face.status).join()
+      const inputs = [blob, new Date(created).toDateString(), caption, year, location, question, format, fonts]
+      if (prepared && inputs.every((value, i) => value === prepared.inputs[i])) {
+        // Clipboard callbacks use File identity to recognize the current offer.
+        const { made } = prepared
+        return offer(new File([made], made.name, { type: made.type }))
+      }
+      prepared = null
       const made = await finish(current.photo, format)
-      if (turn === render) offer(made)
+      if (turn !== render) return
+      offer(made)
+      prepared = { entry: current, inputs, made }
     } catch {
       if (turn === render) say('This image couldn’t be made. Go back to the album and open the photo again.')
     }
