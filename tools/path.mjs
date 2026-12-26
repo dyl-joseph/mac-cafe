@@ -133,6 +133,13 @@ try {
     function testDoors(model) {
       const approach = movingDoors(model, new Vector2())
       const hall = model.children.filter((m) => m.userData.zone === 'lobby')
+      const stairDoor = new Raycaster(new Vector3(10.3, 1.3, 17.36), new Vector3(1, 0, 0), 0, 0.55)
+      if (!stairDoor.intersectObjects(hall, false).length) throw Error('Main stair door is open')
+      for (const z of [25.86, 26.84, 29.31]) {
+        const sightline = new Raycaster(new Vector3(8.5, 0.925, z), new Vector3(-1, 0, 0), 0, 1.02)
+        const [wall] = sightline.intersectObjects(model.children, false)
+        if (!wall || Math.abs(wall.point.x - 7.5) > 0.02) throw Error('Smitty foyer wall at ' + z)
+      }
       for (const [name, x, z, dx, dz] of [
         ['garden', 2.922, 14.72, -1, 0],
         ['west entrance', 8.67, 32.126, 0, 1],

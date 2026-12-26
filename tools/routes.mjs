@@ -110,13 +110,17 @@ for (const [name, points] of [
   ],
   ['Ramp and east landing', landingPath],
   [
-    'Main stairs',
+    'Main stair door approach',
     [
       [9.15, 17.36],
-      [11.51, 17.36],
-      [15.21, 17.48],
-      [15.21, 15.93],
-      [11.36, 15.93],
+      [10.4, 17.36],
+    ],
+  ],
+  [
+    'Smitty foyer wall',
+    [
+      [7.79, 25.14],
+      [7.79, 29.65],
     ],
   ],
   [
@@ -216,10 +220,11 @@ for (const [name, x, z, dx, dz] of [
   ['West end of front wall', -26.5, 35, 0, -0.025],
   ['Closed front door', 9.61, 35.2, 0, -0.025],
   ['Rear wall', -12, 17.4, 0, 0.025],
+  ['Closed main stair door', 10.21, 17.36, 0.025, 0],
   ['Upper landing door', 11.4, 15.93, -0.025, 0],
   ['Left restroom door', 8.02, 21.78, -0.025, 0],
   ['Right restroom door', 8.02, 18.6, -0.025, 0],
-  ['Foyer restroom door', 8.02, 25.86, -0.025, 0],
+  ['Foyer wall', 8.02, 25.86, -0.025, 0],
   ['Information display', 8.23, 20.27, -0.025, 0],
   ['West landing door', 1.55, 23.73, -0.025, 0],
   ['East landing door', 20.45, 23.73, 0.025, 0],

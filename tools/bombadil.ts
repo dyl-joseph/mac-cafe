@@ -81,7 +81,7 @@ export const audioMatchesButton = always(() => {
 })
 const publicLocations = [
   'Mac Café', 'Front Entrance', 'Mac Park', 'Courtyard', 'Smitty',
-  'Vestibule', 'Foyer', 'Main Stairs', 'Mail Alcove', 'Lobby',
+  'Vestibule', 'Foyer', 'Mail Alcove', 'Lobby',
 ]
 export const publicLocationsOnly = always(() => {
   const { ready, dorm, heading, destination, cafeTools } = room.current

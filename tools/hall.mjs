@@ -241,9 +241,7 @@ try {
   await visit('mail', 'Mail Alcove', 7.23, 15.12, 1.526, -0.045)
   await visit('cubbies', 'Mail Alcove', 4.22, 15.72, -0.489, -0.157)
   await visit('fountains', 'Mail Alcove', 4.67, 14.56, -2.776, -0.213)
-  await visit('main-stairs', 'Lobby', 9.11, 17.38, -1.576, -0.055)
-  await walkTo(desktop, 'Main Stairs')
-  await visit('flight', 'Main Stairs', 15.39, 15.93, Math.PI / 2, 0.182)
+  await visit('main-stairs', 'Lobby', 8.61, 16.31, -2.075, -0.134)
   await visit('trophies', 'Lobby', 10.21, 17.65, 1.511, -0.114)
   await visit('restrooms', 'Lobby', 9.22, 24.31, 0.418, -0.046)
   await visit('kiosk', 'Lobby', 10.38, 20.3, 1.563, -0.083)
@@ -256,6 +254,7 @@ try {
   await visit('foyer', 'Lobby', 9.06, 23.02, 2.966, -0.025)
   await go(desktop, 'Lobby', 9.15, 25.85, Math.PI)
   await walkTo(desktop, 'Foyer')
+  await visit('foyer-wall', 'Foyer', 10.15, 26.59, 2.065, -0.015)
   await go(desktop, 'Foyer', 9.15, 31.45, Math.PI)
   await walkTo(desktop, 'Vestibule')
   await visit('vestibule', 'Vestibule', 8.93, 33.78, -0.019, -0.019)
@@ -271,6 +270,8 @@ try {
   await sit('sofa', 'Smitty', 's41', 2.51, -0.03)
   if (shots) writeFileSync(shots + '/views.json', JSON.stringify(links, null, 2))
   for (const [x, z] of [
+    [11.51, 17.36],
+    [15.39, 15.93],
     [13.45, 28],
     [15.43, 25.27],
     [-10, 22],
@@ -291,7 +292,7 @@ try {
   assert.equal(await desktop.locator(location).textContent(), 'Mac Café')
   await desktop.close()
   console.log(
-    'High detail, saved views, six indoor transitions, location changes, excluded rooms and reset passed',
+    'High detail, saved views, five indoor transitions, location changes, excluded rooms and reset passed',
   )
 
   const touch = await room(true)
