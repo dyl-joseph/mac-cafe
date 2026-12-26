@@ -46,12 +46,12 @@ function power(p, x, y, z) {
     cylinder(p, rubber, x, y + i * 0.026 - 0.009, z + 0.009, 0.003, 0.002, 6).rotation.x = PI / 2
   }
 }
-function wainscot(p, x, z, w, y = 0, h = 1.24) {
-  box(p, sand, x, y + h / 2, z + 0.017, w, h, 0.038)
-  cap(p, x, y + h, z, w)
-  box(p, caulk, x, y + 0.109, z + 0.04, w, 0.007, 0.013)
-  box(p, rubber, x, y + 0.052, z + 0.04, w, 0.104, 0.014)
-  box(p, bronze, x, y + 0.006, z + 0.049, w, 0.012, 0.012)
+function wainscot(p, x, z, w, panel = sand, h = 1.24) {
+  box(p, panel, x, h / 2, z + 0.017, w, h, 0.038)
+  cap(p, x, h, z, w)
+  box(p, caulk, x, 0.109, z + 0.04, w, 0.007, 0.013)
+  box(p, rubber, x, 0.052, z + 0.04, w, 0.104, 0.014)
+  box(p, bronze, x, 0.006, z + 0.049, w, 0.012, 0.012)
 }
 function reveal(p, x, z, w, h, m) {
   for (let i of [-1, 1]) box(p, m, x + i * (w / 2 + 0.038), h / 2, z, 0.076, h, 0.068)
@@ -128,6 +128,7 @@ function plaster(p, m, left, right, openings) {
 }
 
 export {
+  paint,
   blue,
   butter,
   sand,

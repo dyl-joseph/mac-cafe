@@ -10,6 +10,8 @@ import { chair, desk, dresser, table } from './furniture.js'
 import { study } from './study.js'
 import { decor, onRug } from './decor.js'
 import { inch, plan } from './plan.js'
+import giUrl from './gi.bin?url'
+import probeUrl from './probe.bin?url'
 
 export const start = [2.55, 1.56, -0.055, 0.99, 1.03, -2.48]
 
@@ -60,6 +62,8 @@ export function loadDorm() {
   const batch = batchRoom(model)
   return {
     ...batch,
+    giUrl,
+    probeUrl,
     plan,
     walls,
     mirror: { geometry: mirror.geometry, matrix: mirror.matrixWorld },

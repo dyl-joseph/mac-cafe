@@ -2,6 +2,7 @@ import { font } from './font.js'
 import * as T from 'three'
 import { tex, mat, wood, easedBox, box, mesh, cylinder, group, plane, canvas } from './kit.js'
 import {
+  paint,
   butter,
   sand,
   ivory,
@@ -380,18 +381,20 @@ function iceStation(p, block) {
 
 function iceWall(p, block) {
   const a = group(p, wallX, 0, 0, -PI / 2)
-  plaster(a, butter, radioFace, end, [
+  const upper = paint(0xf3d7a4)
+  const lower = paint(0xd3b582)
+  plaster(a, upper, radioFace, end, [
     [-1.09, 0.977, 0.83, 2.237],
     [sideDoor - 0.472, 0, sideDoor + 0.472, 2.134],
   ])
-  box(a, butter, (radioFace + end) / 2, 3.627, 0.015, end - radioFace, 0.068, 0.055)
+  box(a, upper, (radioFace + end) / 2, 3.627, 0.015, end - radioFace, 0.068, 0.055)
   for (const [x0, x1] of [
     [radioFace, -1.1],
     [0.84, sideDoor - 0.548],
     [sideDoor + 0.548, end],
   ])
-    wainscot(a, (x0 + x1) / 2, 0, x1 - x0)
-  wainscot(a, -0.13, 0, 1.94, 0, 0.928)
+    wainscot(a, (x0 + x1) / 2, 0, x1 - x0, lower)
+  wainscot(a, -0.13, 0, 1.94, lower, 0.928)
   iceStation(a, block)
   serviceDoor(group(a, sideDoor, 0, 0))
   block(wallX - 0.055, sideDoor, 0.11, 1.096, true)

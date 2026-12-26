@@ -3,7 +3,7 @@ import { box, canvas, group, mat, mesh, plane } from './kit.js'
 import { footprint } from './contact.js'
 import { font } from './font.js'
 import { bookTable } from './furniture.js'
-import { bookOf, previewOf } from './yearbookPages.js'
+import { bookOf } from './yearbookPages.js'
 
 const half = Math.PI / 2
 const featured = 2025
@@ -194,16 +194,9 @@ export function arrangeYearbooks(desk, materials) {
 export function nearbyCovers(room, redraw) {
   const covers = room.children.map((o) => o.material).filter((m) => m.userData.yearbook)
   return (position) => {
-    if (
-      !covers.length ||
-      !navigator.onLine ||
-      navigator.connection?.saveData ||
-      Math.hypot(position.x - bookTable.x, position.z - bookTable.z) > 3
-    )
-      return
+    if (!covers.length || Math.hypot(position.x - bookTable.x, position.z - bookTable.z) > 3) return
     for (const material of covers.splice(0)) {
       const image = new Image()
-      image.crossOrigin = 'anonymous'
       image.fetchPriority = 'low'
       image.onload = () => {
         const map = new T.Texture(image)
@@ -214,7 +207,7 @@ export function nearbyCovers(room, redraw) {
         material.map = map
         redraw()
       }
-      image.src = previewOf(bookOf(material.userData.yearbook), 1)
+      image.src = bookOf(material.userData.yearbook).cover
     }
   }
 }

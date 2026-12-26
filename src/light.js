@@ -46,7 +46,7 @@ export async function light(renderer, scene, model, bake) {
     shared.hallMap = { value: null }
     shared.eyePoint = { value: probePosition(plan) }
     shared.sunSlope = { value: new T.Vector2(direction.x, direction.y).divideScalar(-direction.z) }
-    await loadIrradiance(model, '/room190-gi.bin')
+    await loadIrradiance(model, model.giUrl)
   }
   for (const o of room.children) {
     const m = o.material
@@ -146,9 +146,8 @@ export async function light(renderer, scene, model, bake) {
   renderer.domElement.addEventListener('webglcontextrestored', sunlight)
   scene.userData.sun = sun
   if (!bake) {
-    const file = plan ? '/room190-probe.bin' : '/probe.bin'
-    const rev = plan ? '8' : 'yearbooks-1'
-    const res = await fetch(window.macAssets?.[file] || file + '?rev=' + rev)
+    const file = model.probeUrl ?? '/probe.bin'
+    const res = await fetch(window.macAssets?.[file] || (plan ? file : file + '?rev=gallery-paint-1'))
     if (!res.ok) throw Error('Unable to load room reflections')
     const data = await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
     scene.environment = reflectionTexture(data, 0)

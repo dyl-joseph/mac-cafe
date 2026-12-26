@@ -16,7 +16,7 @@ function indices(bytes, count, vertices) {
 async function sourceRoom() {
   const { interior } = await import('./interior.js')
   const model = interior()
-  await loadIrradiance(model, '/gi.bin?rev=yearbooks-1')
+  await loadIrradiance(model, '/gi.bin?rev=gallery-paint-1')
   return model
 }
 
@@ -39,7 +39,7 @@ export async function loadRoom(canvas) {
     await fonts
     return sourceRoom()
   }
-  const response = await fetch(window.macAssets?.['/room.bin'] || '/room.bin?rev=yearbooks-1')
+  const response = await fetch(window.macAssets?.['/room.bin'] || '/room.bin?rev=gallery-paint-1')
   if (!response.ok) throw Error('Unable to load the room')
   const [data] = await Promise.all([response.arrayBuffer(), MeshoptDecoder.ready, fonts])
   let at = 4

@@ -23,7 +23,7 @@ async function bake(page, origin, samples) {
   await page.goto(origin + '?room=190&probe')
   await page.waitForFunction(() => !!window.probe, null, { timeout: 90000 })
   const data = await page.evaluate(() => window.probe)
-  writeFileSync('public/room190-probe.bin', gzipSync(Buffer.from(data, 'base64'), { level: 9 }))
+  writeFileSync('src/dorm/probe.bin', gzipSync(Buffer.from(data, 'base64'), { level: 9 }))
 }
 
 async function exportModels(page, origin) {

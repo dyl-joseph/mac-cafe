@@ -23,15 +23,12 @@ const dormAssets = new Set(
     'varnish.jpg',
     'patina.jpg',
     'transmission.png',
-    'room190-gi.bin',
-    'room190-probe.bin',
   ].map(compactPath),
 )
 const assets = []
 for (const entry of readdirSync('dist', { recursive: true })) {
   const name = entry.split(sep).join('/')
-  if (dorm && !dormAssets.has(name) && !/^(compact\/)?outside\//.test(name)) continue
-  if (!dorm && name.startsWith('room190-')) continue
+  if (dorm && !dormAssets.has(name) && !/^(compact\/)?outside\/|^assets\/.*\.bin$/.test(name)) continue
   if (!type[extname(name)] || name.startsWith('font/') || name === 'welcome.jpg') continue
   if (full ? name.startsWith('compact/') || name === 'room.bin' : widths[name] || name === 'gi.bin') continue
   assets.push('/' + name)
@@ -51,13 +48,13 @@ let page = read('dist/index.html', 'utf8')
       ) +
       '</style>',
   )
-if (dorm) page = page.replace('<body class="loading">', '<body class="loading dorm">')
 const license = [
   'node_modules/three/LICENSE',
   'node_modules/meshoptimizer/LICENSE.md',
   'public/font/instrumentsans.txt',
   'public/font/caveat.txt',
   'public/outside/SOURCES.md',
+  ...(dorm ? [] : ['public/covers/SOURCES.md']),
 ]
   .map((p) => read(p, 'utf8'))
   .join('\n')

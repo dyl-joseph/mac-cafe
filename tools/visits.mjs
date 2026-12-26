@@ -223,6 +223,7 @@ async function books(page) {
     )
   await visit(table)
   if (!offline && !process.env.LIVE_UNT) {
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('#still')).opacity === '0')
     const brightness = async () => {
       const jpeg = await page.screenshot({ type: 'jpeg', quality: 94 })
       const src = 'data:image/jpeg;base64,' + jpeg.toString('base64')
@@ -239,24 +240,31 @@ async function books(page) {
   await page.mouse.click(615, 279)
   await at('[data-year="2025"]').waitFor()
   assert.equal(await at('.cover:not(.junior)').count(), 32)
-  if (!offline) {
-    await at('[data-year="2025"] .board img').waitFor()
-    assert(
-      images.every((url) => url.includes('/m1/1/')),
-      'The shelf may request cover scans only',
-    )
-    assert.match(await at('[data-year="2025"] img').getAttribute('src'), /metadc2476437\/m1\/1\//)
+  const thumbnail = at('[data-year="2025"] .board:not(.loading-cover) img')
+  assert.equal(await thumbnail.evaluate((img) => img.naturalWidth), 360)
+  assert.equal(images.length, 0, 'The table and shelf must not contact UNT')
+  for (const year of [2021, 2026]) {
+    const card = at(`[data-year="${year}"]`)
+    assert.equal(await card.locator('.board img').count(), 0)
+    assert.equal(await card.locator('.board').textContent(), '')
+    assert.match(await card.innerText(), /Junior pages only/i)
   }
   await at('[data-year="2025"]').click()
-  if (offline) {
-    await at('.sheet button:visible').waitFor()
-    assert.match(await at('.source').getAttribute('href'), /metadc2476437\/m1\/1\//)
-  } else {
-    await at('.sheet img').first().waitFor()
-    assert(images.some((url) => url.includes('/metadc2476437/m1/1/')))
-  }
+  const cover = at('.sheet[data-state="ready"] img')
+  await cover.waitFor()
+  assert.match(await at('.source').getAttribute('href'), /metadc2476437\/m1\/1\//)
+  assert.equal(await cover.evaluate((img) => img.naturalWidth), 1500)
+  await control('larger').click()
+  await control('fit').click()
+  assert.equal(images.length, 0, 'Opening or zooming the cover must not contact UNT')
   await page.keyboard.press('ArrowRight')
   await at('.source[href$="/m1/2/"]').waitFor()
+  if (offline) await at('.sheet button:visible').first().waitFor()
+  else {
+    await at('.sheet img').first().waitFor()
+    assert(images.some((url) => url.includes('/m1/2/')))
+  }
+  console.log('Verified local covers, blank junior cards and loading inside scans only after turning')
   await page.keyboard.press('c')
   const search = at('input[type=search]')
   await search.fill('junior')
@@ -276,7 +284,7 @@ async function books(page) {
   if (other) await other.locator('.yearbooks [data-do=bookmark]').click()
   await control('copy').click()
   const link = await page.evaluate(() => window.copied)
-  if (!offline) assert.equal(new URL(link).hash, '#book=2025.11')
+  if (!offline) assert.equal(link, new URL('/yearbooks#book=2025.11', url).href)
   await control('close').click()
   await page.reload({ timeout: 90000 })
   await ready(page)
@@ -292,6 +300,10 @@ async function books(page) {
   await at('.saved .row').first().click()
   await at('.source[href$="/m1/11/"]').waitFor()
   await control('shelf').click()
+  await at('[data-year="2026"]').click()
+  assert.match(await at('.subtitle').innerText(), /2026.*junior/i)
+  assert.match(await at('.source').getAttribute('href'), /metadc2476437\/m1\/11\/$/)
+  await control('shelf').click()
   await at('[data-year="2021"]').click()
   assert.match(await at('.subtitle').innerText(), /2021.*junior/i)
   assert.match(await at('.source').getAttribute('href'), /\/m1\/12\/$/)
@@ -299,6 +311,8 @@ async function books(page) {
     location.hash = 'book=1993.1'
   })
   await at('.source[href$="/metadc179651/m1/1/"]').waitFor()
+  await at('.sheet[data-state="ready"] img').waitFor()
+  assert(!images.some((url) => url.includes('/m1/1/')), 'Cover links must also be local')
   await control('panel').click()
   await search.fill('mac cafe')
   assert.match(await at('.found .row').first().innerText(), /Mac Café photo/)
@@ -459,7 +473,6 @@ async function touch(seat, book) {
   await at('body:not(.seated)').waitFor({ state: 'attached' })
   if (!offline) {
     await page.goto(book, { timeout: 90000 })
-    await ready(page)
     await at('.yearbooks .source[href$="/m1/11/"]').waitFor()
     await at('.yearbooks [data-do=next]').tap()
     await at('.yearbooks .source[href$="/m1/12/"]').waitFor()
@@ -467,7 +480,53 @@ async function touch(seat, book) {
   console.log('Verified touch, small screens, a fresh visitor, denied storage and the Web Share payload')
 }
 
+async function directShelf() {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true })
+  const requests = []
+  page.on('request', (request) => {
+    if (request.url().startsWith(archive) || /\.bin\b|\/welcome\.jpg/.test(request.url()))
+      requests.push(request.url())
+  })
+  await page.route(archive + '**', (route) => route.abort())
+  await page.goto(new URL('/yearbooks', url).href)
+  assert.equal(await page.title(), 'TAMS yearbooks · Mac Café')
+  const shelf = page.locator('.yearbooks .covers')
+  await shelf.locator('[data-year="2025"]').tap()
+  await page.locator('.sheet[data-state="ready"] img').waitFor()
+  assert.equal(new URL(page.url()).hash, '#book=2025.1')
+  await page.reload()
+  await page.locator('.sheet[data-state="ready"] img').waitFor()
+  await page.goBack()
+  await shelf.waitFor()
+  const oldest = shelf.locator('[data-year="1993"]')
+  await oldest.tap()
+  await page.locator('.sheet[data-state="ready"] img').waitFor()
+  await page.evaluate(() => addEventListener('hashchange', () => (window.returned = true), { once: true }))
+  await page.locator('[data-do=shelf]').tap()
+  await page.waitForURL(new URL('/yearbooks', url).href)
+  await page.waitForFunction(() => window.returned)
+  assert.equal(
+    await page.evaluate(() => document.activeElement.dataset.year),
+    '1993',
+    'return to the selected class',
+  )
+  for (const year of [2025, 2024]) {
+    await shelf.locator(`[data-year="${year}"]`).tap()
+    await page.locator('.sheet[data-state="ready"] img').waitFor()
+    await page.keyboard.press('Escape')
+    await page.waitForURL(new URL('/yearbooks', url).href)
+    assert(await shelf.isVisible(), `Escape after ${year} must return to the class picker`)
+  }
+  await page.keyboard.press('Escape')
+  assert(await shelf.isVisible(), 'Escape on the class picker must not close the page')
+  assert.equal(await page.locator('canvas').count(), 0)
+  assert.deepEqual(requests, [], 'The class picker should open without the room or the archive')
+  await page.close()
+  console.log('Opened the yearbook link, restored the cover on reload and went back to the shelf')
+}
+
 try {
+  if (!offline) await directShelf()
   const { page, link } = await photos()
   const book = await books(page)
   if (!offline && !process.env.LIVE_UNT) {

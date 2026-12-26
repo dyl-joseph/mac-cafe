@@ -5,7 +5,6 @@ import { motes } from './motes.js'
 import { contactShadows } from './contact.js'
 import { meter } from './meter.js'
 import { loadRoom } from './room.js'
-import { loadDorm } from './dorm/room190.js'
 import { light, shootProbe } from './light.js'
 import { outside } from './outside.js'
 import { lens } from './lens.js'
@@ -21,10 +20,19 @@ if (import.meta.env.MODE === 'vercel') inject()
 
 async function init() {
   const search = new URLSearchParams(location.search)
-  const dorm = document.body.classList.contains('dorm')
+  const dorm =
+    import.meta.env.MODE === 'dorm' || (import.meta.env.DEV_SERVER && search.get('room') === '190')
+      ? await import('./dorm/room190.js')
+      : null
   const test = search.has('test'),
     bake = full && search.has('probe')
-  if (window.macAssets) document.getElementById('destination').hidden = true
+  if (dorm) {
+    document.body.classList.add('dorm')
+    document.title = 'Room 190 · McConnell Hall, TAMS'
+    document.querySelector('h1').textContent = 'Room 190'
+    document.querySelector('.touch-tip').textContent = 'Drag to look'
+    document.getElementById('destination').hidden = !!window.macAssets
+  }
   const renderer = new T.WebGLRenderer({
     powerPreference: 'low-power',
     preserveDrawingBuffer: test,
@@ -44,7 +52,7 @@ async function init() {
     console.warn('Unable to load scene texture', path.slice(0, 100))
   const loaded = new Promise((r) => (T.DefaultLoadingManager.onLoad = r))
   T.DefaultLoadingManager.itemStart('room')
-  const model = dorm ? loadDorm() : await loadRoom(canvas)
+  const model = dorm ? dorm.loadDorm() : await loadRoom(canvas)
   scene.add(model.room)
   const breeze = !software && !test && !bake && !matchMedia('(prefers-reduced-motion: reduce)').matches
   const yard = outside(scene, breeze, model.plan)

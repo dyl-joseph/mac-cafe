@@ -1,4 +1,5 @@
 import { gunzipSync } from 'node:zlib'
+import { build } from 'vite'
 import { floorHeight, isCarpet } from '../src/floor.js'
 import { terrain } from '../src/support.js'
 import { plan } from '../src/dorm/plan.js'
@@ -63,7 +64,7 @@ function checkProbes(file, count) {
   }
 }
 checkProbes('public/probe.bin', 1)
-checkProbes('public/room190-probe.bin', 2)
+checkProbes('src/dorm/probe.bin', 2)
 const sun = sunDirection(plan)
 assert(Math.abs(sun.y - sunDirection().y) < 1e-6, 'the dorm and café should have the same sun elevation')
 assert(sun.z < 0 && sun.y > 0, 'the sun must shine into the bedroom through the window')
@@ -108,6 +109,9 @@ for (const { year, book, scan } of classes) {
 }
 for (const book of library) {
   const { year, attribution, sections, printed, joined, pages } = book
+  for (const path of [book.cover, book.thumbnail]) {
+    assert(path && statSync('public' + path).size > 0, 'missing local cover for ' + year)
+  }
   assert(attribution && printed.length === pages, 'scan index for ' + year)
   const sequence = sections.map(([, at]) => at)
   assert.equal(sequence[0], 1)
@@ -130,3 +134,16 @@ assert(
   'gap at page 154',
 )
 console.log('Verified class links, contents and page turns across', library.length, 'yearbooks')
+
+const { output } = await build({ mode: 'vercel', build: { write: false }, logLevel: 'error' })
+assert(
+  output.some((file) => file.fileName === 'yearbooks.html'),
+  'missing standalone yearbooks',
+)
+for (const file of output) {
+  const sources = file.type === 'chunk' ? file.moduleIds : file.originalFileNames
+  for (const source of sources) assert.doesNotMatch(source, /\/dorm\//, 'private room in ' + file.fileName)
+  const contents = file.type === 'chunk' ? file.code : file.source
+  if (typeof contents === 'string') assert.doesNotMatch(contents, /room[ =]?190/i, file.fileName)
+}
+console.log('Verified the public build includes the reader and excludes the development room')

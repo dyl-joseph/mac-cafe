@@ -9,7 +9,7 @@ Run the [doctor](../SKILL.md#doctor) in a clean checkout with the locked depende
 | [Walk, jump and explore](movement.md) | `npm run verify` | Touch movement, landings and collision checks |
 | [Choose display quality](display.md) | `npm run verify` | Persistent settings, actual pixels and stable detail |
 | [Sound, fullscreen and overlay](controls.md) | `npm run test:ui` | Keyboard and toolbar state, focus and input routing |
-| [Switch to Room 190](rooms.md) | `npm run test:ui` | Correct room, live camera, scoped tools and return trip |
+| [Check public and development routes](rooms.md) | `npm run test:ui` and `npm run dorm -- --check` | Public links stay in the café. The development tour supports turning and returning. |
 | [Take photos and revisit seats](photos.md) | `npm run verify -- visits` | Real JPEGs, restored edits and seat links |
 | [Browse the yearbooks](yearbooks.md) | `npm run verify -- visits` | Reader navigation, correct scan requests and bookmarks |
 

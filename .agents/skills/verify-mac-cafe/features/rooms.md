@@ -1,22 +1,22 @@
-# Switch to Room 190
+# Check public and development routes
 
-The café and bedroom have different objects and controls. A visitor can move between them without losing a saved rendering preference.
+The public walkthrough always opens Mac Café. The bedroom is available during local development and in its own exported file.
 
 ## Sub-features
 
-- `switch` changes rooms and returns to the café.
-- `room-link` opens the bedroom directly.
+- `legacy-link` keeps public visits to `/?room=190` in the café.
+- `room-link` opens the bedroom on the development server.
 - `portable-room` allows an offline visit.
 
 ## How to get to it (user POV)
 
-Select High detail. Follow Room 190 in the toolbar, look around, then choose Mac Café. A link ending in `?room=190` also opens the bedroom directly.
+Select High detail and open `/?room=190`. On the built site the café stays visible and the toolbar has no room switch. On the local Vite development server, turn in the bedroom and choose Mac Café to return.
 
 ## Driving it with Playwright
 
-Run `npm run test:ui`. Compare `desktop-room190.png` and `desktop-room190-turn.png`. The heading and link should switch places. The camera responds, High detail persists and café-only tools disappear. On return the photo button must be clickable again.
+Run `npm test` to check the production bundle, then `npm run test:ui`. Compare `desktop-legacy-link.png` and `desktop-legacy-link-turn.png`. The café camera should turn, High detail should persist and the photo button should remain usable.
 
-For the direct route, furniture collisions and offline file, use an isolated checkout. Run `npm run build`, `node tools/portable.mjs --dorm` and `node tools/dorm.mjs --check`. Keep the movement, reset and network logs.
+In an isolated checkout, run `npm run dorm -- --check` for the development route, furniture collisions and offline file. The bedroom hides the café tools and preserves High detail. Check that turning changes the view and returning restores the photo button. Keep the movement, reset and network logs.
 
 ## Gotchas
 

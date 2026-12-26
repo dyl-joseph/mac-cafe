@@ -24,7 +24,7 @@ const room = extract(({ document, window, lastAction }) => {
   return {
     dorm: document.body.classList.contains('dorm'),
     heading: document.querySelector('h1')?.textContent ?? '',
-    destination: document.querySelector('#destination')?.textContent?.trim() ?? '',
+    destination: !!document.querySelector('#destination')?.getClientRects().length,
     cafeTools: !!document.querySelector('#actions')?.getClientRects().length,
     modal: dialogs.length > 0,
     modalNames: dialogs.map((d) => d.getAttribute('aria-labelledby')),
@@ -79,12 +79,9 @@ export const audioMatchesButton = always(() => {
     !ready || (sound === 'true' && label === 'Mute sound') || (sound === 'false' && label === 'Enable sound')
   )
 })
-export const roomsKeepTheirTools = always(() => {
+export const publicCafeOnly = always(() => {
   const { ready, dorm, heading, destination, cafeTools } = room.current
-  if (!ready) return true
-  return dorm
-    ? heading === 'Room 190' && destination === 'Mac Café' && !cafeTools
-    : heading === 'Mac Café' && destination === 'Room 190' && cafeTools
+  return !ready || (!dorm && heading === 'Mac Café' && !destination && cafeTools)
 })
 export const oneDialogAtATime = always(() => {
   const { modalNames, focusBehindModal } = room.current
@@ -135,14 +132,14 @@ const toolbar = clicks.filter(
   (a) =>
     typeof a === 'object' &&
     'Click' in a &&
-    ['audio', 'reset', 'full', 'quality', 'jump', 'books', 'album', 'stand', 'destination'].includes(
+    ['audio', 'reset', 'full', 'quality', 'jump', 'books', 'album', 'stand'].includes(
       a.Click.fingerprint.id ?? '',
     ),
 )
 const playing = () => room.current.ready && !room.current.modal
 export const play = weighted([
   [5, keys.when(playing)],
-  [1, visits.when(() => playing() && !room.current.dorm)],
+  [1, visits.when(playing)],
   [3, toolbar.when(playing)],
   [2, turn.when(playing)],
   [6, dialogKeys.when(() => room.current.modal)],

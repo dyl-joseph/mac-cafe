@@ -18,7 +18,7 @@ fi
 "${CXX:-g++}" tools/bake.cpp -o tools/bake -std=c++17 -O3 -ffast-math "${opts[@]}" "${libs[@]}"
 OMP_NUM_THREADS="${OMP_NUM_THREADS:-4}" python3 tools/solve.py "$@"
 if [[ "${2:-}" == --dorm ]]; then
-  cp tools/dorm-gi.bin public/room190-gi.bin
+  cp tools/dorm-gi.bin src/dorm/gi.bin
 else
   cp tools/gi.bin public/gi.bin
 fi

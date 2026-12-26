@@ -9,7 +9,14 @@ const JUNIORS = [
 // Page 154 of the 2000 book was not scanned, so scan 156 is a right-hand page without a partner.
 const GAPS = { 2000: 156 }
 
-export const library = editions.map((book) => ({ ...book, ...scans[book.year] }))
+const asset = (path) => globalThis.macAssets?.[path] ?? path
+
+export const library = editions.map((book) => ({
+  ...book,
+  ...scans[book.year],
+  cover: asset(`/covers/${book.year}.jpg`),
+  thumbnail: asset(`/covers/shelf/${book.year}.webp`),
+}))
 export const bookOf = (year) => library.find((book) => book.year === year)
 export const classes = [
   ...library.map((book) => ({ year: book.year, book, scan: 1 })),
