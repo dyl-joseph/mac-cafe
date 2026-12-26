@@ -37,7 +37,17 @@ async function room({ mobile = false, storage = true, link = url } = {}) {
   await page.addInitScript(
     ({ storage, mobile }) => {
       Object.defineProperty(navigator, 'clipboard', {
-        value: { writeText: (text) => (window.copied = text) },
+        value: {
+          writeText: (text) => (window.copied = text),
+          async write([item]) {
+            if (!navigator.userActivation.isActive) throw Error('Copy image left the tap handler')
+            if (window.denyCopy) throw new DOMException('Denied', 'NotAllowedError')
+            const blob = await item.getType('image/png')
+            const image = await createImageBitmap(blob)
+            window.pasted = [blob.type, image.width, image.height]
+            image.close()
+          },
+        },
       })
       Object.defineProperty(navigator, 'canShare', {
         value: ({ files }) => mobile && files?.length === 1 && files[0] instanceof File,
@@ -75,12 +85,12 @@ async function ready(page) {
 async function saveImage(page, format) {
   const save = page.locator('.album a[download][href]')
   const { width, height, range } = await save.evaluate(measurePhoto)
-  assert.deepEqual([width, height], format === 'story' ? [1080, 1920] : [1408, 1712])
+  assert.deepEqual([width, height], format === 'social' ? [1080, 1920] : [1408, 1712])
   assert(range > 50, 'The photo should show the room even after rendering goes idle')
   const download = page.waitForEvent('download')
   await save.click()
   const file = await download
-  assert.match(file.suggestedFilename(), format === 'story' ? /-story\.jpg$/ : /\d\.jpg$/)
+  assert.match(file.suggestedFilename(), format === 'social' ? /-social\.jpg$/ : /\d\.jpg$/)
   assert.equal(await file.failure(), null)
 }
 
@@ -106,6 +116,17 @@ async function photos() {
   await at('#aim').waitFor()
   await page.mouse.click(570, 465)
   await at('#stand').waitFor()
+  assert.match(await at('#notice').innerText(), /Press E to stand up/)
+  assert.equal(await at('#stand kbd').innerText(), 'E')
+  await page.clock.fastForward(3800)
+  assert(await at('#notice').isHidden())
+  assert(await at('#stand kbd').isVisible(), 'E should stay visible after the notice fades')
+  await page.keyboard.press('e')
+  await at('body:not(.seated)').waitFor({ state: 'attached' })
+  await at('#reset').click()
+  await page.waitForTimeout(350)
+  await page.mouse.click(570, 465)
+  await at('#stand').waitFor()
   await page.mouse.move(3, 3)
   await page.waitForTimeout(2100)
   await page.keyboard.press('c')
@@ -114,12 +135,28 @@ async function photos() {
   await at('#album').click()
   await at('.album [data-id]').click()
   await saveImage(page, 'print')
+  await photo('copyImage').click()
+  await at('[data-part=status]').filter({ hasText: 'Image copied.' }).waitFor()
+  assert.deepEqual(await page.evaluate(() => window.pasted), ['image/png', 1408, 1712])
+  await page.clock.fastForward(5200)
+  assert.equal(await at('[data-part=status]').textContent(), '')
+  assert.equal(await at('.album-format label').last().innerText(), 'Post on social media')
   assert((await photo('share').count()) === 0)
   await at('[name="caption"]').pressSequentially('WASD club & <friends>')
   await at('[name="year"]').fill('2024')
   await at('.album-format label').last().click()
-  await saveImage(page, 'story')
-  assert.match(await at('.album-story').getAttribute('alt'), /Who sat next to you/)
+  await saveImage(page, 'social')
+  await photo('copyImage').click()
+  await at('[data-part=status]').filter({ hasText: 'Image copied.' }).waitFor()
+  assert.deepEqual(await page.evaluate(() => window.pasted), ['image/png', 1080, 1920])
+  await page.evaluate(() => {
+    window.denyCopy = true
+  })
+  await photo('copyImage').click()
+  await at('[data-part=status]').filter({ hasText: 'Use Save image' }).waitFor()
+  await page.clock.fastForward(5200)
+  assert.match(await at('[data-part=status]').innerText(), /Use Save image/)
+  assert.match(await at('.album-social').getAttribute('alt'), /Who sat next to you/)
   await photo('copy').click()
   const link = await page.evaluate(() => window.copied)
   if (offline) assert.equal(link, undefined)
@@ -128,7 +165,10 @@ async function photos() {
     assert.equal(new URL(link).search, '')
   }
   await photo('close').click()
-  await at('#stand').click()
+  await at('.album:not([open])').evaluate((album) =>
+    album.dispatchEvent(new KeyboardEvent('keydown', { key: 'e', code: 'KeyE', bubbles: true })),
+  )
+  assert(await at('#stand').isHidden(), 'E must stand up even if focus is still on the closed album')
   await page.reload({ timeout: 90000 })
   await ready(page)
   await at('#album').click()
@@ -156,7 +196,9 @@ async function photos() {
   })
   await at('.album[open] [name=caption]').waitFor()
   await photo('close').click()
-  console.log('Captured a seated view, downloaded both formats, restored edits and handled an early tap')
+  console.log(
+    'Captured a seated view, copied and downloaded both formats, restored edits and handled an early tap',
+  )
   return { page, link }
 }
 
@@ -167,27 +209,50 @@ async function books(page) {
   page.on('request', (r) => {
     if (r.url().startsWith(archive)) images.push(r.url())
   })
-  await page.evaluate(
-    (hash) =>
-      new Promise((resolve) => {
-        addEventListener('hashchange', () => requestAnimationFrame(resolve), { once: true })
-        location.hash = hash
-      }),
-    table,
-  )
+  const visit = (spot) =>
+    page.evaluate(
+      (hash) =>
+        new Promise((resolve) => {
+          addEventListener('hashchange', () => requestAnimationFrame(() => requestAnimationFrame(resolve)), {
+            once: true,
+          })
+          location.hash = hash
+        }),
+      spot,
+    )
+  await visit(table)
+  if (!offline && !process.env.LIVE_UNT) {
+    const brightness = async () => {
+      const jpeg = await page.screenshot({ type: 'jpeg', quality: 94 })
+      const src = 'data:image/jpeg;base64,' + jpeg.toString('base64')
+      return (await page.evaluate(measurePhoto, { src })).mean
+    }
+    const first = await brightness()
+    await visit('#view=1,d00,1.5708,0.26')
+    await visit(table)
+    const revisited = await brightness()
+    assert(Math.abs(first - revisited) < 1, `Yearbook wall brightness changed from ${first} to ${revisited}`)
+  }
   await page.mouse.move(615, 279)
   await page.waitForFunction(() => document.getElementById('aim').textContent.includes('yearbook'))
   await page.mouse.click(615, 279)
   await at('[data-year="2025"]').waitFor()
   assert.equal(await at('.cover:not(.junior)').count(), 32)
-  assert.equal(images.length, 0, 'Choosing a class must not fetch scans')
+  if (!offline) {
+    await at('[data-year="2025"] .board img').waitFor()
+    assert(
+      images.every((url) => url.includes('/m1/1/')),
+      'The shelf may request cover scans only',
+    )
+    assert.match(await at('[data-year="2025"] img').getAttribute('src'), /metadc2476437\/m1\/1\//)
+  }
   await at('[data-year="2025"]').click()
   if (offline) {
     await at('.sheet button:visible').waitFor()
     assert.match(await at('.source').getAttribute('href'), /metadc2476437\/m1\/1\//)
   } else {
     await at('.sheet img').first().waitFor()
-    assert(images[0].includes('/metadc2476437/m1/1/'))
+    assert(images.some((url) => url.includes('/metadc2476437/m1/1/')))
   }
   await page.keyboard.press('ArrowRight')
   await at('.source[href$="/m1/2/"]').waitFor()
@@ -249,6 +314,97 @@ async function books(page) {
   return link
 }
 
+async function scanLoading(page) {
+  const reader = page.locator('.yearbooks')
+  const scans = []
+  const current = Promise.withResolvers()
+  const next = Promise.withResolvers()
+  let denyDetail = true
+  await page.route(archive + '**', async (route) => {
+    const url = route.request().url()
+    const scan = Number(url.match(/\/m1\/(\d+)\//)[1])
+    scans.push(scan)
+    if (url.includes('/full/max/')) {
+      if (denyDetail && scan === 44) return route.abort()
+    } else if (scan < 44) await current.promise
+    else if (scan < 46) await next.promise
+    return route.fulfill({ path: sample })
+  })
+  await page.evaluate(() => (location.hash = 'book=2025.42'))
+  const busy = reader.locator('.spread > .sheet[aria-busy="true"]')
+  await busy.nth(1).waitFor()
+  assert.match(await busy.first().innerText(), /Loading scan 42/)
+  assert.equal(
+    await busy
+      .first()
+      .locator('.note')
+      .evaluate((n) => getComputedStyle(n, '::before').animationName),
+    'yearbooks-spin',
+  )
+  const upcoming = [44, 45].map((n) => page.waitForRequest((r) => r.url().includes('/m1/' + n + '/')))
+  current.resolve()
+  await Promise.all(upcoming)
+  await page.keyboard.press('ArrowRight')
+  await reader.locator('.source[href$="/m1/44/"]').waitFor()
+  await busy.nth(1).waitFor()
+  next.resolve()
+  await reader.locator('.spread > .sheet[data-state=ready]').nth(1).waitFor()
+  assert.deepEqual(scans.filter((n) => n <= 45).sort(), [42, 43, 44, 45], 'reuse the pending spread')
+  await reader.locator('[data-do=larger]').click()
+  const limited = reader.locator('.sheet[data-state=limited]')
+  await limited.locator('img').waitFor()
+  const retry = limited.getByText('Try again')
+  const button = await retry.boundingBox()
+  const area = await reader.locator('.desk').boundingBox()
+  assert(button.y + button.height <= area.y + area.height, 'The zoomed page must keep retry above the footer')
+  denyDetail = false
+  await retry.click()
+  await reader.locator('.spread > .sheet[data-state=ready] img[src*="/full/max/"]').nth(1).waitFor()
+  await reader.locator('[data-do=close]').click()
+  await page.unroute(archive + '**')
+  console.log('Verified scan progress, in-flight page turns and retrying detail over a readable preview')
+}
+
+async function slowScans(page) {
+  const preview = Promise.withResolvers()
+  const fallback = Promise.withResolvers()
+  const detail = Promise.withResolvers()
+  const reader = page.locator('.yearbooks')
+  await page.route(archive + '**', async (route) => {
+    const url = route.request().url()
+    if (url.includes('/med_res/')) await preview.promise
+    else if (url.includes('/full/700,')) await fallback.promise
+    else await detail.promise
+    return route.fulfill({ path: sample })
+  })
+  try {
+    await page.evaluate(() => (location.hash = 'book=2025.62'))
+    await reader.locator('.sheet[data-state=loading]').nth(1).waitFor()
+    const alternate = page.waitForRequest((r) => r.url().includes('/m1/62/full/700,'))
+    await page.clock.fastForward(7100)
+    await alternate
+    await reader.locator('.sheet[data-state=slow]').nth(1).waitFor()
+    await page.clock.fastForward(2000)
+    preview.resolve()
+    await reader.locator('.sheet[data-state=ready] img[src*="/med_res/"]').nth(1).waitFor({ timeout: 5000 })
+    await page.setViewportSize({ width: 1920, height: 1260 })
+    const readable = reader.locator('.sheet[aria-busy=true] img[src*="/med_res/"]')
+    await readable.nth(1).waitFor({ timeout: 5000 })
+    fallback.resolve()
+    await page.clock.fastForward(9000)
+    assert.equal(await readable.count(), 2, 'The preview stays visible while higher detail is slow')
+    detail.resolve()
+    await reader.locator('.sheet[data-state=ready] img[src*="/full/max/"]').nth(1).waitFor()
+    await reader.locator('[data-do=close]').click()
+    console.log('Kept the first request alive past seven seconds and sharpened the visible preview')
+  } finally {
+    preview.resolve()
+    fallback.resolve()
+    detail.resolve()
+    await page.unroute(archive + '**')
+  }
+}
+
 async function touch(seat, book) {
   const page = await room({ mobile: true, storage: false, link: seat })
   const at = (selector) => page.locator(selector)
@@ -271,6 +427,7 @@ async function touch(seat, book) {
   await page.waitForTimeout(300)
   await page.touchscreen.tap(179, 473)
   await at('#stand').waitFor()
+  assert(await at('#stand kbd').isHidden())
   await page.clock.fastForward(30000)
   assert(await at('#notice').isVisible())
   assert.match(await at('#notice').innerText(), /Tap the camera/)
@@ -297,6 +454,8 @@ async function touch(seat, book) {
       )
     }
   }
+  await at('#stand').tap()
+  await at('body:not(.seated)').waitFor({ state: 'attached' })
   if (!offline) {
     await page.goto(book, { timeout: 90000 })
     await ready(page)
@@ -310,6 +469,10 @@ async function touch(seat, book) {
 try {
   const { page, link } = await photos()
   const book = await books(page)
+  if (!offline && !process.env.LIVE_UNT) {
+    await scanLoading(page)
+    await slowScans(page)
+  }
   await page.context().close()
   await touch(link, book)
   assert.deepEqual(errors, [])
