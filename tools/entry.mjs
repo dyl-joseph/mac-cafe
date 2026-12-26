@@ -1,0 +1,77 @@
+import assert from 'node:assert/strict'
+import { launchBrowser } from './browser.mjs'
+
+const browser = await launchBrowser(['--enable-unsafe-swiftshader'], { graphics: true })
+try {
+  for (const path of ['/?quality=fine', '/yearbooks#book=2025.1']) {
+    const url = new URL(path, process.env.URL)
+    const visitor = await browser.newPage()
+    await visitor.route('**/*', (route) => {
+      const request = route.request()
+      return request.isNavigationRequest() ? route.continue() : route.abort()
+    })
+    await visitor.goto(url.href)
+    const resources = await visitor.evaluate(() => [
+      document.querySelector('script[type=module][src]').src,
+      document.querySelector('link[rel=modulepreload]').href,
+      ...Array.from(document.querySelectorAll('link[rel=stylesheet]'), (link) => link.href),
+    ])
+    assert(resources.length >= 3)
+    await visitor.close()
+    for (const resource of resources) {
+      const page = await browser.newPage({
+        viewport: { width: 360, height: 740 },
+        hasTouch: true,
+        isMobile: true,
+      })
+      const errors = []
+      page.on('pageerror', (error) => errors.push(error.message))
+      let blocked = resource
+      let drops = 0
+      let navigations = 0
+      await page.route('**/*', (route) => {
+        const request = route.request()
+        if (new URL(request.url()).origin !== url.origin) {
+          errors.push(request.url())
+          return route.abort()
+        }
+        if (request.isNavigationRequest()) navigations++
+        if (
+          blocked &&
+          /\/(room\.bin|probe\.bin|assets\/room-[^/]+\.dat)$/.test(new URL(request.url()).pathname)
+        )
+          errors.push('Loaded the room behind the retry button')
+        if (request.url() === blocked) {
+          drops++
+          return route.abort('internetdisconnected')
+        }
+        return route.continue()
+      })
+      const retry = page.getByRole('button', { name: 'Reload page' })
+      await page.goto(url.href)
+      assert(drops > 0, resource)
+      assert.equal(navigations, 1)
+      assert.equal(await page.locator('canvas, dialog[open]').count(), 0, resource)
+      assert.equal(await retry.count(), 1, resource)
+      assert(await retry.evaluate((button) => button === document.activeElement))
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+
+      blocked = null
+      await Promise.all([page.waitForEvent('load'), url.hash ? page.keyboard.press('Enter') : retry.tap()])
+      assert.equal(navigations, 2)
+      assert.equal(page.url(), url.href)
+      assert.equal(await retry.count(), 0)
+      if (url.hash) await page.locator('.sheet[data-state="ready"] img').first().waitFor()
+      else {
+        await page.waitForFunction(() => window.ready, null, { timeout: 90000 })
+        await page.getByRole('button', { name: 'Yearbooks' }).tap()
+        await page.locator('.yearbooks .covers').waitFor()
+      }
+      assert.deepEqual(errors, [])
+      console.log('Recovered', path, resource)
+      await page.close()
+    }
+  }
+} finally {
+  await browser.close()
+}
