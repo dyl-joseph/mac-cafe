@@ -1,4 +1,5 @@
-import { desks } from './furniture.js'
+import { bookTable, desks } from './furniture.js'
+import { arrangeYearbooks } from './bookTable.js'
 import { font } from './font.js'
 import { footprint } from './contact.js'
 import * as T from 'three'
@@ -1222,4 +1223,11 @@ export function tables(scene, block) {
       place('coffee', -0.34, 0.178, -0.5)
     }
   })
+
+  const { x, z, width, depth, height } = bookTable
+  const display = put(scene, new T.Group(), x, height, z)
+  display.rotation.y = -Math.PI / 2
+  studyTable(display, materials, false)
+  arrangeYearbooks(display, materials)
+  block(x, z, depth, width)
 }

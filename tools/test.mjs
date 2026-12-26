@@ -59,6 +59,8 @@ const offset = 4 + room.readUInt32LE(0)
 const { sourceVertices, imageSizes, meshes, textures, support } = JSON.parse(
   room.toString('utf8', 4, offset),
 )
+const covers = meshes.map(({ material }) => material.userData?.yearbook).filter(Boolean)
+assert.deepEqual(covers.sort(), [1993, 2023, 2025], 'yearbook covers on the packed study table')
 const surfaces = terrain(support)
 for (const [name, x, z, height] of [
   ['carpet', 0.35, 1.12, 0],
@@ -66,6 +68,7 @@ for (const [name, x, z, height] of [
   ['desk', -4.91, 1.35, 0.75],
   ['backpack', -0.685, -2.481, 0.487],
   ['ice machine', 10.48, -0.49, 2.1],
+  ['yearbook display', 10.15, 8.5, 0.75],
 ]) {
   const { ground, roof } = surfaces.contact(x, z, height, true)
   assert(Math.abs(ground - height) < 0.01, name + ' landing')

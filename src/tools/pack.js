@@ -2,9 +2,9 @@ import { loadFonts } from '../font.js'
 import { MeshoptEncoder as encoder, MeshoptSimplifier as simplifier } from 'meshoptimizer'
 import { interior } from '../interior.js'
 
-async function chart(image) {
+async function chart(image, keepResolution) {
   const canvas = document.createElement('canvas')
-  const scale = Math.min(1, Math.sqrt(768000 / (image.width * image.height)))
+  const scale = keepResolution ? 1 : Math.min(1, Math.sqrt(768000 / (image.width * image.height)))
   canvas.width = Math.round(image.width * scale)
   canvas.height = Math.round(image.height * scale)
   const ctx = canvas.getContext('2d')
@@ -32,7 +32,7 @@ function palette(room) {
       if (!t?.isTexture || meta.textures[t.uuid]) continue
       if (!sources.has(t.source)) {
         sources.set(t.source, t.name || images.length)
-        if (!t.name) images.push(chart(t.image))
+        if (!t.name) images.push(chart(t.image, t.userData.keepResolution))
       }
       const { wrapS, wrapT, repeat, flipY, colorSpace, anisotropy, format } = t
       meta.textures[t.uuid] = { uuid: String(textures.length) }

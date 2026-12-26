@@ -12,7 +12,7 @@ import { reflections } from './motion.js'
 import { walk } from './walk.js'
 import { display } from './display.js'
 import { quality } from './quality.js'
-import { addYearbooks } from './bookTable.js'
+import { nearbyCovers } from './bookTable.js'
 import { places } from './places.js'
 import { visits } from './visits.js'
 
@@ -62,7 +62,7 @@ async function init() {
   }
 
   const targets = places(model.walls)
-  addYearbooks(model)
+  const covers = nearbyCovers(model.room, still)
   camera.layers.enable(1)
   scene.add(contactShadows(model.patches))
   motes(scene, breeze)
@@ -70,7 +70,8 @@ async function init() {
   const mirrors = reflections(scene, model.room, yard, renderer)
   const output = !test && !software ? display(gl, still) : null
   let settings, cleanup
-  let firstFrame = true
+  let firstFrame = true,
+    resetExposure = false
   const fit = quality(software, full, test, resize)
   let viewWidth, viewHeight, density, resolution, resizing
 
@@ -119,6 +120,7 @@ async function init() {
   function draw(t, photo = false) {
     // A display switch can change only the pixel ratio without a resize event.
     if (density !== devicePixelRatio) sizeView()
+    if (!test) covers(camera.position)
     mirrors.prepare(renderer, camera, settings.saver)
     // Submit off-camera batches once so the first turn never has to compile
     // their materials or upload their textures.
@@ -165,7 +167,8 @@ async function init() {
     still()
   }
 
-  function wake() {
+  function wake({ relocated = false } = {}) {
+    resetExposure ||= relocated
     if (ready && !pending && !document.hidden && !gl.isContextLost())
       pending = requestAnimationFrame(frame)
   }
@@ -191,7 +194,8 @@ async function init() {
       return
     }
     if (!last) clearTimeout(cleanup)
-    draw(t)
+    draw(resetExposure ? 0 : t)
+    resetExposure = false
     visit?.moved()
     last = t
     next = (t - next >= settings.interval ? t : next) + settings.interval

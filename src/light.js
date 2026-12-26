@@ -85,7 +85,7 @@ export async function light(renderer, scene, { room }, bake) {
   renderer.domElement.addEventListener('webglcontextrestored', sunlight)
   scene.userData.sun = sun
   if (!bake) {
-    const res = await fetch(window.macAssets?.['/probe.bin'] || '/probe.bin?rev=8')
+    const res = await fetch(window.macAssets?.['/probe.bin'] || '/probe.bin?rev=yearbooks-1')
     if (!res.ok) throw Error('Unable to load room reflections')
     const data = await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
     const tex = new T.DataTexture(

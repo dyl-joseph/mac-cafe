@@ -17,7 +17,7 @@ async function sourceRoom() {
   const { interior } = await import('./interior.js')
   const model = interior()
   const gi = new Uint8Array(
-    await (await fetch(window.macAssets?.['/gi.bin'] || '/gi.bin?rev=8')).arrayBuffer(),
+    await (await fetch(window.macAssets?.['/gi.bin'] || '/gi.bin?rev=yearbooks-1')).arrayBuffer(),
   )
   if (gi.length !== 3 * model.count) throw Error('Rebake lighting for updated mesh')
   for (const o of model.room.children) {
@@ -34,7 +34,7 @@ export async function loadRoom(canvas) {
     await fonts
     return sourceRoom()
   }
-  const response = await fetch(window.macAssets?.['/room.bin'] || '/room.bin?rev=9')
+  const response = await fetch(window.macAssets?.['/room.bin'] || '/room.bin?rev=yearbooks-1')
   if (!response.ok) throw Error('Unable to load the room')
   const [data] = await Promise.all([response.arrayBuffer(), MeshoptDecoder.ready, fonts])
   let at = 4

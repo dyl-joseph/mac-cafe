@@ -1,9 +1,8 @@
 import * as T from 'three'
-import { desks, loungeLayout } from './furniture.js'
+import { bookTable, desks, loungeLayout } from './furniture.js'
 import { floorHeight } from './floor.js'
 
 const half = Math.PI / 2
-export const bookTable = { x: 10.56, z: 8.58, width: 1.5, depth: 0.64 }
 
 function box(x, y, z, width, height, depth) {
   return new T.Box3().setFromCenterAndSize(new T.Vector3(x, y, z), new T.Vector3(width, height, depth))
@@ -61,10 +60,14 @@ export function places(walls) {
     back: 0,
     question: 'What did you play here?',
   })
-  const { x, z, width, depth } = bookTable
-  const books = box(0, 0.8, 0, width, 0.52, depth)
-  const sign = box(0, 1.76, -0.34, 1.3, 0.83, 0.12)
-  target('books', x, 0, z, -half, [books, sign])
+  const { x, z, width, depth, height, signHeight, stacks } = bookTable
+  const signTarget = box(0, signHeight, -depth / 2, 1.32, 0.84, 0.05)
+  target('books', x, 0, z, -half, [
+    box(0, height, 0, width, 0.12, depth),
+    signTarget,
+    box(0, height + 0.15, 0.05, 0.27, 0.32, 0.23),
+    ...stacks.map((s) => box(s.x, height + 0.055, s.z, 0.33, 0.12, 0.33)),
+  ])
   const blockers = walls
     .filter((w) => w[4])
     .map(([a, b, c, d]) => box((a + c) / 2, 1.8, (b + d) / 2, c - a, 3.6, d - b))
