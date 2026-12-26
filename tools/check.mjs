@@ -90,7 +90,12 @@ try {
     hasTouch: true,
     isMobile: true,
   })
-  if (process.env.OFFLINE) await touch.context().setOffline(true)
+  if (process.env.OFFLINE) {
+    await touch.context().setOffline(true)
+    await touch.addInitScript(() => {
+      delete Uint8Array.fromBase64
+    })
+  }
   await openScene(touch, page.url(), { navigationTimeout: 30000 })
   for (const [width, height] of [
     [820, 1180],
