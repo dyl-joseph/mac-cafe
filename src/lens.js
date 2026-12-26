@@ -186,12 +186,13 @@ export function lens(renderer, camera, metering, fast, shared) {
       target.setSize(w, h)
     },
     // Queues every shader so the driver can build them while the room downloads.
-    async compile(scene) {
+    async compile(scene, objects) {
       renderer.setRenderTarget(target)
-      const room = renderer.compileAsync(scene, camera)
+      const programs = objects.map((object) => renderer.compileAsync(object, camera, scene))
       renderer.setRenderTarget(null)
-      await Promise.all([room, renderer.compileAsync(new T.Mesh(new T.BufferGeometry(), mat), camera)])
+      await Promise.all(programs)
     },
+    ready: renderer.compileAsync(new T.Mesh(new T.BufferGeometry(), mat), camera),
     render(scene, t, extended = false) {
       uniforms.extended.value = extended
       renderer.setRenderTarget(target)

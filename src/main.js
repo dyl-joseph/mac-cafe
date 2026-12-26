@@ -54,6 +54,8 @@ async function init() {
     console.error(error)
     return retry('Use a browser with WebGL 2 enabled to view the scene.')
   }
+  // Reading the log of a working shader makes the browser wait for its compiler.
+  renderer.debug.checkShaderErrors = import.meta.env.DEV || test
   const canvas = renderer.domElement
   const gl = renderer.getContext(),
     info = gl.getExtension('WEBGL_debug_renderer_info')
@@ -79,7 +81,8 @@ async function init() {
     const targets = dorm ? null : places(model.walls)
     const view = bake ? {} : effects(model, yard)
     const leafShadows = bake ? null : compile()
-    const stream = model.zones && roomStream(model, reflect, renderer)
+    const stream =
+      model.zones && roomStream(model, reflect, (meshes) => view.post.compile(scene, meshes), renderer)
     if (stream) await stream.load(test ? stream.missing : [startingRoom(targets)])
     else await Promise.all([irradiance, reflect?.(model.plan ? 'hall' : 'park')])
     await Promise.all([view.shaders, leafShadows])
@@ -91,8 +94,10 @@ async function init() {
     motes(scene, breeze)
     const post = lens(renderer, camera, meter(renderer), software, scene.userData.shared)
     const mirrors = reflections(scene, model, yard, renderer)
-    return { post, mirrors, shaders: post.compile(scene) }
+    const shaders = [post.ready, post.compile(scene, model.zones ? around(model.room) : [scene])]
+    return { post, mirrors, shaders: Promise.all(shaders) }
   }
+  const around = (room) => scene.children.filter((object) => object !== room)
   function startingRoom({ seats }) {
     const [x, , z] = spawn
     const view = readView(location.hash, seats)
