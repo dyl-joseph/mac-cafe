@@ -537,6 +537,21 @@ async function directShelf() {
     await page.waitForURL((current) => current.href !== before)
     assert(await toast.isVisible(), 'Page controls must work while the bookmark message is visible')
   }
+  await page.setViewportSize({ width: 892, height: 360 })
+  await page.addInitScript(() => {
+    addEventListener('DOMContentLoaded', () => {
+      for (const animation of document.querySelector('.yearbooks .frame').getAnimations()) {
+        animation.pause()
+        animation.currentTime = 0
+      }
+    })
+  })
+  await page.goto(new URL('/yearbooks?resize#book=2025.1', url).href)
+  await page.setViewportSize({ width: 1280, height: 740 })
+  const clipped = await page.locator('.foot button, .foot input').evaluateAll((controls) =>
+    controls.filter((el) => el.getBoundingClientRect().bottom > innerHeight).map((el) => el.ariaLabel),
+  )
+  assert.deepEqual(clipped, [], 'Keep page controls inside the viewport while the reader opens')
   await page.close()
   console.log('Opened the yearbook link, restored the cover on reload and went back to the shelf')
 }
