@@ -46,8 +46,19 @@ async function init() {
     document.querySelector('h1').textContent = 'Room 190'
     document.querySelector('.touch-tip').textContent = 'Drag to look'
     document.getElementById('destination').hidden = !!window.macAssets
-  } else if (!test && !full && !location.hash && !search.has('room') && openZones.includes('lobby'))
-    arrivals.showModal()
+  } else if (!test && !full && !search.has('room') && openZones.includes('lobby')) {
+    const heading = document.querySelector('#location h1')
+    const buttons = arrivals.querySelectorAll('.destinations button')
+    for (const button of buttons) {
+      if (button.value === location.hash) heading.textContent = button.textContent
+    }
+    if (!location.hash) {
+      arrivals.onsubmit = ({ submitter }) => {
+        if (submitter.value !== '#yearbooks') heading.textContent = submitter.textContent
+      }
+      arrivals.showModal()
+    }
+  }
   let renderer
   try {
     renderer = new T.WebGLRenderer({

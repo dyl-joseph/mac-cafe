@@ -5,16 +5,16 @@ The homepage shows the location picker over Mac Café. The same site opens the c
 ## Sub-features
 
 - `arrival` opens Mac Café, Lobby, Smitty, Mail Alcove or Foyer from a single row of buttons.
-- `hall` reaches reception through the café doorway, the **Enter McConnell Hall** button or a direct link.
+- `hall` reaches reception through the café doorway, the location picker or a direct link.
 - `legacy-link` keeps public visits to `/?room=190` in the café.
 - `room-link` opens the bedroom on the development server.
 - `portable-room` allows an offline visit.
 
 ## How to get to it (user POV)
 
-Look for a slow turn across Mac Café and back from a fixed spot. With reduced motion enabled, the view stays still. Choose **Smitty**, then the grid icon. Press **Esc** to return to Smitty.
+Look for a slow turn across Mac Café and back from a fixed spot. With reduced motion enabled, the view stays still. Choose **Smitty**, then **Places**. Press **Esc** to return to Smitty.
 
-Choose **Mac Café**, then **Enter McConnell Hall** above the café name. Check that the location changes to Lobby without changing the address. Press **R** to return, then walk through the middle door. The stair door beside the front desk stays closed. Continue past reception and the two mirrors to Smitty.
+Choose **Mac Café**, then **Places** and **Lobby**. Check that the location changes to Lobby without changing the address. Press **R** to return, then walk through the middle door. The stair door beside the front desk stays closed. Continue past reception and the two mirrors to Smitty.
 
 Select High detail and open `/?room=190`. On the built site the café stays visible and the toolbar has no room switch. On the local Vite development server, turn in the bedroom and choose Mac Café to return.
 

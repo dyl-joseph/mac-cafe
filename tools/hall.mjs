@@ -59,15 +59,16 @@ async function room(mobile) {
   return page
 }
 
-async function enterHall(page, touch) {
-  const entry = page.getByRole('button', { name: 'Enter McConnell Hall' })
-  assert(await entry.isVisible(), 'Missing hall entrance in Mac Café')
+async function chooseLobby(page, touch) {
   const address = page.url()
-  if (touch) await entry.tap()
-  else await entry.click()
+  for (const name of ['Places', 'Open Lobby']) {
+    const button = page.getByRole('button', { name, exact: true })
+    if (touch) await button.tap()
+    else await button.click()
+  }
   assert.equal(await page.locator(location).textContent(), 'Lobby')
   assert.equal(page.url(), address)
-  assert(await entry.isHidden())
+  assert(await page.locator('#arrivals').isHidden())
 }
 
 async function openView(page, destination, fragment) {
@@ -218,7 +219,7 @@ try {
   assert.equal(await desktop.locator(location).textContent(), 'Mac Café')
   links.cafe = '#cafe'
   await shot(desktop, 'cafe')
-  await enterHall(desktop, false)
+  await chooseLobby(desktop, false)
   async function visit(name, room, ...pose) {
     await go(desktop, room, ...pose)
     assert.notEqual(await desktop.locator('#notice').textContent(), 'This spot is unavailable.', name)
@@ -304,7 +305,7 @@ try {
   await go(touch, 'Mac Café', 11.51, 17.36, 0)
   const warning = touch.getByText('This spot is unavailable.', { exact: true })
   assert(await warning.isVisible())
-  await enterHall(touch, true)
+  await chooseLobby(touch, true)
   assert(await warning.isHidden(), 'The old stair warning still covers reception')
   await go(touch, 'Mail Alcove', 7.23, 15.12, 1.526, -0.045)
   for (const [width, height] of [

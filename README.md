@@ -1,6 +1,6 @@
 # Mac Café • McConnell Hall, UNT
 
-Choose a starting point in [McConnell Hall](https://mac-cafe.vercel.app/). The camera turns slowly across Mac Café while you choose. Enable reduced motion on your device for a still view. The grid button opens the location picker again. Press **Esc** to return to your previous spot.
+Choose a starting point in [McConnell Hall](https://mac-cafe.vercel.app/). The camera turns slowly across Mac Café while you choose. Enable reduced motion on your device for a still view. Select **Places** to choose another location or press **Esc** in the picker to return to your previous spot.
 
 [Mac Café](https://mac-cafe.vercel.app/#cafe) · [Lobby](https://mac-cafe.vercel.app/#hall) · [Smitty](https://mac-cafe.vercel.app/#smitty) · [Mail Alcove](https://mac-cafe.vercel.app/#mail) · [Foyer](https://mac-cafe.vercel.app/#foyer) · [TAMS yearbooks](https://mac-cafe.vercel.app/yearbooks) · [Interior guide and reference footage](docs/McConnell.md)
 

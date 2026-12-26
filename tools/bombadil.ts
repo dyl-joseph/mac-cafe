@@ -13,7 +13,7 @@ const room = extract(({ document, window, lastAction }) => {
   const height = window.innerHeight
   const bounds = canvas?.getBoundingClientRect()
   const clipped = [
-    ...document.querySelectorAll('#destination, #enterHall, #arrivals button, #hud nav button, #quality, #pad, #jump, #seatActions button'),
+    ...document.querySelectorAll('#destination, #arrivals button, #hud nav button, #quality, #pad, #jump, #seatActions button'),
   ]
     .filter((el) => el.getClientRects().length)
     .filter((el) => {

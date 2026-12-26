@@ -1,6 +1,6 @@
 # Walk through McConnell Hall
 
-Start in [Mac Café](https://mac-cafe.vercel.app/#cafe) or go straight to the [front desk](https://mac-cafe.vercel.app/#hall). Use the grid button to choose a different starting point. In the café, choose **Enter McConnell Hall** above the room name to reach the lobby. Choose **Reset view** to return to the café.
+Start in [Mac Café](https://mac-cafe.vercel.app/#cafe) or go straight to the [front desk](https://mac-cafe.vercel.app/#hall). Choose **Places** to switch rooms. Choose **Reset view** to return to the café.
 
 For an offline visit, extract `McConnell-Interiors.zip`, open `views/index.html` and choose **Walk from here** on any of the 30 views. See [Build the indoor guide](../README.md#build-the-indoor-guide) to make a copy.
 

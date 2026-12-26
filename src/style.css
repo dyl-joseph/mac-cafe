@@ -134,6 +134,12 @@ kbd {
   cursor: pointer;
   transition: background 0.22s;
 }
+#hud #chooseRoom {
+  width: auto;
+  padding-inline: 16px;
+  font-size: 14px;
+  font-weight: 600;
+}
 .quality {
   position: relative;
 }
@@ -189,20 +195,6 @@ h1 {
   gap: 9px;
   font-weight: bold;
 }
-.loading #enterHall,
-body:not(.loading) #enterHall:not([hidden]) + .eyebrow {
-  display: none;
-}
-#hud #enterHall {
-  width: auto;
-  height: 36px;
-  padding-inline: 12px;
-  gap: 6px;
-  font-size: clamp(12px, 1.15vw, 14px);
-  font-weight: 600;
-  white-space: nowrap;
-}
-#enterHall svg,
 .eyebrow svg {
   width: 15px;
   height: 15px;
@@ -340,12 +332,6 @@ body.clean #hud {
     padding: 0 12px;
     height: 44px;
     font-size: 13px;
-  }
-  #hud #enterHall {
-    height: 32px;
-  }
-  #enterHall:not([hidden]) ~ h1 {
-    margin-top: 4px;
   }
   .touch-tip {
     flex: none;
@@ -577,6 +563,12 @@ body > canvas.can-use {
     width: max-content;
   }
 }
+@media (max-width: 412px) {
+  #hud #chooseRoom {
+    padding-inline: 9px;
+    font-size: 12px;
+  }
+}
 @media (max-width: 383px) {
   :root {
     --pad: 12px;
@@ -589,7 +581,7 @@ body > canvas.can-use {
   #hud #actions #album,
   #hud nav button,
   #hud .quality {
-    width: 38px;
+    width: min(38px, 11.1vw);
     height: 40px;
   }
 }

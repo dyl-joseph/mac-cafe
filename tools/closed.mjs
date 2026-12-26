@@ -54,7 +54,7 @@ try {
     assert.equal(await place(page), 'Mac Café', name)
     assert.equal(await page.locator('#notice').textContent(), 'This spot is unavailable.', name)
     assert(await page.locator('#stand').isHidden(), name)
-    assert(await page.getByRole('button', { name: 'Enter McConnell Hall' }).isHidden(), name)
+    assert(await page.getByRole('button', { name: 'Places' }).isHidden(), name)
     await page.close()
   }
   console.log('Links to the hall, Smitty, the front and the park stay in the café')

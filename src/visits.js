@@ -43,7 +43,8 @@ export function visits({ controls, camera, canvas, targets, capture }) {
     const view = readView(hash, targets.seats)
     if (locked()) document.exitPointerLock()
     controls.suspend()
-    if (!view || !controls.restore(view)) {
+    if (hash === '#cafe') controls.reset()
+    else if (!view || !controls.restore(view)) {
       notify('This spot is unavailable.')
       return false
     }
@@ -53,25 +54,28 @@ export function visits({ controls, camera, canvas, targets, capture }) {
       remind()
     }
     clearAim()
-    if (view.seat) seatHint()
+    if (view?.seat && !modal()) seatHint()
     return true
   }
   const photos = album({ show, copy, visit, capture })
   const open = yearbooks({ show, copy })
-  $('enterHall').onclick = () => visit('#hall')
   const arrivals = $('arrivals')
-  let previous = '#cafe'
+  let previous
   $('chooseRoom').onclick = () => {
     previous = controls.view()
     show(arrivals)
     controls.reset()
   }
+  function browse(year, scan) {
+    const resume = arrivals.open && previous
+    open(year, scan)
+    if (resume) visit(resume)
+  }
   function arrive(hash) {
-    if (hash === '#yearbooks') return open()
+    if (hash === '#yearbooks') return browse()
     if (arrivals.open && hash === '#cafe') return arrivals.close()
     modal()?.close()
-    if (hash === '#cafe') controls.reset()
-    else visit(hash)
+    visit(hash)
   }
   arrivals.onsubmit = (event) => {
     event.preventDefault()
@@ -79,14 +83,14 @@ export function visits({ controls, camera, canvas, targets, capture }) {
   }
   arrivals.oncancel = (event) => {
     event.preventDefault()
-    arrive(previous)
+    arrive(previous ?? '#cafe')
   }
   function follow() {
     const hash = location.hash
     if (!hash) return
     const book = readBook(hash)
     if (book) {
-      open(book.year, book.scan)
+      browse(book.year, book.scan)
     } else if (isDestination(hash) || hash.startsWith('#view=')) arrive(hash)
   }
   window.addEventListener('hashchange', follow)

@@ -6,18 +6,18 @@ const rooms = ['Mac Café', 'Lobby', 'Smitty', 'Mail Alcove', 'Foyer']
 const browser = await launchBrowser(['--enable-unsafe-swiftshader'], { graphics: true })
 
 async function checkRow(page) {
+  assert.equal(await page.locator('#arrivals svg, #arrivals img, #enterHall').count(), 0)
   const row = await page.locator('#arrivals [aria-label^="Open "]').evaluateAll((buttons) =>
     buttons.map((button) => {
       const { left, right, top, bottom, width, height } = button.getBoundingClientRect()
       return {
         name: button.getAttribute('aria-label'),
+        label: button.textContent.trim(),
         top,
         left,
         right,
         fits: width >= 44 && height > width && top >= 0 && right <= innerWidth && bottom <= innerHeight,
-        upright:
-          button.querySelector('svg').getBoundingClientRect().bottom <=
-          button.querySelector('span').getBoundingClientRect().top,
+        readable: button.scrollWidth <= button.clientWidth && button.scrollHeight <= button.clientHeight,
       }
     }),
   )
@@ -26,7 +26,8 @@ async function checkRow(page) {
     rooms.map((room) => 'Open ' + room),
   )
   for (const [index, item] of row.entries()) {
-    assert(item.fits && item.upright, JSON.stringify(item))
+    assert.equal(item.label, rooms[index])
+    assert(item.fits && item.readable, JSON.stringify(item))
     assert.equal(item.top, row[0].top)
     assert(item.left >= (row[index - 1]?.right ?? 0))
   }
@@ -43,7 +44,8 @@ async function arrived(page, room) {
     room,
     { timeout: 90000 },
   )
-  assert(await page.getByRole('button', { name: 'Choose location' }).isVisible())
+  assert(await page.getByRole('button', { name: 'Places' }).isVisible())
+  assert.equal(await page.getByRole('button', { name: 'Enter McConnell Hall' }).count(), 0)
   assert(!(await page.getByText('This spot is unavailable.').isVisible()))
 }
 
@@ -56,8 +58,18 @@ try {
     await route.continue()
   })
   await early.goto(origin, { waitUntil: 'domcontentloaded' })
-  await early.getByRole('button', { name: 'Open Smitty' }).press('Enter')
+  await checkRow(early)
+  for (const room of rooms.slice(0, 3)) {
+    await early.keyboard.press('Tab')
+    assert(
+      await early
+        .getByRole('button', { name: 'Open ' + room })
+        .evaluate((el) => el === document.activeElement),
+    )
+  }
+  await early.keyboard.press('Enter')
   assert.equal(await early.evaluate(() => !!window.ready), false)
+  assert.equal(await early.locator('#location h1').innerText(), 'Smitty')
   release()
   await arrived(early, 'Smitty')
   await early.close()
@@ -88,22 +100,35 @@ try {
       await click('Open ' + room)
       await arrived(page, room)
       assert.equal(page.url(), origin)
-      await click('Choose location')
+      await click('Places')
       await checkRow(page)
     }
     await page.keyboard.press('Escape')
     await arrived(page, 'Foyer')
     await page.goto(origin + '#smitty')
     await arrived(page, 'Smitty')
-    await click('Choose location')
+    await click('Places')
     await page.goto(origin + '#hall')
     await arrived(page, 'Lobby')
     await page.goto(origin + '#cafe')
     await arrived(page, 'Mac Café')
-    await click('Choose location')
+    await page.goto(origin + '#view=1,15.39,15.93,1.59,1.5708,0.182')
+    await page.getByText('This spot is unavailable.').waitFor()
+    await page.goBack()
+    await page.waitForURL(origin + '#cafe')
+    await arrived(page, 'Mac Café')
+    await page.goto(origin + '#view=1,s41,2.51,-0.03')
+    await arrived(page, 'Smitty')
+    const stand = page.getByRole('button', { name: 'Stand up' })
+    assert(await stand.isVisible())
+    await click('Places')
     await click('TAMS Yearbooks')
     await page.locator('.yearbooks[open] .covers').waitFor()
     assert.equal(await page.locator('dialog[open]').count(), 1)
+    await page.keyboard.press('Escape')
+    await page.locator('.yearbooks[open]').waitFor({ state: 'detached' })
+    assert.equal(await page.locator('#location h1').innerText(), 'Smitty')
+    assert(await stand.isVisible())
     assert.deepEqual(errors, [])
     console.log(
       'Five destinations, menu return, cancel and direct links passed on',
