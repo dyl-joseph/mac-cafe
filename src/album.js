@@ -372,27 +372,49 @@ export function album({ capture, show, copy, visit }) {
       ? `${tally()}, kept only in this browser`
       : 'Photos stay in this browser'
     part('empty').hidden = entries.length > 0
-    const focused = part('prints').contains(document.activeElement) && document.activeElement.dataset.id
-    part('prints').replaceChildren(
-      ...entries.map((entry) => {
-        const { id, caption, location, created } = entry.photo
-        const item = document.createElement('li')
-        const tile = document.createElement('button')
-        tile.type = 'button'
-        tile.dataset.id = id
-        tile.ariaLabel = [caption, location, moment(created)].filter(Boolean).join(', ')
-        const picture = pictureOf(entry)
-        picture.loading = 'lazy'
-        tile.append(printOf(entry.photo, picture))
-        tile.onclick = () => {
-          turnTo(entry)
-          part('place').focus({ preventScroll: true })
-        }
-        item.append(tile)
-        return item
-      }),
-    )
+    const list = part('prints')
+    const items = entries.map(itemOf)
+    if (list.children.length === items.length && items.every((item, i) => list.children[i] === item))
+      return
+    const focused = list.contains(document.activeElement) && document.activeElement.dataset.id
+    list.replaceChildren(...items)
     if (focused) tileOf(focused)?.focus()
+  }
+
+  function itemOf(entry) {
+    const { caption, year, location, created } = entry.photo
+    const listed = entry.listing
+    if (
+      listed &&
+      listed.caption === caption &&
+      listed.year === year &&
+      listed.location === location &&
+      listed.created === created
+    )
+      return listed.item
+
+    const { item, tile, print } = listed ?? makeItem(entry)
+    if (listed) letter(print, entry.photo)
+    tile.ariaLabel = [caption, location, moment(created)].filter(Boolean).join(', ')
+    entry.listing = { item, tile, print, caption, year, location, created }
+    return item
+  }
+
+  function makeItem(entry) {
+    const item = document.createElement('li')
+    const tile = document.createElement('button')
+    tile.type = 'button'
+    tile.dataset.id = entry.photo.id
+    const picture = pictureOf(entry)
+    picture.loading = 'lazy'
+    const print = printOf(entry.photo, picture)
+    tile.append(print)
+    tile.onclick = () => {
+      turnTo(entry)
+      part('place').focus({ preventScroll: true })
+    }
+    item.append(tile)
+    return { item, tile, print }
   }
 
   const tileOf = (id) => part('prints').querySelector(`[data-id="${id}"]`)
