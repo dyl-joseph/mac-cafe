@@ -253,7 +253,7 @@ body.clean #hud {
   opacity: 0;
   pointer-events: none;
 }
-.moving #hud button:not(#jump),
+.moving #hud button:not(#jump, #stand, #seatLink),
 .clean #hud button {
   pointer-events: none;
 }
@@ -431,8 +431,30 @@ body.clean #hud {
 #seatLink svg {
   width: 17px;
 }
+#hud #seatActions #stand {
+  background: #fffaf0;
+  color: #202722;
+  text-shadow: none;
+  box-shadow: 0 2px 9px #0002;
+}
+#hud #seatActions #stand:hover {
+  background: white;
+}
+#stand kbd {
+  background: #20352b0a;
+  border-color: #20352b59;
+  box-shadow: 0 1px 0 #20352b59;
+  height: 23px;
+  min-width: 23px;
+  padding: 2px 5px;
+}
+@media (pointer: coarse) {
+  #stand kbd {
+    display: none;
+  }
+}
 body:not(.seated) #seatActions,
-.moving #seatActions,
+body:not(.seated) #notice.seat-hint,
 .moving:not(.locked) #aim,
 .loading #actions,
 body:has(dialog[open]) :is(#aim, #notice) {

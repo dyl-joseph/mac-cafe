@@ -1,6 +1,6 @@
 import './album.css'
 import { film } from './film.js'
-import { crop, expose, finish, lettering, paper, printMm } from './prints.js'
+import { crop, expose, finish, pngOf, lettering, paper, printMm } from './prints.js'
 
 const icon = (path) => `<svg viewBox="0 0 24 24" aria-hidden="true">${path}</svg>`
 const icons = {
@@ -8,6 +8,9 @@ const icons = {
   close: icon('<path d="m6 6 12 12M18 6 6 18"/>'),
   share: icon('<path d="M12 15V3.5M7.5 8 12 3.5 16.5 8M5 12.5V20h14v-7.5"/>'),
   save: icon('<path d="M12 4v11.5M7.5 11l4.5 4.5 4.5-4.5M5 20h14"/>'),
+  copy: icon(
+    '<rect x="8" y="8" width="12" height="13" rx="2"/><path d="M5 16H4a1 1 0 0 1-1-1V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2"/>',
+  ),
   link: icon(
     '<path d="M10 14a4.2 4.2 0 0 0 6 0l3.2-3.2a4.2 4.2 0 0 0-6-6L12 6M14 10a4.2 4.2 0 0 0-6 0l-3.2 3.2a4.2 4.2 0 0 0 6 6L12 18"/>',
   ),
@@ -47,20 +50,21 @@ const shell = `
         <p id="album-year-help" data-part="help" hidden>Use a four-digit year, such as 2027.</p>
       </div>
       <fieldset class="album-format">
-        <legend>Image shape</legend>
+        <legend>Image format</legend>
         <label><input type="radio" name="album-format" value="print" checked><span>Print</span></label>
-        <label><input type="radio" name="album-format" value="story"><span>Story 9:16</span></label>
+        <label title="Vertical image (9:16)"><input type="radio" name="album-format" value="social"><span>Post on social media</span></label>
       </fieldset>
+      <p class="album-status" data-part="status" role="status"></p>
       <div class="album-actions">
         <button type="button" class="album-main" data-do="share" hidden>${icons.share}Share</button>
         <a class="album-main" data-part="save">${icons.save}Save image</a>
+        <button type="button" class="album-main" data-do="copyImage">${icons.copy}Copy image</button>
       </div>
       <div class="album-spot">
         <button type="button" class="album-text" data-do="visit">${icons.pin}Go to this spot</button>
         <button type="button" class="album-text" data-do="copy">${icons.link}Copy link to spot</button>
         <p>The link opens this view. It leaves out your photo and caption.</p>
       </div>
-      <p class="album-status" data-part="status" role="status"></p>
       <div class="album-remove">
         <button type="button" class="album-text" data-do="ask">Remove photo</button>
         <div data-part="confirm" hidden>
@@ -412,7 +416,7 @@ export function album({ capture, show, copy, visit }) {
     stage.dataset.format = format
     if (format === 'print') return stage.replaceChildren(printOf(current.photo, pictureOf(current)))
     const picture = new Image()
-    picture.className = 'album-story'
+    picture.className = 'album-social'
     picture.hidden = true
     stage.replaceChildren(picture)
   }
@@ -436,6 +440,7 @@ export function album({ capture, show, copy, visit }) {
     const share = control('share')
     file = made
     share.disabled = !made
+    control('copyImage').disabled = !made
     save.setAttribute('aria-disabled', String(!made))
     // A download that has just started may still be reading the previous file.
     if (fileUrl) setTimeout(URL.revokeObjectURL.bind(URL), 60000, fileUrl)
@@ -445,16 +450,17 @@ export function album({ capture, show, copy, visit }) {
     save.href = fileUrl
     save.download = made.name
     share.hidden = !navigator.canShare?.({ files: [made] })
-    const story = part('stage').querySelector('.album-story')
-    if (!story) return
-    story.src = fileUrl
-    story.alt = [current.photo.caption, current.photo.location, current.photo.question]
+    const social = part('stage').querySelector('.album-social')
+    if (!social) return
+    social.src = fileUrl
+    social.alt = [current.photo.caption, current.photo.location, current.photo.question]
       .filter(Boolean)
       .join(' · ')
-    story.hidden = false
+    social.hidden = false
   }
 
   function edited() {
+    say('')
     const print = part('stage').querySelector('.print')
     if (print) letter(print, current.photo)
     store(current)
@@ -469,8 +475,13 @@ export function album({ capture, show, copy, visit }) {
     return right
   }
 
-  function say(text) {
-    part('status').textContent = text
+  let dismiss
+  function say(text, temporary = false) {
+    const status = part('status')
+    clearTimeout(dismiss)
+    status.textContent = text
+    status.classList.toggle('temporary', temporary)
+    if (temporary) dismiss = setTimeout(() => (status.textContent = ''), 5000)
   }
 
   function confirming(on) {
@@ -482,6 +493,7 @@ export function album({ capture, show, copy, visit }) {
     close: () => dialog.close(),
     back: () => showPages(current),
     async share() {
+      say('')
       try {
         await navigator.share({ files: [file] })
       } catch (error) {
@@ -493,10 +505,29 @@ export function album({ capture, show, copy, visit }) {
       dialog.close()
       visit(view)
     },
+    async copyImage() {
+      const selected = file
+      if (!selected) return
+      const unavailable = 'Image copying is unavailable here. Use Save image instead.'
+      if (
+        !navigator.clipboard?.write ||
+        !window.ClipboardItem ||
+        ClipboardItem.supports?.('image/png') === false
+      )
+        return say(unavailable)
+      try {
+        // Safari needs write() in the tap handler, before PNG encoding finishes.
+        const item = new ClipboardItem({ 'image/png': pngOf(fileUrl) })
+        await navigator.clipboard.write([item])
+        if (selected === file) say('Image copied.', true)
+      } catch {
+        if (selected === file) say('Couldn’t copy the image. Use Save image instead.')
+      }
+    },
     async copy() {
       const entry = current
       const copied = await copy(entry.photo.view)
-      if (entry === current) say(copied ? 'Link copied.' : 'The link couldn’t be copied here.')
+      if (entry === current) say(copied ? 'Link copied.' : 'The link couldn’t be copied here.', copied)
     },
     ask() {
       confirming(true)
@@ -532,6 +563,7 @@ export function album({ capture, show, copy, visit }) {
     actions[event.target.closest('[data-do]')?.dataset.do]?.()
   })
   dialog.addEventListener('keydown', (event) => {
+    if (!dialog.open) return
     event.stopPropagation()
     if (event.key === 'Enter' && event.target.matches('.album-fields input')) event.target.blur()
   })

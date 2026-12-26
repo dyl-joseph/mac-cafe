@@ -325,7 +325,7 @@
 .album-stage .print {
   width: min(82cqw, 72cqh);
 }
-.album-story {
+.album-social {
   display: block;
   height: min(90cqh, 150cqw);
   aspect-ratio: 9 / 16;
@@ -412,6 +412,9 @@
   flex: 1;
   position: relative;
 }
+.album-format label:last-of-type {
+  flex: 2;
+}
 .album-format input {
   position: absolute;
   inset: 0;
@@ -427,6 +430,13 @@
   height: 44px;
   border: 1px solid #a69d88;
   font-weight: 500;
+  white-space: nowrap;
+}
+@media (max-width: 380px), (min-width: 601px) and (max-width: 710px) {
+  .album-format span,
+  .album .album-main {
+    font-size: 14px;
+  }
 }
 .album-format label:first-of-type span {
   border-radius: 8px 0 0 8px;
@@ -442,7 +452,8 @@
   font-weight: 600;
 }
 .album-actions {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   flex: none;
   gap: 10px;
   margin-top: 14px;
@@ -462,10 +473,15 @@
 .album .album-main:hover {
   background: #1d4d3b;
 }
+.album-actions [data-do='share'] {
+  grid-column: 1 / -1;
+}
+.album .album-main[data-do='copyImage'],
 .album button.album-main:not([hidden]) + .album-main {
   background: none;
   color: var(--pine);
 }
+.album .album-main[data-do='copyImage']:hover,
 .album button.album-main:not([hidden]) + .album-main:hover {
   background: #14392b14;
 }
@@ -487,8 +503,10 @@
   width: 100%;
   font-size: 13px;
 }
+.album .album-status:empty {
+  display: none;
+}
 .album .album-status {
-  min-height: 22px;
   margin-top: 10px;
   color: var(--pine);
   font-weight: 500;
@@ -540,6 +558,25 @@
       max(16px, env(safe-area-inset-bottom)) 20px;
   }
 }
+@media (max-width: 600px), (max-height: 620px) {
+  .album .album-panel > .album-status.temporary:not(:empty) {
+    position: fixed;
+    z-index: 1;
+    bottom: max(16px, env(safe-area-inset-bottom));
+    left: 50%;
+    translate: -50% 0;
+    width: max-content;
+    max-width: calc(100% - 36px);
+    margin: 0;
+    padding: 10px 16px;
+    border-radius: 10px;
+    background: var(--ink);
+    color: var(--sheet);
+    box-shadow: 0 4px 12px #08160e33;
+    text-align: center;
+    pointer-events: none;
+  }
+}
 @media (max-width: 600px) {
   .album-photo {
     overflow-y: auto;
@@ -562,7 +599,7 @@
   }
   .album-stage {
     order: -1;
-    height: clamp(185px, calc(100dvh - 420px - env(safe-area-inset-top)), 99vw);
+    height: clamp(185px, calc(100dvh - 470px - env(safe-area-inset-top)), 99vw);
     margin-bottom: 18px;
   }
   .album-fields {
