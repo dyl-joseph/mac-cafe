@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { gzipSync } from 'node:zlib'
+import { gunzipSync, gzipSync } from 'node:zlib'
 import { defineConfig } from 'vite'
+import { probes } from './src/probes.js'
 import { devPort } from './tools/dev.mjs'
 
 // Offsets where the packed room moves on to another room's images or geometry.
@@ -33,6 +34,13 @@ function roomBoundaries(room) {
 function roomParts() {
   const room = readFileSync('public/room.bin')
   const files = new Map()
+  function part(kind, bytes, offset) {
+    const source = gzipSync(bytes, { level: 9 })
+    const hash = createHash('sha256').update(source).digest()
+    const fileName = 'assets/' + kind + '-' + hash.toString('base64url') + '.dat'
+    files.set(fileName, source)
+    return { offset, url: '/' + fileName, integrity: 'sha256-' + hash.toString('base64') }
+  }
   const parts = []
   let offset = 0
   for (const cut of roomBoundaries(room)) {
@@ -40,17 +48,27 @@ function roomParts() {
     const count = Math.ceil((cut - offset) / 4_000_000)
     const length = Math.ceil((cut - offset) / count)
     for (; offset < cut; offset = Math.min(cut, offset + length)) {
-      const source = gzipSync(room.subarray(offset, Math.min(cut, offset + length)), { level: 9 })
-      const hash = createHash('sha256').update(source).digest()
-      const fileName = 'assets/room-' + hash.toString('base64url') + '.dat'
-      files.set(fileName, source)
-      parts.push({ offset, url: '/' + fileName, integrity: 'sha256-' + hash.toString('base64') })
+      parts.push(part('room', room.subarray(offset, Math.min(cut, offset + length)), offset))
     }
   }
-  const manifest = JSON.stringify({ size: room.length, parts })
+  // A streaming reader alone still lets browsers download every room before first control.
+  const pixels = gunzipSync(readFileSync('public/probe.bin'))
+  const reflections = []
+  let start = 0
+  for (const [name, { size }] of Object.entries(probes)) {
+    const end = start + 3 * size * (4 * size) * Uint32Array.BYTES_PER_ELEMENT
+    reflections.push({ name, ...part('probe', pixels.subarray(start, end), start) })
+    start = end
+  }
+  if (start !== pixels.length) throw Error('Rebake reflections for updated probe sizes')
   return {
     name: 'room-parts',
-    config: () => ({ define: { 'import.meta.env.ROOM_PARTS': manifest } }),
+    config: () => ({
+      define: {
+        'import.meta.env.ROOM_PARTS': JSON.stringify({ size: room.length, parts }),
+        'import.meta.env.PROBE_PARTS': JSON.stringify({ size: pixels.length, parts: reflections }),
+      },
+    }),
     buildStart() {
       for (const [fileName, source] of files) this.emitFile({ type: 'asset', fileName, source })
     },

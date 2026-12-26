@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { finishes, applySurface, bounceGain } from './finishes.js'
 import { probes } from './probes.js'
+import { roomParts } from './roomParts.js'
 import { loadIrradiance } from './room.js'
 import { sunDirection } from './sun.js'
 
@@ -54,9 +55,27 @@ function reflectionMaps(plan) {
   return maps
 }
 
-// Reads the file only as far as the maps asked for. The café comes first, so the
-// other rooms do not compete with it for bandwidth.
 function streamReflections({ plan, probeUrl }, maps, renderer) {
+  function upload(map, pixels) {
+    map.image.data = pixels
+    map.needsUpdate = true
+    renderer.initTexture(map)
+  }
+
+  const manifest = import.meta.env.PROBE_PARTS
+  if (manifest && !plan && !probeUrl) {
+    const read = roomParts(manifest)
+    return async (name) => {
+      const map = maps[name]
+      const { offset } = manifest.parts.find((part) => part.name === name)
+      const count = map.image.width * map.image.height
+      const bytes = await read(offset, offset + count * Uint32Array.BYTES_PER_ELEMENT)
+      if (map.image.data) return
+      upload(map, new Uint32Array(bytes.buffer, bytes.byteOffset, count))
+    }
+  }
+
+  // Local and portable builds share one file. Decode it in bake order.
   let reader, rest
   async function open() {
     const file = probeUrl ?? '/probe.bin'
@@ -79,9 +98,7 @@ function streamReflections({ plan, probeUrl }, maps, renderer) {
       at += part.length
       rest = rest.subarray(part.length)
     }
-    map.image.data = pixels
-    map.needsUpdate = true
-    renderer.initTexture(map)
+    upload(map, pixels)
   }
   const names = Object.keys(maps)
   const filled = []

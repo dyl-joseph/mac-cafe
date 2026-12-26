@@ -223,21 +223,34 @@ try {
 }
 
 const { output } = await build({ mode: 'vercel', build: { write: false }, logLevel: 'error' })
-const parts = output.filter((file) => file.fileName.startsWith('assets/room-') && file.type === 'asset')
-assert(parts.length > 1, 'the room must be resumable after a dropped download')
-const app = output.find((file) => file.type === 'chunk' && file.code.includes('/' + parts[0].fileName))
-const position = (file) => app.code.indexOf('/' + file.fileName)
-const room = parts
-  .sort((a, b) => position(a) - position(b))
-  .map((part) => {
-    assert(position(part) >= 0, 'missing room part ' + part.fileName)
+function downloaded(kind) {
+  const parts = output.filter(
+    (file) => file.type === 'asset' && file.fileName.startsWith('assets/' + kind + '-'),
+  )
+  assert(parts.length > 1, 'expected separate downloads for ' + kind)
+  const app = output.find((file) => file.type === 'chunk' && file.code.includes('/' + parts[0].fileName))
+  const position = (file) => app.code.indexOf('/' + file.fileName)
+  parts.sort((a, b) => position(a) - position(b))
+  return parts.map((part) => {
+    assert(position(part) >= 0, 'missing part ' + part.fileName)
     const digest = createHash('sha256').update(part.source).digest('base64')
     assert(app.code.includes('sha256-' + digest), 'wrong integrity for ' + part.fileName)
     return gunzipSync(part.source)
   })
+}
 assert(
-  Buffer.concat(room).equals(readFileSync('public/room.bin')),
+  Buffer.concat(downloaded('room')).equals(readFileSync('public/room.bin')),
   'room download changed geometry or textures',
+)
+const maps = downloaded('probe')
+assert.deepEqual(
+  maps.map((map) => map.length),
+  Object.values(probes).map(({ size }) => 3 * size * (4 * size) * Uint32Array.BYTES_PER_ELEMENT),
+  'expected one download per reflection map',
+)
+assert(
+  Buffer.concat(maps).equals(gunzipSync(readFileSync('public/probe.bin'))),
+  'reflection downloads changed the bake',
 )
 
 assert(
