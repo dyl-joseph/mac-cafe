@@ -1,10 +1,10 @@
 # Mac Café • McConnell Hall, UNT
 
-Walk through the TAMS student lounge in McConnell Hall. The carpet and the wood aisle share one floor. Only the whiteboard and piano platform rises above it. Walk up the two shallow steps, or jump from a seat to a tabletop for a higher view.
+Start in Mac Café. Walk down the wood aisle and through the middle door into McConnell Hall. Turn right for the mail alcove or left for the main stairwell just before reception. Follow the hall past the front desk to the foyer and Smitty.
 
-[Open the walkthrough](https://mac-cafe.vercel.app/) · [Browse TAMS yearbooks](https://mac-cafe.vercel.app/yearbooks)
+[Open the walkthrough](https://mac-cafe.vercel.app/) · [Browse TAMS yearbooks](https://mac-cafe.vercel.app/yearbooks) · [Explore McConnell Hall and its reference footage](docs/McConnell.md)
 
-This independent Three.js reconstruction combines [campus tours and event photos](#reference-photographs). The furniture placement, room dimensions, sunlight and view outside are estimates.
+This independent Three.js reconstruction combines [campus tours and event photos](#reference-photographs). The furniture placement, room dimensions, sunlight and view outside are estimates. The grounds remain provisional.
 
 [Run locally](#run-locally) · [Controls](#controls) · [Photos](#photos-and-seat-links) · [Yearbooks](#tams-yearbooks) · [Views of the room](#views-of-the-room) · [Rebuild lighting](#rebuilding-the-lighting)
 
@@ -40,6 +40,7 @@ See [dorm development](docs/Dorm-development.md) for the local preview, furnitur
 | `npm run portable` | Builds a self-contained `release/Mac-Cafe.html` with code, textures, fonts and lighting embedded. Open this file directly or copy it to another computer. |
 | `npm run portable -- --full` | Builds `release/Mac-Cafe-Full.html` for inspecting the original meshes and unscaled texture sources offline. |
 | `npm test` | Checks collisions, floor heights, footstep surfaces, baked file sizes and the yearbook index. |
+| [Build the indoor guide](#build-the-indoor-guide) | Packages the portable walkthrough with 30 linked 4K views in `release/McConnell-Interiors.zip`. |
 
 The development `src/index.html` needs Vite. Use the portable build to open the walkthrough from disk. Generated folders are ignored by Git. Pushing changes to this repository does not redeploy the separate ChatGPT Site.
 
@@ -78,13 +79,13 @@ Enable [Web Analytics](https://vercel.com/docs/analytics/quickstart) in the proj
 | F | Toggle fullscreen if supported |
 | Touch | Steer with the left thumbstick, drag to look and tap the up arrow on the right to jump |
 
-The system’s reduced-motion setting turns off walking sway, leaf motion, the opening fade, shutter flash and page turns. Press Space near an object and steer over its top. The jump adjusts for nearby height and the camera ducks under low ceilings. You can land on seats, desk tops, props, the piano and the ice machine. Step off to drop back down. Reset cancels a jump. Walls and posts stay solid. Doors and equipment have no open or use action.
+The system’s reduced-motion setting turns off walking sway, leaf motion, the opening fade, shutter flash and page turns. Press Space near an object and steer over its top. The jump adjusts for nearby height and the camera ducks under low ceilings. You can land on seats, desk tops, props, the piano and the ice machine. Step off to drop back down. Reset cancels a jump. Walls and posts stay solid. The courtyard door opens as you approach. The equipment is decorative.
 
 ## Photos and seat links
 
-Pick a couch, study chair or the piano bench. Use **Share seat** to invite a friend to that seat facing the same way. They can look around or stand up and walk away. No sign-in is required.
+Pick a couch, study chair, foyer bench or piano seat. Use **Share seat** to invite a friend to that seat facing the same way. They can look around or stand up and walk away. No sign-in is required.
 
-After 30 seconds of exploring, a hint points out the camera. Press **C** or tap the camera anytime. The photo develops on screen and slips into the album beside the camera. Tap a print to add a caption and class year, revisit the spot or remove the photo.
+After 30 seconds of exploring, a hint points out the camera. The timer pauses while a dialog or another notice is visible. Press **C** or tap the camera anytime. The photo develops on screen and slips into the album beside the camera. Tap a print to add a caption and class year, revisit the spot or remove the photo.
 
 - Choose **Print** for a framed photo or **Post on social media** for a 1080 × 1920 image with a question for friends.
 - **Copy image** puts the selected photo on the clipboard as a PNG. If your browser blocks it, use **Save image** to download a JPEG. On devices that support sharing files, **Share** opens the system share sheet. The available apps depend on your device.
@@ -115,7 +116,7 @@ Start with [page 48 of the 1993 yearbook](https://digital.library.unt.edu/ark:/6
 
 ## Display quality
 
-Each mode keeps the same shapes and drawing resolution throughout a turn, jump and stop. The browser saves menu selections when local storage is available. On a laptop, [open directly in Power saver](https://mac-cafe-tams.dyl-joseph.chatgpt.site/?quality=saver) to limit work from the first frame. The link leaves your saved choice intact.
+**High detail** is the first-run setting. Each mode keeps the same shapes and drawing resolution throughout a turn, jump and stop. The browser saves menu selections when local storage is available. On a laptop, [open directly in Power saver](https://mac-cafe.vercel.app/?quality=saver) to limit work from the first frame. The link leaves your saved choice intact.
 
 | Mode | Pixel budget | Frame limit | Use it for |
 | --- | ---: | ---: | --- |
@@ -123,9 +124,9 @@ Each mode keeps the same shapes and drawing resolution throughout a turn, jump a
 | Balanced | 3840 × 2160 | 60 fps | Desktop viewing at the display’s physical resolution up to 4K, with two samples per pixel where available. |
 | High detail | 3840 × 2160 | 60 fps | Four samples where available. Supersamples lower-density displays when the budget allows. |
 
-These are limits. The window size, display density, graphics driver and available GPU time determine the result. The menu shows the actual width and height. A coarse primary pointer or a browser reporting 4 GB of memory or less starts in Power saver with 1.28 MP available. On those devices Balanced allows 3.2 MP and High detail retains the 4K option. Detected software rendering starts in Power saver and limits all modes to 0.68 MP and 24 fps.
+These are limits. The window size, display density, graphics driver and available GPU time determine the result. The menu shows the actual width and height. On touch-first devices and devices reporting 4 GB of memory or less, Power saver allows 1.28 MP and Balanced allows 3.2 MP. High detail retains the 4K option. In the packed walkthrough, detected software rendering limits every mode to 0.68 MP and 24 fps.
 
-All modes stop drawing when the camera rests or the tab is hidden. The renderer releases temporary image buffers after 1.25 seconds at rest. For the measured cost of rendering more pixels, see [browser measurements](docs/Performance.md).
+All modes stop drawing when the camera rests or the tab is hidden. The renderer releases temporary image buffers after 1.25 seconds at rest. For the original café’s rendering costs, see [browser measurements](docs/Performance.md).
 
 ## Views of the room
 
@@ -142,19 +143,23 @@ Follow the wood aisle toward the stage steps to see the main entrance. The ice m
 
 ## Debugging
 
-Use the browser developer tools on the running dev server. The console prints the vertex count, triangle count and material batch count. The default scene logs `interior 1349385 1366599 146`. Open [the source scene](http://localhost:5174/?full) to see edits to the room generators before repacking. It logs `interior 1761487 2108488 146`. Rebuild lighting after a geometry change.
+The browser console prints the vertex, triangle and material batch counts. Open [the source scene](http://localhost:5174/?full) to check the room generators before repacking. Rebuild lighting after any geometry change.
 
 | Area | Source files under `src/` |
 | --- | --- |
 | Scene setup, render loop, resolution and HDR output | `main.js`, `quality.js`, `display.js` |
 | Packed meshes, scene generators and textures | `room.js`, `interior.js`, `kit.js`, `textureSizes.js` |
 | Controls, player height, movement, collision and audio | `walk.js`, `floor.js`, `support.js`, `audio.js` |
-| Room, finish carpentry, ceiling and landscape | `hall.js`, `millwork.js`, `ceiling.js`, `outside.js` |
+| Café walls, trim and ceiling | `hall.js`, `millwork.js`, `ceiling.js` |
+| Lobby, main stairwell, mail alcove and entrance | `lobby.js`, `mainStairs.js`, `lobbyMail.js`, `lobbyEntry.js`, `lobbyFixtures.js` |
+| Front desk and supplies | `lobbyDesk.js`, `lobbyPost.js` |
+| Smitty, games, seating and vending machines | `smitty.js`, `smittyGames.js`, `smittySeats.js`, `smittyMachines.js`, `drinks.js` |
+| Views through the windows | `outside.js`, `campus.js`, `facade.js`, `landscape.js` |
 | Aisle, entrance, AV room and dispenser | `aisle.js`, `booth.js`, `ice.js`, `fixtures.js` |
 | Seats, view links and yearbook table | `furniture.js`, `places.js`, `views.js`, `bookTable.js`, `visits.js` |
 | Photo storage, prints and yearbook reader | `film.js`, `prints.js`, `album.js`, `editions.js`, `yearbookPages.js`, `yearbookReader.js`, `shelf.js`, `links.js` |
 | Seating, desks and props | `lounge.js`, `tables.js`, `bag.js`, `piano.js` |
-| Global illumination, materials, reflections and contact shadows | `light.js`, `finishes.js`, `motion.js`, `contact.js` |
+| Global illumination, materials, reflections and contact shadows | `light.js`, `finishes.js`, `probes.js`, `motion.js`, `contact.js` |
 | HDR metering, lens effects and dust | `meter.js`, `lens.js`, `motes.js` |
 
 For a repeatable view, open [the stationary test mode](http://localhost:5174/?test). After `window.ready` becomes true, paste this into the browser console to check the screen wall. Coordinates are in meters and specify the eye position followed by a target.
@@ -186,6 +191,7 @@ Run these from a second terminal at the project root while `npm run dev` is acti
 
 ```sh
 npm run test:paths
+npm run test:hall
 npm run test:browser
 npm run test:visits
 npm run test:power
@@ -194,13 +200,28 @@ npm run capture -- -2.64,1.56,-5.11,-4.60,2.85,-10.12 7.4,1.49,6.18,10.4,1.33,10
 
 The path test traces rays down to the rendered floor, compares them to the player’s height and footstep material, and checks access to the main destinations. It also checks that light panels clear the walls and that the packed and editable rooms agree on support heights and contact shadows. The browser suite tests jumping, landing, key repeat, focus, touch, sound, movement, pointer lock and reset. The capture command saves the opening view and both supplied poses in `research/`.
 
+The hall check walks through the café door, mail alcove, main stairs, foyer, vestibule and Smitty. It opens standing and seated views, checks touch controls, rejects links into closed areas and compares reception brightness before and after a visit to the vestibule. It samples the café ceiling for mottling, compares the restroom doors with the plaster beside them, and checks the door glass and Smitty shades for glare. Set `UHD=1` on hardware WebGL to require 3840 × 2160 draws while walking. Set `SHOTS=research/hall` to save images. Set `OFFLINE=1` to test the portable file or `OFFLINE=1 FULL=1` for the full edition.
+
 The visits test takes a photo from a seat, copies and downloads both image formats, reloads the album, checks a shared link in a fresh browser and tries blocked storage. It checks the yearbook table and its lighting, search, progress rings, page turns during loading, slow previews, high-resolution scans, retries and bookmarks across tabs. The test also opens the standalone reader without any scene downloads and checks that the covers work with UNT blocked. By default a local image stands in for inside pages. Set `LIVE_UNT=1` to request the real scans or `OFFLINE=1` to check the portable file and the reader’s offline message. Use `OFFLINE=full` for the full-size build. The test intercepts sharing and clipboard calls so it never posts or overwrites your clipboard.
 
-The display test checks both 4K scaling arrangements, a scale change at constant window size and the screen edges after a fractional resize. The power test checks frame limits, geometry, shader compilation, texture uploads, idle behavior and graphics recovery. Set `EXTENDED=1` for all four movement keys in the browser test. Set `OFFLINE=1` after `npm run portable` to run either test against the standalone HTML with networking disabled.
+The UI test checks saved quality settings across visits. The display test checks a Power saver link, both 4K scaling arrangements, a scale change at constant window size and the screen edges after a fractional resize. The power test checks the High detail default, frame limits, geometry, shader compilation, texture uploads, idle behavior and graphics recovery. Set `EXTENDED=1` for all four movement keys in the browser test. Set `OFFLINE=1` after `npm run portable` to run either test against the standalone HTML with networking disabled.
 
-In a hardware-accelerated Chromium browser with WebGPU, run `npm run test:hdr`. It emulates the display capability and reads back the actual floating-point output. It checks that highlights exceed reference white, survive resizing and WebGL recovery, and fall back to standard output when HDR or WebGPU becomes unavailable. Checking physical brightness and color still requires an HDR display.
+In a hardware-accelerated Chromium browser with WebGPU, run `npm run test:hdr`. It emulates the display capability and reads back the actual floating-point output. It checks High detail and Balanced output sizes, highlights above reference white, resizing, WebGL recovery and fallback to standard output if HDR or WebGPU becomes unavailable. Checking physical brightness and color still requires an HDR display.
 
 If the loading screen stays up, check the first console error. The café loads `room.bin` and `probe.bin`, with `gi.bin` in place of the packed room in source mode. Serve the app from the site root to resolve absolute asset paths. A mesh mismatch generally means the geometry and baked files are from different revisions.
+
+### Build the indoor guide
+
+Use hardware WebGL, the running dev server and the [lighting tools](#rebuilding-the-lighting) Python environment.
+
+```sh
+npm run portable
+UHD=1 SHOTS=release/views npm run test:hall
+python3 tools/guide.py
+node tools/check-guide.mjs
+```
+
+Extract `release/McConnell-Interiors.zip` and open `views/index.html`. Choose a view in the strip or use the arrow keys. **Walk from here** opens the portable walkthrough at that spot. The rendered views, thumbnails and walkthrough work offline. Yearbook scans need an internet connection.
 
 ## Rebuilding the lighting
 
@@ -228,7 +249,7 @@ node tools/look.mjs probe
 npm run pack
 ```
 
-The exporter writes geometry and light panel positions, sizes and strengths to `tools/input.bin`. It saves material offsets in `tools/stats.json`. The solver uses 1,536 directions per vertex per pass and four OpenMP threads by default. Set `OMP_NUM_THREADS` to change the thread count. For quick previews, pass a smaller sample count to `bash tools/bake.sh` in the sequence above.
+The exporter writes geometry and light panel positions, sizes and strengths to `tools/input.bin`. It saves material offsets in `tools/stats.json`. The solver uses 1,536 directions per vertex per pass and four OpenMP threads by default. Set `OMP_NUM_THREADS` to change the thread count. For quick previews, pass a smaller sample count to `bash tools/bake.sh` in the sequence above. Use the full 1,536 directions for release images. Quick previews show visible noise across the painted ceiling.
 
 For repeated runs in the same checkout, use `BAKE_CACHE=1 npm run bake` or `BAKE_CACHE=1 bash tools/bake.sh 32` for a preview. The first run saves a local fingerprint. Later runs still compile the solver. They reuse `tools/gi.bin` only when its bytes, the exported scene, the decoded canopy mask, the solver binary, the arguments and the thread count match. The full command still exports the scene, checks corners, rebuilds the probe and packs the room.
 
@@ -257,7 +278,9 @@ For changes to material parameters, UVs or canvas artwork, rebuild the probe and
 
 The lounge uses the green modular seating from STEMpede and the newer ceiling and display wall from the fall 2026 newsletter. The modeled ceiling is 3.66 m high, the writing surfaces are 0.75 m high and the camera stands 1.56 m above the floor. Two 13.5 cm risers lead up to the stage. The [floor module](src/floor.js) defines both the visible step edges and the heights used for walking and landing.
 
-The three entrance leaves span the short wall by the stairs. The single door is on the adjoining wall. At the opposite end of the aisle the amateur radio wall projects about 76 cm beyond the AV door. The projection is an estimate from oblique views. The hall view shows the other side of the entrance. The playable area ends at the doors. Room photos do not establish the exact depth of the hall, the ice machine model, the wording of its labels or the arrangement of equipment behind the AV shutter.
+The main stairwell is beside the front desk. The mail alcove occupies one bay opposite the stair approach. Two restroom doors flank a recessed display opposite reception. A separate door serves the foyer restroom near Smitty. In the cross hall, a ramp rises on the Smitty side and three shallow steps rise on the other side. The door at the upper landing and both residential entrances stay closed. See the [reference notes](docs/McConnell.md#photographs-footage-and-estimates) for which parts of the layout were inferred.
+
+The three café doors span the end of the aisle and the middle one stands open. At the opposite end, the amateur radio wall projects about 76 cm beyond the AV door. The projection, ice machine, labels and equipment behind the AV shutter are estimates from oblique views.
 
 The JavaScript generators build the interior in meters. The meshes include shaped and piped cushions, curved chair backs, separate slats, wall mouldings, sash lifts and glazing stops, beaded shade pulls, stage lighting, ceiling fixtures and piano keys. A few desks have study materials. The mesh batches group parts by material after placement so the room can be drawn with fewer state changes.
 
@@ -265,13 +288,15 @@ The JavaScript generators build the interior in meters. The meshes include shape
 
 The split between offline lighting and moving-camera effects follows the approach discussed in [Building Afterlight with Astra](https://developers.openai.com/blog/building-afterlight-with-astra).
 
-- **Bounced light** comes from an Embree 4 bake with 1,536 diffuse directions per vertex per pass. It combines sky visibility, light from sunlit surfaces and ceiling panels, followed by two more passes of color transfer. The exporter stores the result in `gi.bin`.
+- **Bounced light** comes from an Embree 4 bake with 1,536 diffuse directions per vertex per pass. It combines sky visibility, light from sunlit surfaces and ceiling panels, followed by two more passes of color transfer. The exporter stores the result in `gi.bin`. Indoor rays sample sky through the openings without hitting the provisional outdoor geometry. The woven shades block the covered portion of each window. The entrance glass transmits the view and reflects the room.
 - **Sunlight** uses a fixed late-afternoon direction and a filtered depth map. The bake, direct sun and six shafts of haze use the same canopy mask. A single mesh adds contact shadows tied to the furniture, bags and small props.
-- **Reflections** use separate mirrored views for the aisle and the raised wood floor. Each visible surface updates with the camera. The room probe stores prefiltered radiance for different roughnesses. Wood varnish picks up nearby window shapes, and the fabric sheen depends on the viewing angle.
+- **Reflections** use mirrored views for the wood floors, stage and lobby display. Local reflection maps capture the café, mail alcove, display cabinet, counter, lobby, foyer and Smitty at different roughness levels. Wood varnish picks up nearby windows, and fabric sheen depends on the viewing angle.
 - **Geometry** uses one index stream per material batch. The first frame submits the whole room to prepare textures and shaders for turning. Later frames skip batches outside the view. The browser keeps the packed bytes for recovery and releases decoded vertex arrays after GPU upload. The independent 2 cm support grid records the tops of reachable objects and overhead clearance.
 - **HDR** lighting is metered in linear space. On displays reporting high dynamic range, compatible browsers present floating-point highlights through a WebGPU canvas with [extended tone mapping](https://developer.mozilla.org/en-US/docs/Web/API/GPUCanvasContext/configure). Standard displays use the WebGL tone-mapped output. The renderer also falls back to it if HDR presentation becomes unavailable.
 
 ## Reference photographs
+
+The [interior guide](docs/McConnell.md#photographs-footage-and-estimates) pairs the hall and Smitty with photographs and time-stamped tour footage. The framed map uses [Natural Earth country boundaries](https://www.naturalearthdata.com/downloads/50m-cultural-vectors/50m-admin-0-countries-2/).
 
 - The [2025 tour at 1:32](https://www.youtube.com/watch?v=pph66VwiIQk&t=92s) shows the three doors from the hall. The [stage view at 2:46](https://www.youtube.com/watch?v=pph66VwiIQk&t=166s) shows the change in floor height and the column bases.
 - The [2023 tour at 0:49](https://www.youtube.com/watch?v=t50fAzzJWYM&t=49s) shows the ice machine, hoses and mat. [Three seconds later](https://www.youtube.com/watch?v=t50fAzzJWYM&t=52s) the AV and amateur radio doors, chair carts and extinguisher come into view. A [Medical Society photo](https://tamsmedicalsociety.org/assets/images/atc-2026-03.jpg) shows the upper cabinet.

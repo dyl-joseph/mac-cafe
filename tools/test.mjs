@@ -1,3 +1,4 @@
+import { probes } from '../src/probes.js'
 import { createHash } from 'node:crypto'
 import { mock } from 'node:test'
 import { gzipSync, gunzipSync } from 'node:zlib'
@@ -19,21 +20,55 @@ for (let i = 0; i < 500; i++) travel(state, chair, 0.02, 0)
 assert(Math.abs(state.x - 0.778) < 1e-5, 'solid chair')
 for (let i = 0; i < 100; i++) travel(state, chair, 0.01, 0.02)
 assert(state.z > 1.8, 'wall slide')
-for (let i = 0; i < 1500; i++) travel(state, chair, 0.02, 0.02)
-assert(state.x === 10.67 && state.z === 10.58, 'positive bounds')
-for (let i = 0; i < 2000; i++) travel(state, chair, -0.02, -0.02)
-assert(state.x === -5.79 && state.z === -10.58, 'negative bounds')
+for (let i = 0; i < 3200; i++) travel(state, chair, 0.02, 0.02)
+assert(state.x === 34 && state.z === 47, 'positive bounds')
+for (let i = 0; i < 6000; i++) travel(state, chair, -0.02, -0.02)
+assert(state.x === -28 && state.z === -51, 'negative bounds')
 for (const [x, z] of [
   [-5, 4],
+  [-10, 9],
+  [0, 16],
+  [5, 31],
   [6, 3],
   [8, 4],
   [9, 8],
   [7, -7],
 ])
   assert.equal(floorHeight(x, z), 0)
+const east = [-0.1, 0.1525, 0.4575, 0.7625, 1.88]
+assert.deepEqual(
+  east.map((d) => Math.round(floorHeight(17.06 + d, 23.73) * 1000)),
+  [0, 148, 296, 444, 444],
+)
+assert.equal(isCarpet(17.82, 23.73), false)
+assert.equal(isCarpet(18.41, 23.73), true)
+assert.equal(floorHeight(18.8, 26.2), 0)
+const west = [7.5, 6.22, 4.94, 3.66, 2.38, 1.45]
+assert.deepEqual(
+  west.map((x) => Math.round(floorHeight(x, 23.73) * 1000)),
+  [0, 111, 222, 333, 444, 444],
+)
+assert.equal(isCarpet(3, 23.73), false)
+assert.equal(isCarpet(1.45, 23.73), true)
+const stair = [
+  [11.43, 17.4],
+  [12.06, 17.4],
+  [13.14, 17.4],
+  [15.21, 17.4],
+  [15.21, 15.93],
+  [14.46, 15.93],
+  [11.43, 15.93],
+]
+assert.deepEqual(
+  stair.map(([x, z]) => Math.round(floorHeight(x, z) * 1000)),
+  [0, 159, 795, 1590, 1590, 1749, 3180],
+)
 assert.equal(isCarpet(-5, 1), true)
 assert.equal(isCarpet(7, 1), false)
 assert.equal(isCarpet(0, 6), false)
+assert.equal(isCarpet(3, 31), true)
+assert.equal(isCarpet(9, 31), false)
+assert.equal(isCarpet(-10, -5), false)
 for (const path of [
   [
     [0, 5.45],
@@ -51,11 +86,11 @@ for (const path of [
     [0, 0.135, 0.27],
   )
 }
-function checkProbes(file, count) {
+function checkProbes(file, sizes) {
   const data = gunzipSync(readFileSync(file))
-  const bytes = 768 * 1024 * 4
-  assert.equal(data.length, bytes * count, file)
-  for (let start = 0; start < data.length; start += bytes) {
+  let start = 0
+  for (const size of sizes) {
+    const bytes = 12 * size * size * 4
     let highlights = 0
     for (let i = start; i < start + bytes; i += 4) {
       const rgb = data.readUInt32LE(i)
@@ -64,10 +99,15 @@ function checkProbes(file, count) {
       if (exponent > 15) highlights++
     }
     assert(highlights, 'room reflections lost their HDR highlights in ' + file)
+    start += bytes
   }
+  assert.equal(start, data.length, file)
 }
-checkProbes('public/probe.bin', 1)
-checkProbes('src/dorm/probe.bin', 2)
+checkProbes(
+  'public/probe.bin',
+  Object.values(probes).map((probe) => probe.size),
+)
+checkProbes('src/dorm/probe.bin', [256, 256])
 const sun = sunDirection(plan)
 assert(Math.abs(sun.y - sunDirection().y) < 1e-6, 'the dorm and café should have the same sun elevation')
 assert(sun.z < 0 && sun.y > 0, 'the sun must shine into the bedroom through the window')
@@ -93,6 +133,13 @@ for (const [name, x, z, height] of [
   ['backpack', -0.685, -2.481, 0.487],
   ['ice machine', 10.48, -0.49, 2.1],
   ['yearbook display', 10.15, 8.5, 0.75],
+  ['lobby bench', 10.491, 29.865, 0.472],
+  ['Smitty sectional', 3.216, 32.59, 0.469],
+  ['Smitty ottoman', 4.514, 32.45, 0.467],
+  ['pool table', 1.08, 31.32, 0.764],
+  ['courtyard bench', -6.978, 9.15, 0.428],
+  ['entrance bench', 6.78, 37.455, 0.428],
+  ['park table', -18.52, -43.29, 0.775],
 ]) {
   const { ground, roof } = surfaces.contact(x, z, height, true)
   assert(Math.abs(ground - height) < 0.01, name + ' landing')
@@ -200,3 +247,10 @@ for (const file of output) {
   if (typeof contents === 'string') assert.doesNotMatch(contents, /room[ =]?190/i, file.fileName)
 }
 console.log('Verified the public build includes the reader and excludes the development room')
+
+const standalone = await build({ mode: 'dorm', build: { write: false }, logLevel: 'error' })
+for (const file of standalone.output) {
+  if (file.type !== 'chunk') continue
+  assert(!file.moduleIds.some((id) => id.endsWith('/src/interior.js')), 'hall model in the standalone room')
+}
+console.log('Verified the standalone room excludes the hall model')

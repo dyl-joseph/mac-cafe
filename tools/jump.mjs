@@ -57,12 +57,8 @@ try {
   assert.equal((await draw(120)).drawing, false, 'holding against the pitch limit lets it sleep')
   await keyboard.up('ArrowUp')
   await keys('down', 'Shift', 'w')
-  const corner = await draw(600)
-  assert.deepEqual(
-    [corner.x, corner.z, corner.drawing],
-    [-5.79, -10.58, false],
-    'sleep at a solid corner',
-  )
+  const corner = await draw(2400)
+  assert.deepEqual([corner.x, corner.z, corner.drawing], [-28, -51, false], 'sleep at a solid corner')
   await keys('down', 's')
   await keyboard.up('w')
   const reverse = await draw(30)

@@ -60,7 +60,7 @@ async function init() {
     /swiftshader|llvmpipe|software/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))
   document.body.prepend(canvas)
   const scene = new T.Scene(),
-    camera = new T.PerspectiveCamera(66, 1, 0.065, 82)
+    camera = new T.PerspectiveCamera(66, 1, 0.065, dorm ? 82 : 175)
   const breeze = !software && !test && !bake && !matchMedia('(prefers-reduced-motion: reduce)').matches
   const textures = new Promise((resolve, reject) => {
     T.DefaultLoadingManager.onLoad = resolve
@@ -72,7 +72,7 @@ async function init() {
     const model = dorm ? dorm.loadDorm() : await loadRoom(canvas)
     scene.add(model.room)
     const yard = outside(scene, breeze, model.plan)
-    const lighting = light(renderer, scene, model, bake)
+    const lighting = light(renderer, scene, model, bake, textures)
     T.DefaultLoadingManager.itemEnd('room')
     await lighting
     return { model, yard }
@@ -163,7 +163,7 @@ async function init() {
     // A display switch can change only the pixel ratio without a resize event.
     if (density !== devicePixelRatio) sizeView()
     covers?.(camera.position)
-    mirrors.prepare(renderer, camera, settings.saver)
+    mirrors.prepare(renderer, camera, settings.saver, firstFrame)
     // Submit off-camera batches once so the first turn never has to compile
     // their materials or upload their textures.
     if (firstFrame) for (const mesh of model.room.children) mesh.frustumCulled = false

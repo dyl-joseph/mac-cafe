@@ -1,16 +1,24 @@
-import { floorHeight } from './floor.js'
+import { bounds, cafe, floorHeight, inStairwell, stairCeiling } from './floor.js'
 
 const scale = 50
-const width = Math.round(17.1 * scale)
-const depth = 22 * scale
-const originX = -6.1
-const originZ = -11
+const originX = bounds.left - 1
+const originZ = bounds.back - 1
+const width = (bounds.right - originX + 1) * scale
+const depth = (bounds.front - originZ + 1) * scale
 export const ceilingHeight = 3.66
 export const minHeight = 1.32
-const ceiling = ceilingHeight * 1000
-export const bounds = { left: -5.79, right: 10.67, back: -10.58, front: 10.58 }
+const ceiling = Math.round(stairCeiling * 1000)
 
-const heightBits = 12
+const entranceStart = cafe.front - 0.28
+const cafeTopLimit = 2.15
+const hallTopLimit = 2
+const tileSide = 64
+const tileSize = tileSide * tileSide
+const columns = Math.ceil(width / tileSide)
+const tileId = (x, z) => (z >> 6) * columns + (x >> 6)
+const offset = (x, z) => (z & 63) * tileSide + (x & 63)
+
+const heightBits = 13
 const runUnit = 1 << heightBits
 
 function runs(grid) {
@@ -26,7 +34,7 @@ function runs(grid) {
 }
 
 function unpack(runs) {
-  const grid = new Uint16Array(width * depth)
+  const grid = new Uint16Array(tileSize)
   let start = 0
   for (const run of runs) {
     const end = start + (run >>> heightBits)
@@ -36,18 +44,28 @@ function unpack(runs) {
   return grid
 }
 
-export function buildSupport(room, highestTop = 2.15) {
-  const tops = new Uint16Array(width * depth)
-  const roofs = new Uint16Array(width * depth).fill(ceiling)
+export function buildSupport(room, topLimit) {
+  const tiles = new Map()
   function record(x, z, y, up) {
     if (x < 0 || x >= width || z < 0 || z >= depth) return
-    const key = z * width + x
     const h = Math.round(y * 1000)
+    if (up ? h <= 0 : h >= ceiling) return
+    const id = tileId(x, z)
+    if (!tiles.has(id))
+      tiles.set(id, { tops: new Uint16Array(tileSize), roofs: new Uint16Array(tileSize).fill(ceiling) })
+    const { tops, roofs } = tiles.get(id)
+    const key = offset(x, z)
     if (up) tops[key] = Math.max(tops[key], h)
     else roofs[key] = Math.min(roofs[key], h)
   }
-  for (const { geometry, material } of room.children) {
-    if (['pile', 'maple'].includes(material.userData?.finish)) continue
+  for (const { geometry, material, userData } of room.children) {
+    if (
+      material.userData.noSupport ||
+      material.userData.ground ||
+      ['pile', 'maple'].includes(material.userData.finish)
+    )
+      continue
+    const cafeMesh = userData.zone === 'cafe'
     const points = geometry.attributes.position.array
     const indices = geometry.index.array
     for (let i = 0; i < indices.length; i += 3) {
@@ -70,6 +88,7 @@ export function buildSupport(room, highestTop = 2.15) {
       const area = uz * vx - ux * vz
       if (Math.abs(area) < 1e-7) continue
       const up = area > 0
+      const highestTop = topLimit ?? (cafeMesh && points[a + 2] < entranceStart ? cafeTopLimit : hallTopLimit)
       const high = Math.max(ay, by, cy)
       if (up ? high > highestTop || high < 0.02 : Math.min(ay, by, cy) < highestTop) continue
       record(Math.floor(ax), Math.floor(az), ay, up)
@@ -89,13 +108,17 @@ export function buildSupport(room, highestTop = 2.15) {
       }
     }
   }
-  for (let i = 0; i < tops.length; i++) {
-    if (!tops[i]) continue
-    const x = originX + (i % width) / scale,
-      z = originZ + Math.floor(i / width) / scale
-    if (tops[i] <= 1000 * floorHeight(x - 0.03, z + 0.04) + 20) tops[i] = 0
-  }
-  return { tops: runs(tops), roofs: runs(roofs) }
+  return Array.from(tiles, ([id, { tops, roofs }]) => {
+    const startX = (id % columns) * tileSide
+    const startZ = Math.floor(id / columns) * tileSide
+    for (let i = 0; i < tileSize; i++) {
+      if (!tops[i]) continue
+      const x = originX + (startX + (i % tileSide)) / scale
+      const z = originZ + (startZ + Math.floor(i / tileSide)) / scale
+      if (tops[i] <= 1000 * floorHeight(x - 0.03, z + 0.04) + 20) tops[i] = 0
+    }
+    return [id, runs(tops), runs(roofs)]
+  })
 }
 
 const footRadius = 0.082
@@ -103,8 +126,8 @@ const bodyRadius = 0.204
 const headRadius = 0.165
 
 export function terrain(support) {
-  const tops = unpack(support.tops)
-  const roofs = unpack(support.roofs)
+  const tiles = []
+  for (const [id, tops, roofs] of support) tiles[id] = { tops: unpack(tops), roofs: unpack(roofs) }
   function rise(x, z, feet) {
     const u = (x - originX) * scale,
       v = (z - originZ) * scale
@@ -113,7 +136,7 @@ export function terrain(support) {
     for (let j = Math.max(0, Math.floor(v - reach)); j < Math.min(v + reach, depth); j++) {
       const span = Math.sqrt(Math.max(0, reach * reach - (j + 0.5 - v) ** 2))
       for (let i = Math.max(0, Math.floor(u - span)); i < Math.min(u + span, width); i++)
-        highest = Math.max(highest, tops[j * width + i])
+        highest = Math.max(highest, tiles[tileId(i, j)]?.tops[offset(i, j)] ?? 0)
     }
     return highest / 1000 - feet + 0.2
   }
@@ -122,7 +145,7 @@ export function terrain(support) {
     const u = (x - originX) * scale,
       v = (z - originZ) * scale
     let ground = floorHeight(x, z),
-      roof = ceiling,
+      roof = inStairwell(x, z) ? ceiling : ceilingHeight * 1000,
       push = 0,
       dx = 0,
       dz = 0,
@@ -132,7 +155,10 @@ export function terrain(support) {
     for (let j = Math.floor(v - bodyRadius * scale); j < v + bodyRadius * scale; j++) {
       const b = (v - Math.max(j, Math.min(v, j + 1))) / scale
       for (let i = Math.floor(u - bodyRadius * scale); i < u + bodyRadius * scale; i++) {
-        const id = j * width + i
+        const tile = tiles[tileId(i, j)]
+        if (!tile) continue
+        const { tops, roofs } = tile
+        const id = offset(i, j)
         const a = (u - Math.max(i, Math.min(u, i + 1))) / scale
         const dist = a * a + b * b
         if (dist >= bodyRadius * bodyRadius) continue
@@ -142,7 +168,11 @@ export function terrain(support) {
         if (!low && !tops[id]) continue
         const height = tops[id] / 1000
         const atWall =
-          x - a < bounds.left || x - a > bounds.right || z - b < bounds.back || z - b > bounds.front
+          x >= cafe.left &&
+          x <= cafe.right &&
+          z >= cafe.back &&
+          z < entranceStart &&
+          (x - a < -5.79 || x - a > 10.67 || z - b < -10.58 || z - b > 10.58)
         const sole = atWall ? bodyRadius : footRadius
         if (!low && height <= feet + step) {
           if (dist < sole * sole) ground = Math.max(ground, height)

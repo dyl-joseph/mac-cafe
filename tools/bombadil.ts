@@ -79,9 +79,13 @@ export const audioMatchesButton = always(() => {
     !ready || (sound === 'true' && label === 'Mute sound') || (sound === 'false' && label === 'Enable sound')
   )
 })
-export const publicCafeOnly = always(() => {
+const publicLocations = [
+  'Mac Café', 'Front Entrance', 'Mac Park', 'Courtyard', 'Smitty',
+  'Vestibule', 'Foyer', 'Main Stairs', 'Mail Alcove', 'Lobby',
+]
+export const publicLocationsOnly = always(() => {
   const { ready, dorm, heading, destination, cafeTools } = room.current
-  return !ready || (!dorm && heading === 'Mac Café' && !destination && cafeTools)
+  return !ready || (!dorm && publicLocations.includes(heading) && !destination && cafeTools)
 })
 export const oneDialogAtATime = always(() => {
   const { modalNames, focusBehindModal } = room.current

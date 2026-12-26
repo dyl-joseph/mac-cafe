@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { bookTable, desks, loungeLayout } from './furniture.js'
+import { picnicSites } from './planting.js'
+import { bookTable, desks, hallSeats, loungeLayout } from './furniture.js'
 import { floorHeight } from './floor.js'
 
 const half = Math.PI / 2
@@ -59,6 +60,20 @@ export function places(walls) {
     depth: 0.36,
     back: 0,
     question: 'What did you play here?',
+  })
+  hallSeats(seat)
+  picnicSites.forEach(([x, z, angle], index) => {
+    target(null, x, 0, z, angle, [box(0, 0.75, 0, 1.12, 0.05, 1.12)])
+    for (let i = 0; i < 4; i++) {
+      const yaw = angle + i * half
+      seat('park' + index + i, x + 0.855 * Math.sin(yaw), z + 0.855 * Math.cos(yaw), yaw, {
+        width: 0.85,
+        height: 0.45,
+        depth: 0.42,
+        back: 0.065,
+        question: 'Who joined you for lunch?',
+      })
+    }
   })
   const { x, z, width, depth, height, signHeight, stacks } = bookTable
   const signTarget = box(0, signHeight, -depth / 2, 1.32, 0.84, 0.05)

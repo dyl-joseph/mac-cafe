@@ -2,8 +2,17 @@ import * as T from 'three'
 import { exitSeat } from './places.js'
 import { viewLink } from './views.js'
 import { audio } from './audio.js'
-import { floorHeight, isCarpet } from './floor.js'
-import { bounds, ceilingHeight, minHeight, terrain } from './support.js'
+import {
+  bounds,
+  floorHeight,
+  inStairwell,
+  isCarpet,
+  locationName,
+  maxStepDown,
+  stairCeiling,
+  zoneAt,
+} from './floor.js'
+import { ceilingHeight, minHeight, terrain } from './support.js'
 
 const clamp = T.MathUtils.clamp,
   damp = T.MathUtils.damp
@@ -143,6 +152,12 @@ export function walk(camera, canvas, walls, wake = () => {}, support, navigation
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   const locked = () => document.pointerLockElement === canvas
   const nav = document.querySelector('nav')
+  const heading = document.querySelector('#location h1')
+  function updateLocation() {
+    if (navigation.start) return
+    const name = locationName(state.x, state.z)
+    if (heading.textContent !== name) heading.textContent = name
+  }
   function setMoving(moving) {
     document.body.classList.toggle('moving', moving)
     nav.inert = moving
@@ -157,6 +172,7 @@ export function walk(camera, canvas, walls, wake = () => {}, support, navigation
     const [x, y, z, a, b, c] = start
     Object.assign(state, { x, z, feet: floorHeight(x, z), vy: null, seat: null })
     document.body.classList.remove('seated')
+    updateLocation()
     camera.position.set(x, y + state.feet, z)
     camera.lookAt(a, b, c)
     camera.rotation.reorder('YXZ')
@@ -182,8 +198,9 @@ export function walk(camera, canvas, walls, wake = () => {}, support, navigation
       x > bounds.right ||
       z < bounds.back ||
       z > bounds.front ||
-      feet < floorHeight(x, z) ||
-      feet > ceiling - minHeight
+      !zoneAt(x, z) ||
+      feet + 0.00001 < floorHeight(x, z) ||
+      feet > (inStairwell(x, z) ? stairCeiling : ceiling) - minHeight
     )
       return false
     for (const [x0, z0, x1, z1, permanent] of walls) {
@@ -203,6 +220,7 @@ export function walk(camera, canvas, walls, wake = () => {}, support, navigation
     const surface = !seat && field?.contact(x, z, feet, true)
     const grounded = !surface || feet <= surface.ground + 0.001
     Object.assign(state, { x, z, feet, seat, vy: grounded ? null : 0 })
+    updateLocation()
     document.body.classList.toggle('seated', !!seat)
     yaw = tyaw = view.yaw
     pitch = tpitch = view.pitch
@@ -459,7 +477,7 @@ export function walk(camera, canvas, walls, wake = () => {}, support, navigation
         const ground = surface?.ground ?? floorHeight(state.x, state.z)
         roof = surface?.roof ?? ceiling
         let footfall = false
-        const stepDown = state.feet === floorHeight(x, z) ? 0.14 : 0.06
+        const stepDown = state.feet === floorHeight(x, z) ? maxStepDown : 0.06
         if (state.vy === null && state.feet - ground > stepDown) state.vy = 0
         if (state.vy === null) {
           offset += state.feet - ground
@@ -485,7 +503,7 @@ export function walk(camera, canvas, walls, wake = () => {}, support, navigation
         offset = damp(offset, target, 15, d)
         if (Math.abs(offset - target) < 0.00001) offset = target
         dirty = offset !== target
-        if (footfall) step(ground > 0 || !carpet(state.x, state.z), !!running)
+        if (footfall) step(ground > floorHeight(state.x, state.z) || !carpet(state.x, state.z), !!running)
         sway = damp(sway, state.vy === null ? dist / d / 2.05 : 0, 11, d)
         const targetLean = clamp((tyaw - yaw) * 0.11 - lateral * 0.019, -0.055, 0.055)
         lean = damp(lean, targetLean, 9, d)
@@ -495,6 +513,7 @@ export function walk(camera, canvas, walls, wake = () => {}, support, navigation
           sway >= 0.001 ||
           Math.abs(lean - targetLean) >= 0.0001
       }
+      updateLocation()
       const k = reduced ? 0 : sway,
         roll = reduced ? 0 : lean
       const w = 0.026 * k * Math.sin(stride)

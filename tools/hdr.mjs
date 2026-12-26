@@ -4,7 +4,9 @@ import { devUrl } from './dev.mjs'
 
 const browser = await launchBrowser([], { graphics: true })
 try {
-  const page = await browser.newPage({ viewport: { width: 1152, height: 720 } })
+  const initial = { width: 1152, height: 720 }
+  const resized = { width: 1320, height: 848 }
+  const page = await browser.newPage({ viewport: initial })
   const errors = []
   page.on('pageerror', (err) => errors.push(err.message))
   page.on('console', (msg) => {
@@ -73,11 +75,13 @@ try {
     await openScene(page, new URL('../release/Mac-Cafe.html', import.meta.url).href)
   } else await openScene(page, process.env.URL || devUrl)
   assert.deepEqual(errors, [])
+  const quality = page.getByLabel('Rendering quality')
+  assert.equal(await quality.inputValue(), 'fine')
   await wait(() => window.highlights.length === 1)
   await page.evaluate(() => {
     window.readNext = true
   })
-  await page.setViewportSize({ width: 1320, height: 848 })
+  await page.setViewportSize(resized)
   await wait(() => window.highlights.length === 2)
   await page.evaluate(() => {
     const canvas = document.querySelector('canvas')
@@ -109,22 +113,32 @@ try {
   assert(range > 50, 'Expected a visible photo while HDR is active')
   await page.keyboard.press('Escape')
   await wait(() => window.highlights.length === 5)
+  await page.evaluate(() => {
+    window.readNext = true
+  })
+  await quality.selectOption('balanced')
+  await wait(() => window.highlights.length === 6)
   const samples = await page.evaluate(() => window.highlights)
   for (const { peak } of samples) assert(Number.isFinite(peak) && peak > 1, 'expected HDR whites')
+  const fine = ({ width, height }) => [width * 1.5, height * 1.5]
   assert.deepEqual(
     samples.map(({ width, height }) => [width, height]),
     [
-      [1152, 720],
-      [1320, 848],
-      [1320, 848],
-      [1320, 848],
-      [1320, 848],
+      fine(initial),
+      fine(resized),
+      fine(resized),
+      fine(resized),
+      fine(resized),
+      [resized.width, resized.height],
     ],
   )
   await page.evaluate(() => window.testDevice.destroy())
   await checkSDR()
   assert.deepEqual(errors, [])
-  console.log('HDR output with emulated display capability, photos, resize and device recovery passed', samples)
+  console.log(
+    'HDR output with emulated display capability, photos, resize and device recovery passed',
+    samples,
+  )
 } finally {
   await browser.close()
 }

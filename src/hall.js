@@ -375,6 +375,11 @@ function screens(p) {
 }
 
 export function hall(p, block) {
+  block(-6.11, 0, 0.196, 22, true)
+  block(11, 0, 0.216, 22, true)
+  block(2.44, -11, 17.1, 0.396, true)
+  block(0.78, 11, 13.86, 0.396, true)
+  block(10.8, 11, 0.42, 0.396, true)
   flooring(p)
   windows(p, block)
   const front = group(p, 0, 0, L, PI),
