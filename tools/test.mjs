@@ -1,10 +1,14 @@
 import { gunzipSync } from 'node:zlib'
 import { floorHeight, isCarpet } from '../src/floor.js'
 import { terrain } from '../src/support.js'
+import { plan } from '../src/dorm/plan.js'
+import { sunDirection } from '../src/sun.js'
 import { compactPath, widths } from '../src/textureSizes.js'
 import { travel } from '../src/walk.js'
+import { library, classes, bookOf, spreadsOf } from '../src/yearbookPages.js'
 import assert from 'node:assert/strict'
 import { readFileSync, statSync } from 'node:fs'
+import { withBinary } from './binary.mjs'
 const state = { x: 0, z: 0 }
 const chair = [[1, -1, 1.8, 1]]
 for (let i = 0; i < 500; i++) travel(state, chair, 0.02, 0)
@@ -43,21 +47,38 @@ for (const path of [
     [0, 0.135, 0.27],
   )
 }
-const probe = gunzipSync(readFileSync('public/probe.bin'))
-assert.equal(probe.length, 768 * 1024 * 4)
-let highlights = 0
-for (let i = 0; i < probe.length; i += 4) {
-  const rgb = probe.readUInt32LE(i)
-  const exponent = Math.max((rgb >>> 6) & 31, (rgb >>> 17) & 31, rgb >>> 27)
-  assert(exponent < 31, 'non-finite room reflection')
-  if (exponent > 15) highlights++
+function checkProbes(file, count) {
+  const data = gunzipSync(readFileSync(file))
+  const bytes = 768 * 1024 * 4
+  assert.equal(data.length, bytes * count, file)
+  for (let start = 0; start < data.length; start += bytes) {
+    let highlights = 0
+    for (let i = start; i < start + bytes; i += 4) {
+      const rgb = data.readUInt32LE(i)
+      const exponent = Math.max((rgb >>> 6) & 31, (rgb >>> 17) & 31, rgb >>> 27)
+      assert(exponent < 31, 'non-finite room reflection in ' + file)
+      if (exponent > 15) highlights++
+    }
+    assert(highlights, 'room reflections lost their HDR highlights in ' + file)
+  }
 }
-assert(highlights, 'room reflections lost their HDR highlights')
-const room = readFileSync('public/room.bin')
-const offset = 4 + room.readUInt32LE(0)
-const { sourceVertices, imageSizes, meshes, textures, support } = JSON.parse(
-  room.toString('utf8', 4, offset),
-)
+checkProbes('public/probe.bin', 1)
+checkProbes('public/room190-probe.bin', 2)
+const sun = sunDirection(plan)
+assert(Math.abs(sun.y - sunDirection().y) < 1e-6, 'the dorm and café should have the same sun elevation')
+assert(sun.z < 0 && sun.y > 0, 'the sun must shine into the bedroom through the window')
+const { sourceVertices, imageSizes, textures, support } = withBinary('public/room.bin', (read, size) => {
+  const length = read(Buffer.alloc(4)).readUInt32LE()
+  assert(length <= size - 4, 'truncated room header')
+  const header = JSON.parse(read(Buffer.alloc(length)).toString('utf8'))
+  const sizes = header.imageSizes.concat(header.meshes.flatMap((m) => m.sizes))
+  assert.equal(
+    sizes.reduce((bytes, n) => bytes + n, 4 + length),
+    size,
+    'packed room size',
+  )
+  return header
+})
 const surfaces = terrain(support)
 for (const [name, x, z, height] of [
   ['carpet', 0.35, 1.12, 0],
@@ -71,15 +92,38 @@ for (const [name, x, z, height] of [
   assert(roof - ground >= 1.32, name + ' clearance')
 }
 assert.equal(statSync('public/gi.bin').size, sourceVertices * 3)
-const sizes = imageSizes.concat(meshes.flatMap((m) => m.sizes))
-assert.equal(
-  sizes.reduce((bytes, n) => bytes + n, offset),
-  room.length,
-  'packed room size',
-)
 for (const { name } of textures) {
   if (typeof name === 'number') assert(imageSizes[name] > 0, 'missing embedded texture')
   else assert(statSync('public/' + compactPath(name)).size > 0)
 }
 for (const name of Object.keys(widths)) assert(statSync('public/' + compactPath(name)).size > 0)
 console.log('Collisions, boundaries, steps, surfaces, lighting and packed assets passed')
+
+assert.equal(new Set(classes.map(({ year }) => year)).size, classes.length, 'duplicate class')
+for (const { year, book, scan } of classes) {
+  assert(scan >= 1 && scan <= book.pages, 'missing opening scan for the class of ' + year)
+}
+for (const book of library) {
+  const { year, attribution, sections, printed, joined, pages } = book
+  assert(attribution && printed.length === pages, 'scan index for ' + year)
+  const sequence = sections.map(([, at]) => at)
+  assert.equal(sequence[0], 1)
+  assert.equal(sequence.at(-1), pages)
+  assert(
+    sequence.every((at, i) => Number.isInteger(at) && (!i || at > sequence[i - 1])),
+    'contents order for ' + year,
+  )
+  const spreads = spreadsOf(book)
+  assert.deepEqual(
+    spreads.flat().filter(Boolean),
+    Array.from({ length: pages }, (_, i) => i + 1),
+    'missing or repeated scan in ' + year,
+  )
+  assert.deepEqual(spreads.filter((pair) => pair.length === 1).flat(), joined, 'joined scans for ' + year)
+}
+assert.equal(bookOf(1993).printed[51], 48, 'Mac Café page')
+assert(
+  spreadsOf(bookOf(2000)).some(([left, right]) => left === null && right === 156),
+  'gap at page 154',
+)
+console.log('Verified class links, contents and page turns across', library.length, 'yearbooks')
