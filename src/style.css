@@ -12,9 +12,9 @@
 body {
   background: #211f1b;
   overflow: hidden;
-  touch-action: none;
 }
-canvas,
+
+body > canvas,
 #still,
 #hud {
   position: fixed;
@@ -23,20 +23,23 @@ canvas,
   width: 100%;
   height: 100%;
 }
-canvas {
+body > canvas {
   transform-origin: 0 0;
   transform: var(--coverage, none);
   cursor: grab;
   touch-action: none;
 }
-canvas:active {
+body > canvas:active {
   cursor: grabbing;
 }
 #still {
-  background: url(/welcome.jpg) center/cover;
+  background: center/cover;
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.42s;
+}
+body:not(.dorm) #still {
+  background-image: url(/welcome.jpg);
 }
 .loading #still {
   opacity: 1;
@@ -54,19 +57,19 @@ canvas:active {
   inset: 0;
   background: linear-gradient(180deg, #1014193d, transparent 19%, transparent 68%, #100e0b8c);
 }
-header,
-footer {
+#hud header,
+#hud footer {
   position: absolute;
   left: max(var(--pad), env(safe-area-inset-left));
   right: max(var(--pad), env(safe-area-inset-right));
   display: flex;
   align-items: center;
 }
-header {
+#hud header {
   justify-content: flex-end;
   top: max(24px, env(safe-area-inset-top), min(3.8vh, 52px));
 }
-footer {
+#hud footer {
   justify-content: space-between;
   bottom: max(var(--pad), env(safe-area-inset-bottom));
   align-items: end;
@@ -86,7 +89,7 @@ footer {
   backdrop-filter: none;
   background-color: #14151499;
 }
-nav,
+#hud nav,
 .instructions,
 .instructions span,
 .eyebrow,
@@ -95,17 +98,35 @@ nav,
   display: flex;
   align-items: center;
 }
-nav {
-  gap: 9px;
+#destination {
   pointer-events: auto;
+  gap: 7px;
+  padding: 0 16px;
+  height: 41px;
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 600;
+}
+#destination svg {
+  width: 17px;
+}
+#destination:hover,
+#destination:focus-visible {
+  background: #101112d4;
+}
+#hud nav {
+  width: 100%;
+  justify-content: flex-end;
+  gap: 9px;
 }
 button,
 select,
 kbd {
   font-family: inherit;
 }
-button,
+#hud button,
 .quality {
+  pointer-events: auto;
   width: 41px;
   height: 41px;
   cursor: pointer;
@@ -128,11 +149,11 @@ button,
   outline-offset: 3px;
 }
 .quality:hover,
-button:hover,
-button:focus-visible {
+#hud button:hover,
+#hud button:focus-visible {
   background: #101112d4;
 }
-button:active {
+#hud button:active {
   transform: scale(0.95);
 }
 svg {
@@ -184,6 +205,10 @@ h1 {
 .instructions span {
   gap: 4px;
 }
+.seated .on-foot,
+body:not(.seated) .sitting {
+  display: none;
+}
 .instructions svg,
 .instructions kbd:last-of-type {
   margin-right: 6px;
@@ -214,7 +239,7 @@ kbd {
 #pad {
   display: none;
 }
-.loading footer {
+.loading #hud footer {
   flex-wrap: wrap;
   gap: 16px;
 }
@@ -236,28 +261,28 @@ kbd {
     transform: rotate(360deg);
   }
 }
-nav,
-footer,
+#hud nav,
+#hud footer,
 #hud:before {
   transition: opacity 0.32s;
 }
-.moving footer,
-.moving nav,
+.moving #hud footer,
+.moving #hud nav,
 .moving #hud:before,
 body.clean #hud {
   opacity: 0;
   pointer-events: none;
 }
-.moving button,
-.clean button {
+.moving #hud button:not(#jump),
+.clean #hud button {
   pointer-events: none;
 }
 @media (prefers-reduced-motion: reduce) {
   #still,
   #hud,
   #hud:before,
-  nav,
-  footer {
+  #hud nav,
+  #hud footer {
     transition: none;
   }
 }
@@ -284,18 +309,25 @@ body.clean #hud {
   h1 {
     font-size: 38px;
   }
-  header {
+  #hud header {
     top: max(16px, env(safe-area-inset-top));
   }
-  button,
+  #hud button,
   .quality {
     width: 44px;
     height: 44px;
   }
-  nav {
+  #hud nav {
     gap: 6px;
   }
+  #destination {
+    padding: 0 12px;
+    height: 44px;
+    font-size: 13px;
+  }
   .touch-tip {
+    text-align: right;
+    line-height: 1.45;
     display: block;
     font-size: 13px;
   }
@@ -304,12 +336,13 @@ body.clean #hud {
   }
   #pad,
   #jump {
+    touch-action: none;
     display: flex;
     pointer-events: auto;
     position: absolute;
     bottom: 110px;
   }
-  #jump {
+  #hud #jump {
     right: max(41px, env(safe-area-inset-right));
     margin-bottom: 19px;
     width: 56px;
@@ -343,7 +376,204 @@ body.clean #hud {
   #jump {
     bottom: calc(86px + env(safe-area-inset-bottom));
   }
-  footer {
+  #hud footer {
     bottom: max(12px, env(safe-area-inset-bottom));
+  }
+}
+#actions,
+#seatActions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+#actions {
+  order: -1;
+  margin-right: auto;
+}
+#hud #actions button,
+#hud #seatActions button {
+  width: auto;
+  gap: 8px;
+  padding-inline: 16px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-shadow: 0 1px 3px #0004;
+}
+#hud #actions #camera {
+  background: #fffaf0;
+  color: #202722;
+  text-shadow: none;
+  box-shadow: 0 1px 6px #0002;
+}
+#hud #actions #camera:hover {
+  background: #fff;
+}
+#hud #actions #album {
+  border: 0;
+  padding: 5px;
+  width: 42px;
+  background: none;
+  backdrop-filter: none;
+  position: relative;
+}
+#album::before,
+#latest {
+  position: absolute;
+  width: 31px;
+  height: 35px;
+  background: #fffdf6;
+  box-shadow: 0 2px 6px #27190655;
+  border-radius: 1.5px;
+  transform: rotate(7deg);
+}
+#album::before {
+  content: '';
+  transform: rotate(-11deg) translate(-2px, -1px);
+  background: #ede6da;
+}
+#latest {
+  object-fit: cover;
+  border: 2px solid #fffdf6;
+  border-bottom-width: 7px;
+  transition: transform 180ms;
+}
+#album:hover #latest {
+  transform: rotate(0) scale(1.12);
+}
+#seatActions {
+  position: absolute;
+  bottom: max(calc(var(--pad) + 100px), 18vh);
+  left: 50%;
+  transform: translateX(-50%);
+}
+#hud #seatActions button,
+#aim,
+#notice {
+  background: #131915cd;
+  box-shadow: 0 2px 12px #0001;
+}
+#seatLink svg {
+  width: 17px;
+}
+body:not(.seated) #seatActions,
+.moving #seatActions,
+.moving:not(.locked) #aim,
+.loading #actions,
+.dorm #actions,
+body:has(dialog[open]) :is(#aim, #notice) {
+  display: none;
+}
+#aim,
+#notice {
+  position: fixed;
+  pointer-events: none;
+  font-size: 14px;
+  font-weight: 500;
+  padding: 10px 16px;
+  white-space: nowrap;
+}
+#notice {
+  left: 50%;
+  top: max(88px, calc(env(safe-area-inset-top) + 60px));
+  transform: translateX(-50%);
+  text-align: center;
+  max-width: calc(100vw - 24px);
+  white-space: normal;
+}
+#aim {
+  transform: translateX(-50%);
+}
+body.locked #aim::before {
+  position: absolute;
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 100%;
+  top: -27px;
+  background: white;
+  box-shadow: 0 0 0 1px #0004;
+}
+body > canvas.can-use {
+  cursor: pointer;
+}
+#shutter {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  opacity: 0;
+  background: #fff8ec;
+}
+@media (pointer: coarse), (max-width: 690px) {
+  #actions {
+    gap: 6px;
+  }
+  #hud #actions button {
+    width: 44px;
+    padding: 0;
+  }
+  #actions button span {
+    display: none;
+  }
+  #seatActions {
+    bottom: max(88px, env(safe-area-inset-bottom));
+  }
+  #seatLink svg {
+    display: none;
+  }
+  #hud #seatActions button {
+    padding-inline: 13px;
+    font-size: 13px;
+  }
+  .seated #jump {
+    display: none;
+  }
+  .seated .touch-tip {
+    display: none;
+  }
+  .seated #pad {
+    bottom: max(145px, calc(110px + env(safe-area-inset-bottom)));
+  }
+  #notice {
+    width: max-content;
+  }
+}
+@media (max-width: 383px) {
+  :root {
+    --pad: 12px;
+  }
+  #hud nav,
+  #actions {
+    gap: 4px;
+  }
+  #hud #actions button,
+  #hud #actions #album,
+  #hud nav button,
+  #hud .quality {
+    width: 38px;
+    height: 40px;
+  }
+}
+@media (max-height: 480px) {
+  .seated #pad {
+    bottom: 90px;
+  }
+  #seatActions {
+    bottom: 18px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #latest {
+    transition: none;
+  }
+}
+@media (max-width: 560px) {
+  #destination {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+  }
+  body:not(.dorm) #notice {
+    top: max(140px, calc(env(safe-area-inset-top) + 112px));
   }
 }

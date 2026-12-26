@@ -142,7 +142,6 @@ const header = new TextEncoder().encode(
 )
 const length = new DataView(new ArrayBuffer(4))
 length.setUint32(0, header.length, true)
-const bytes = new Uint8Array(await new Blob([length, header, ...parts]).arrayBuffer())
-await window.append(bytes.toBase64())
-console.log('Packed', meshes.length, 'batches into', bytes.length, 'bytes')
-window.done = true
+const blob = new Blob([length, header, ...parts])
+console.log('Packed', meshes.length, 'batches into', blob.size, 'bytes')
+window.download(blob)

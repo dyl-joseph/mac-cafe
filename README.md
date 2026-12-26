@@ -4,7 +4,7 @@ Walk through the TAMS student lounge in McConnell Hall. The carpet and the wood 
 
 [Open the walkthrough](https://mac-cafe-tams.dyl-joseph.chatgpt.site). This independent Three.js reconstruction combines [campus tours and event photos](#reference-photographs). The furniture placement, room dimensions, sunlight and view outside are estimates.
 
-[Run locally](#run-locally) · [Controls](#controls) · [Views of the room](#views-of-the-room) · [Rebuild lighting](#rebuilding-the-lighting)
+[Run locally](#run-locally) · [Room 190](#room-190) · [Controls](#controls) · [Photos](#photos-and-seat-links) · [Yearbooks](#tams-yearbooks) · [Views of the room](#views-of-the-room) · [Rebuild lighting](#rebuilding-the-lighting)
 
 ## Run locally
 
@@ -20,9 +20,42 @@ npm test
 npm run dev
 ```
 
-Open [localhost:5174](http://localhost:5174/). Keep that terminal running. Click in the room, use WASD to walk and press Space to jump. Refresh after editing a module. Hot reload is off to avoid interrupting lighting exports. The dev server requires port 5174 because the inspection and baking tools connect to it.
+Open [localhost:5174](http://localhost:5174/). Keep that terminal running. Click in the room, use WASD to walk and press Space to jump. Refresh after editing a module. Hot reload is off to avoid interrupting lighting exports.
+
+When agents work in parallel, give each worktree its own dev server and port. Run `export MAC_CAFE_PORT=5293` in both terminals for that worktree before starting Vite and the tools. Use the address Vite prints. Vite stops if the port is busy.
+
+Reuse the checked-in lighting for changes to controls or menus. For [lighting changes](#rebuilding-the-lighting), run one bake per revision. Use `OMP_NUM_THREADS=2 npm run bake` to limit the solver to two OpenMP threads on a busy machine.
 
 ![Browser walkthrough of the lounge](docs/Walkthrough.jpg)
+
+## Room 190
+
+Choose **Room 190** in the café toolbar or open [the dorm](http://localhost:5174/?room=190). The first view faces the window. Turn around for the vanity and private bath. Use the [same controls](#controls) in both rooms. The hall door and cabinets stay closed.
+
+![The two lofts, desks and chairs from the entry to Room 190](docs/Room-190.jpg)
+
+The [TAMS room lookup](https://tams.unt.edu/studentlife/mcconnell-hall/room_info_new.html) assigns 190 to [plan C1](https://tams.unt.edu/sites/default/files/studentlife/rooms/c1.gif). The bedroom measures 10′9″ × 13′11″. The plan labels a 5′5″ square bath, a 2′2″ × 5′9″ sink counter and two 4′8″ closets flanking a 3′11″ drawer bay.
+
+The [TAMS loft guide](https://tams.unt.edu/studentlife/mcconnell-hall/beds.html) gives a 37½″ frame width and an approximately 80″ mattress length. Both lofts use the 58″ clearance in the guide’s high-bed example. The [TAMS loft tour](https://www.youtube.com/watch?v=wuUguXNL3NE) and [TAMS Cribs](https://www.youtube.com/watch?v=fLNmWJ-Hyps) informed the furniture and finishes. This is one possible layout. The model treats the 44″ × 6″ window label as the opening width and recess depth. Estimates include the 8′6″ ceiling, the 7′8″ window head, the 34″ passage, the closet inset, the bathroom fixture positions and most furniture sizes. The extra 30″ × 19″ table, decoration and view outside are illustrative.
+
+### Reuse the dorm furniture
+
+Run `npm run dorm` with [Chromium available](#browser-checks) to export the tour and models to `release/`. The command starts a temporary local server, loads the exported models, checks their dimensions and closes the server. Use `npm run dorm -- --check` to also walk the room’s routes, visit both scenes and test movement and reset offline.
+
+| File | Contents |
+| --- | --- |
+| `Room-190.html` | Self-contained walkthrough. Open the file directly in a WebGL 2 browser. |
+| `Room-190.glb` | Furnished room with an entry camera. Hide the bedroom and entry ceiling groups for an overhead view. |
+| `Dorm-Furniture.glb` | Separate desk, chair, dresser and worktable groups, plus beds at 18½″, 35″ and 58″. The middle height is an example. |
+| `furniture/*.glb` | Seven individual models with their origins on the floor. Each bed has a separate steel frame and mattress. |
+
+One scene unit is one meter. The Y axis points up. The bedroom starts at the left corner by the entry and extends toward the window along negative Z.
+
+The [bed builder](src/dorm/bed.js) measures clearance from the floor to the bottom rail. Call `bed()` for a bare mattress or `bed(58 * inch, 0x96af9a, { linens: true })` for the dressed window loft. The [other furniture](src/dorm/furniture.js), [C1 dimensions](src/dorm/plan.js) and [placements](src/dorm/room190.js) are independent. Move the desk and dresser before lowering a loft, then [rebuild the room lighting](#rebuilding-the-lighting).
+
+The walkthrough shares the café’s sun color, elevation, sky and exposure. The 80° turn of the courtyard and sun is an artistic choice that brings light across the desks. The room uses three passes of bounced light and separate reflections for the bedroom and entry.
+
+The GLBs include textured materials and normal maps for surface detail. Use your viewer’s lights for these files. Open the HTML walkthrough for the golden-hour light, moving foliage, live mirror and surface wear.
 
 ## Build and share
 
@@ -31,7 +64,7 @@ Open [localhost:5174](http://localhost:5174/). Keep that terminal running. Click
 | `npm run build` | Builds the static files in `dist/`. Serve this directory at the root of a web origin. |
 | `npm run portable` | Builds the site and a self-contained `release/Mac-Cafe.html` with code, textures, fonts and lighting embedded. Open this file directly or copy it to another computer. |
 | `npm run portable -- --full` | Builds `release/Mac-Cafe-Full.html` for inspecting the original meshes and unscaled texture sources offline. |
-| `npm test` | Checks collisions, floor heights, footstep surfaces and baked file sizes. |
+| `npm test` | Checks collisions, floor heights, footstep surfaces, baked file sizes and the yearbook index. |
 
 The development `src/index.html` needs Vite. Use the portable build to open the walkthrough from disk. Generated folders are ignored by Git. Pushing changes to this repository does not redeploy the separate ChatGPT Site.
 
@@ -53,10 +86,14 @@ Enable [Web Analytics](https://vercel.com/docs/analytics/quickstart) in the proj
 | Control | Action |
 | --- | --- |
 | W A S D | Walk forward, left, backward, right |
-| Mouse | Click the scene for free look. Esc releases the pointer. Dragging also works. |
+| Mouse | Click an empty part of the room for free look. Esc releases the pointer. Dragging also works. |
 | Arrow keys | Turn or look up and down |
 | Shift | Sprint |
 | Space | Jump onto a surface, including while sprinting |
+| Click or tap a seat | Sit down and look around. Stand up with the button, Space, movement keys or the thumbstick. |
+| E | Use the seat or yearbooks under the center of the view |
+| C or the camera | Take a photo. Tap the print to caption, save or share it. |
+| B or the book | Choose a class and open a TAMS yearbook |
 | R | Return to the starting position |
 | M | Toggle synthesized ambience and footsteps |
 | Sliders beside the sound button | Choose Power saver, Balanced or High detail |
@@ -64,7 +101,31 @@ Enable [Web Analytics](https://vercel.com/docs/analytics/quickstart) in the proj
 | F | Toggle fullscreen if supported |
 | Touch | Steer with the left thumbstick, drag to look and tap the up arrow on the right to jump |
 
-The system’s reduced-motion setting turns off walking sway, leaf motion and the opening fade. Press Space near an object and steer over its top. The jump adjusts for nearby height and the camera ducks under low ceilings. You can land on seats, desk tops, props, the piano and the ice machine. Step off to drop back down. Reset cancels a jump. Walls and posts stay solid. Doors and equipment have no open or use action.
+The system’s reduced-motion setting turns off walking sway, leaf motion, the opening fade, shutter flash and page turns. Press Space near an object and steer over its top. The jump adjusts for nearby height and the camera ducks under low ceilings. You can land on seats, desk tops, props, the piano and the ice machine. Step off to drop back down. Reset cancels a jump. Walls and posts stay solid. Doors and equipment have no open or use action.
+
+## Photos and seat links
+
+Pick a couch, study chair or the piano bench. Use **Share seat** to invite a friend to that seat facing the same way. They can look around or stand up and walk away. No sign-in is required.
+
+After 30 seconds of exploring, a hint points out the camera. Press **C** or tap the camera anytime. The photo develops on screen and slips into the album beside the camera. Tap a print to add a caption and class year, revisit the spot or remove the photo.
+
+- **Print** saves a framed JPEG. **Story** makes a 1080 × 1920 JPEG with a question for friends. Choose **Share** to open the device’s share sheet when it supports files. Apps and Save Image options depend on the device. You can also download the image and add it to a story yourself.
+- **Copy link to spot** carries just the seat or coordinates and viewing angles in the URL fragment. A friend opening it gets that view. Send the image separately if you want them to see your print or caption. Open the hosted walkthrough to share links. A portable file path only works on your computer.
+- The album uses IndexedDB in this browser on this site. Photos and captions stay local. A different device, browser or site has its own album. Clearing site data, storage pressure or ending a private session can erase photos. If storage is blocked or full, the album warns you. Save any image you want to keep.
+
+## TAMS yearbooks
+
+Look for the **Check out your yearbook!!** sign and the table of books along the wood aisle near the stage. Click the sign or books, or press **B** anywhere. Choose a class, turn pages with the arrows or swipe, and zoom to read. **Contents** searches section headings, printed pages and scan numbers. Try `Mac Cafe`, `page 48` or `scan 52` in the 1993 book. For names or events, follow the full-text search link to UNT. Scan numbers count covers and inserts, so they can differ from printed page numbers.
+
+Use **Bookmark** to save a scan in this browser. **Copy page link** opens the same scan for a friend. In the reader, **C** opens Contents and **B** toggles a bookmark. Press **Esc** to return to the room.
+
+The [UNT Digital Library’s TAMS collection](https://digital.library.unt.edu/explore/collections/TXAMS/) includes 32 yearbooks from 1993 through 2020 and 2022 through 2025. The class picker also points 2021 and 2026 to their junior pages in the preceding books. We found no standalone books for 1990–1992, 2021 or 2026 in this collection.
+
+The class list and section index ship with the walkthrough. Run `node tools/yearbook-scans.mjs` to refresh page numbers, credits and spread layouts from UNT’s IIIF manifests after editing `src/editions.js`. Page images load directly from UNT when you open a book, so reading scans requires a connection even in the portable edition. Each scan links back to UNT for the original and [terms of use](https://digital.library.unt.edu/ark:/67531/metadc2476437/citation/).
+
+### Then and now (idea)
+
+Start with [page 48 of the 1993 yearbook](https://digital.library.unt.edu/ark:/67531/metadc179651/m1/52/). Two students are sitting in Mac Café. A future **Stand here** button could take you to the closest matching angle in the walkthrough. Take your own photo and send a classmate the spot with the question “What changed?” The original scan stays at UNT.
 
 ## Display quality
 
@@ -104,6 +165,8 @@ Use the browser developer tools on the running dev server. The console prints th
 | Controls, player height, movement, collision and audio | `walk.js`, `floor.js`, `support.js`, `audio.js` |
 | Room, finish carpentry, ceiling and landscape | `hall.js`, `millwork.js`, `ceiling.js`, `outside.js` |
 | Aisle, entrance, AV room and dispenser | `aisle.js`, `booth.js`, `ice.js`, `fixtures.js` |
+| Seats, view links and yearbook table | `furniture.js`, `places.js`, `views.js`, `bookTable.js`, `visits.js` |
+| Photo storage, prints and yearbook reader | `film.js`, `prints.js`, `album.js`, `editions.js`, `yearbookPages.js`, `yearbooks.js` |
 | Seating, desks and props | `lounge.js`, `tables.js`, `bag.js`, `piano.js` |
 | Global illumination, materials, reflections and contact shadows | `light.js`, `finishes.js`, `motion.js`, `contact.js` |
 | HDR metering, lens effects and dust | `meter.js`, `lens.js`, `motes.js` |
@@ -118,28 +181,40 @@ Use [full quality](http://localhost:5174/?test&full) to exercise the full mesh a
 
 ### Browser checks
 
-The optional browser tools use Playwright Core. They accept a `CHROMIUM_PATH` environment variable, detect Chromium in standard Linux locations, and otherwise use a Playwright installation. On a computer without system Chromium, install it once with `npx playwright-core install chromium`. Use Chromium 140 or newer for exporting geometry and probes.
+The optional browser tools use Playwright Core. They accept a `CHROMIUM_PATH` environment variable, detect system Chromium on Linux or Google Chrome on macOS, and otherwise use a Playwright installation. On a computer without system Chromium, install it once with `npx playwright-core install chromium`. Use Chromium 140 or newer for exporting geometry and probes.
+
+On macOS, captures and graphics checks prefer Playwright's full Chromium when installed. This lets Chrome use Metal on supported Macs. The headless shell can use CPU rendering and trigger the lower resolution limit. Reflection probes keep the default browser because the renderer affects the generated bytes. Set `CHROMIUM_PATH` to use a specific browser for comparisons.
+
+If other projects replace your installed browsers during checks, share a separate cache across the Mac Café worktrees. Set `PLAYWRIGHT_BROWSERS_PATH` before installing and in every terminal that runs browser tools.
+
+```sh
+export PLAYWRIGHT_BROWSERS_PATH="$HOME/Library/Caches/mac-cafe-playwright"
+npx playwright-core install chromium
+```
 
 Run these from a second terminal at the project root while `npm run dev` is active.
 
 ```sh
 npm run test:paths
 npm run test:browser
+npm run test:visits
 npm run test:power
 npm run capture -- -2.64,1.56,-5.11,-4.60,2.85,-10.12 7.4,1.49,6.18,10.4,1.33,10.95
 ```
 
 The path test traces rays down to the rendered floor, compares them to the player’s height and footstep material, and checks access to the main destinations. It also checks that light panels clear the walls and that the packed and editable rooms agree on support heights and contact shadows. The browser suite tests jumping, landing, key repeat, focus, touch, sound, movement, pointer lock and reset. The capture command saves the opening view and both supplied poses in `research/`.
 
+The visits test takes a photo from a seat, downloads both image formats, reloads the album, checks a shared link in a fresh browser and tries blocked storage. It also checks the yearbook table, search, page turns and bookmarks across tabs. By default a local image stands in for UNT scans. Set `LIVE_UNT=1` to request the real scans or `OFFLINE=1` to check the portable file and the reader’s offline message. Use `OFFLINE=full` for the full-size build. The test intercepts sharing and clipboard calls so it never posts or overwrites your clipboard.
+
 The display test checks both 4K scaling arrangements, a scale change at constant window size and the screen edges after a fractional resize. The power test checks frame limits, geometry, shader compilation, texture uploads, idle behavior and graphics recovery. Set `EXTENDED=1` for all four movement keys in the browser test. Set `OFFLINE=1` after `npm run portable` to run either test against the standalone HTML with networking disabled.
 
 In a hardware-accelerated Chromium browser with WebGPU, run `npm run test:hdr`. It emulates the display capability and reads back the actual floating-point output. It checks that highlights exceed reference white, survive resizing and WebGL recovery, and fall back to standard output when HDR or WebGPU becomes unavailable. Checking physical brightness and color still requires an HDR display.
 
-If the loading screen stays up, check the first console error and the requests for `room.bin` and `probe.bin`. Source mode reads `gi.bin` instead of the packed room. Serve the app from the site root to resolve absolute asset paths. A mesh mismatch generally means the geometry and baked files are from different revisions.
+If the loading screen stays up, check the first console error. Room 190 loads `room190-gi.bin` and `room190-probe.bin`. The café loads `room.bin` and `probe.bin`, with `gi.bin` in place of the packed room in source mode. Serve the app from the site root to resolve absolute asset paths. A mesh mismatch generally means the geometry and baked files are from different revisions.
 
 ## Rebuilding the lighting
 
-Only do this when changing static geometry, material batching or baked lighting. A new bake overwrites `public/gi.bin`, `public/probe.bin` and `public/room.bin`. Geometry order controls the lighting lookup, so moving furniture can require a new bake even if the vertex count stays the same.
+Rebuild the affected scene after moving furniture or changing geometry, material batches or baked lighting. Geometry order controls the lighting lookup, so moving a piece can require a fresh bake even when the vertex count stays the same.
 
 On Apple silicon, use the Xcode Command Line Tools and install the native dependencies with `brew install embree libomp`. The bake script reads their Homebrew prefixes. You can also set `EMBREE_ROOT` and `LIBOMP_ROOT` to installations with `include/` and `lib/` directories.
 
@@ -153,7 +228,9 @@ source .venv/bin/activate
 python3 -m pip install -r tools/requirements.txt
 ```
 
-With the dev server active, run `npm run bake` in the terminal with the virtual environment activated. It runs the following steps in order. For a partial rebuild, run the individual commands you need.
+For **Room 190**, run `npm run bake:dorm` with the environment active. The command starts a temporary local server and updates only `public/room190-gi.bin` and `public/room190-probe.bin` in the public directory. It defaults to 1,536 samples per vertex per pass. Use `npm run bake:dorm -- 3072` for the quality of the checked-in lighting. Then run `npm run dorm -- --check` to refresh the offline tour and models.
+
+For **Mac Café**, start the dev server and run `npm run bake` with the environment active. This replaces `public/gi.bin`, `public/probe.bin` and `public/room.bin`. For a partial rebuild, run the individual commands you need.
 
 ```sh
 node tools/export.mjs
@@ -178,7 +255,9 @@ The optional generators run from the project root in the same Python environment
 - `python3 tools/wear.py` generates the blue paint, lower column wrap and timber maps from the oak source, the existing weave and a fixed random seed. Run it after changing the weave.
 - `tools/assets/` contains the original CC0 oak and laminate floor maps. The processed floor and exterior textures are included as assets. Their original one-off processing scripts are unavailable. The runtime and lighting tools read the processed assets directly.
 
-After editing a texture listed in [textureSizes.js](src/textureSizes.js), run `npm run textures:compact` with `cwebp` installed. Version 1.6.0 generated the checked-in files. For changes to material parameters, UVs or canvas artwork, rebuild the probe and run `npm run pack` with the dev server active.
+To rebuild only the textures you edited, pass their names from [textureSizes.js](src/textureSizes.js) relative to `public/`. For example, run `npm run textures:compact -- oak.jpg outside/lawn.jpg`. Run `npm run textures:compact` without names to rebuild all compact textures. Both commands require `cwebp`. Version 1.6.0 generated the checked-in files.
+
+For changes to material parameters, UVs or canvas artwork, rebuild the probe and run `npm run pack` with the dev server active.
 
 ## Scale and modeling
 
@@ -210,4 +289,4 @@ The split between offline lighting and moving-camera effects follows the approac
 
 ## Assets
 
-The reference photographs are linked for comparison. All room geometry is modeled for this project. The oak and floor textures derive from Poly Haven's CC0 [Oak Veneer 01](https://polyhaven.com/a/oak_veneer_01) and [Laminate Floor](https://polyhaven.com/a/laminate_floor). Additional CC0 asset credits and exterior references are in [public/outside/SOURCES.md](public/outside/SOURCES.md). Instrument Sans is bundled under the [SIL Open Font License](public/font/instrumentsans.txt). Three.js and meshoptimizer licenses are in public.
+The reference photographs are linked for comparison. All room geometry is modeled for this project. The oak and floor textures derive from Poly Haven's CC0 [Oak Veneer 01](https://polyhaven.com/a/oak_veneer_01) and [Laminate Floor](https://polyhaven.com/a/laminate_floor). Additional CC0 asset credits and exterior references are in [public/outside/SOURCES.md](public/outside/SOURCES.md). [Instrument Sans](public/font/instrumentsans.txt) and [Caveat](public/font/caveat.txt) are bundled under the SIL Open Font License. Three.js and meshoptimizer licenses are in public.
