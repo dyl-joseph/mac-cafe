@@ -298,6 +298,9 @@ body.clean #hud {
 @media (pointer: coarse), (max-width: 690px) {
   :root {
     --pad: 20px;
+    --pad-left: max(22px, env(safe-area-inset-left));
+    --pad-size: 94px;
+    --pad-clearance: calc(var(--pad-left) + var(--pad-size) + 8px);
   }
   .instructions {
     display: none;
@@ -350,11 +353,11 @@ body.clean #hud {
     height: 56px;
   }
   #pad {
-    left: max(22px, env(safe-area-inset-left));
+    left: var(--pad-left);
     border-radius: 50%;
     justify-content: center;
-    width: 94px;
-    height: 94px;
+    width: var(--pad-size);
+    height: var(--pad-size);
     border: 1px solid #fff7;
     background: #0002;
   }
@@ -578,11 +581,32 @@ body > canvas.can-use {
   }
 }
 @media (max-height: 480px) {
-  .seated #pad {
-    bottom: 90px;
-  }
+  .seated #pad,
   #seatActions {
-    bottom: 18px;
+    bottom: max(88px, calc(76px + env(safe-area-inset-bottom)));
+  }
+}
+@media (max-height: 480px) and (max-width: 560px) {
+  #notice {
+    top: max(68px, calc(env(safe-area-inset-top) + 52px));
+  }
+  #seatActions,
+  .seated #notice {
+    left: var(--pad-clearance);
+    right: max(var(--pad), env(safe-area-inset-right));
+    width: fit-content;
+    margin-inline: auto;
+    transform: none;
+  }
+}
+@media (max-height: 300px) and (max-width: 560px) {
+  body:not(.seated) #notice {
+    max-width: calc(100vw - 2 * var(--pad-clearance));
+  }
+}
+@media (max-height: 480px) and (max-width: 359px) and (pointer: fine) {
+  #hud #seatActions button {
+    padding-inline: 5px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -590,7 +614,7 @@ body > canvas.can-use {
     transition: none;
   }
 }
-@media (max-width: 560px) {
+@media (max-width: 560px) and (height > 480px) {
   #destination {
     position: absolute;
     top: calc(100% + 8px);

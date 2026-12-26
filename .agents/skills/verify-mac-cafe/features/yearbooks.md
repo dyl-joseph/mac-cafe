@@ -18,6 +18,12 @@ Run `npm run verify -- visits`. Check that the direct link skips the 3D scene an
 
 The test opens another tab to verify bookmarks, exercises a junior section, then checks a small touch screen. Look for a readable preview while a slow scan loads. The next spread must reuse in-flight requests. During a dropped zoom request, Try again must remain above the footer and restore full detail. Check exposure after leaving and returning to the display. Run `npm test` for links, contents and page turns across the catalog.
 
+## Exploring the direct reader
+
+Run `npm run verify -- shelf` for generated clicks, keyboard shortcuts, scrolling and rotation. Check that Bombadil reached a readable page, the scan matches the address and source, and the contents panel matches its button. It also checks the class list, blocked controls and accidental loads of the 3D room. Set `BOMBADIL_TIME=2m` for a longer run. Replay with `BOMBADIL_REPLAY="$trace" npm run verify -- shelf` using the printed `shelf.bin` path.
+
+Only this temporary build redirects archive URLs to the local 2025 cover. It blocks remote images and connections. Run the Playwright visits check for the original links and failure handling.
+
 ## Gotchas
 
 The local run intercepts UNT image requests with a fixture. It establishes reader behavior and requested URLs. Live availability and scan content remain separate. A page number can differ from a scan number. Check both the visible page label and source link.

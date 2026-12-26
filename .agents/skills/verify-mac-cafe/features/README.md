@@ -11,6 +11,6 @@ Run the [doctor](../SKILL.md#doctor) in a clean checkout with the locked depende
 | [Sound, fullscreen and overlay](controls.md) | `npm run test:ui` | Keyboard and toolbar state, focus and input routing |
 | [Check public and development routes](rooms.md) | `npm run test:ui` and `npm run dorm -- --check` | Public links stay in the café. The development tour supports turning and returning. |
 | [Take photos and revisit seats](photos.md) | `npm run verify -- visits` | Real JPEGs, restored edits and seat links |
-| [Browse the yearbooks](yearbooks.md) | `npm run verify -- visits` | Reader navigation, correct scan requests and bookmarks |
+| [Browse the yearbooks](yearbooks.md) | `npm run verify -- visits` and `npm run verify -- shelf` | Reader navigation, correct scan requests and bookmarks |
 
 Use `npm run test:bombadil` alongside these journeys. Check the generated actions before claiming coverage. A test that clicks one button does not establish that the corresponding shortcut worked.

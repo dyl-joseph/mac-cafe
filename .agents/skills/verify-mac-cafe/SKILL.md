@@ -1,6 +1,6 @@
 ---
 name: verify-mac-cafe
-description: Verify Mac Café's WebGL walkthrough in Chromium. Use after changes to movement, the room, rendering, sound, touch controls or startup, and to reproduce a Bombadil failure.
+description: Verify Mac Café's WebGL walkthrough in Chromium. Use after changes to movement, the room, rendering, sound, touch controls, startup or yearbooks, and to reproduce a Bombadil failure.
 ---
 
 # Verify Mac Café
@@ -28,7 +28,7 @@ The runner starts a fresh build on a loopback port chosen by the OS. Each browse
 
 - Run `npm run verify` for unit, geometry, route, UI, jump, photo, seat, yearbook, display, power, recovery and Bombadil checks. Route checks compare the source and packed models on a dedicated port. Player journeys use the production build.
 - Run `npm run test:ui` for real keyboard, mouse and touch input including a network loss after startup. Run `npm run verify -- visits` for the local photo album, sharing and yearbooks. Run `npm run test:geometry` for surface contacts, floating objects and invisible obstacles. Run `npm run verify -- hdr` on WebGPU hardware.
-- Run `BOMBADIL_TIME=2m npm run test:bombadil` for longer exploration. The pinned CLI supports Apple silicon and Linux on x64 or ARM64. It manages a separate Chrome instance. Use the trace path printed on failure with `BOMBADIL_REPLAY="$trace" npm run test:bombadil`. Replay is best effort. Keep the original trace if the run diverges.
+- Run `BOMBADIL_TIME=2m npm run test:bombadil` for longer exploration of the room and the direct yearbook reader. The pinned CLI supports Apple silicon and Linux on x64 or ARM64. It manages a separate Chrome instance. Use the trace path printed on failure. Replay `play.bin` with `BOMBADIL_REPLAY="$trace" npm run test:bombadil` or `shelf.bin` with `BOMBADIL_REPLAY="$trace" npm run verify -- shelf`. Replay is best effort. Keep the original trace if the run diverges.
 - For the [portable edition](features/startup.md), test the standalone file offline. Run `npm run verify -- paths` to isolate the [source route checks](features/movement.md). Do not use `?test`, `window.pose` or `?full` to prove ordinary play.
 
 ## Evidence

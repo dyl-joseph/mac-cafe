@@ -18,7 +18,14 @@ import { visits } from './visits.js'
 
 if (import.meta.env.MODE === 'vercel') inject()
 
+function retry(message) {
+  if (message) document.querySelector('#retry span').textContent = message
+  document.documentElement.classList.add('unavailable')
+  document.querySelector('#retry button').focus()
+}
+
 async function init() {
+  if (document.documentElement.classList.contains('unavailable')) return
   const search = new URLSearchParams(location.search)
   const dorm =
     import.meta.env.MODE === 'dorm' || (import.meta.env.DEV_SERVER && search.get('room') === '190')
@@ -33,11 +40,17 @@ async function init() {
     document.querySelector('.touch-tip').textContent = 'Drag to look'
     document.getElementById('destination').hidden = !!window.macAssets
   }
-  const renderer = new T.WebGLRenderer({
-    powerPreference: 'low-power',
-    preserveDrawingBuffer: test,
-    depth: false,
-  })
+  let renderer
+  try {
+    renderer = new T.WebGLRenderer({
+      powerPreference: 'low-power',
+      preserveDrawingBuffer: test,
+      depth: false,
+    })
+  } catch (error) {
+    console.error(error)
+    return retry('Use a browser with WebGL 2 enabled to view the scene.')
+  }
   const canvas = renderer.domElement
   const gl = renderer.getContext(),
     info = gl.getExtension('WEBGL_debug_renderer_info')
@@ -48,14 +61,33 @@ async function init() {
   document.body.prepend(canvas)
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(66, 1, 0.065, dorm ? 82 : 175)
-  T.DefaultLoadingManager.onError = (path) =>
-    console.warn('Unable to load scene texture', path.slice(0, 100))
-  const loaded = new Promise((r) => (T.DefaultLoadingManager.onLoad = r))
-  T.DefaultLoadingManager.itemStart('room')
-  const model = dorm ? dorm.loadDorm() : await loadRoom(canvas)
-  scene.add(model.room)
   const breeze = !software && !test && !bake && !matchMedia('(prefers-reduced-motion: reduce)').matches
-  const yard = outside(scene, breeze, model.plan)
+  const textures = new Promise((resolve, reject) => {
+    T.DefaultLoadingManager.onLoad = resolve
+    T.DefaultLoadingManager.onError = (path) =>
+      reject(Error('Unable to load scene texture ' + path.slice(0, 100)))
+  })
+  async function loadScene() {
+    T.DefaultLoadingManager.itemStart('room')
+    const model = dorm ? dorm.loadDorm() : await loadRoom(canvas)
+    scene.add(model.room)
+    const yard = outside(scene, breeze, model.plan)
+    const lighting = light(renderer, scene, model, bake, textures)
+    T.DefaultLoadingManager.itemEnd('room')
+    await lighting
+    return { model, yard }
+  }
+  async function waitForGraphics() {
+    if (!gl.isContextLost()) return
+    retry('Graphics were interrupted. Wait for them to return or reload the page.')
+    await new Promise((resolve) =>
+      canvas.addEventListener('webglcontextrestored', resolve, { once: true }),
+    )
+    document.documentElement.classList.remove('unavailable')
+  }
+  const [{ model, yard }] = await Promise.all([loadScene(), textures])
+  delete window.macAssets
+  await waitForGraphics()
   let ready = false,
     pending = 0,
     last = 0,
@@ -65,10 +97,6 @@ async function init() {
     ...model.navigation,
     interact: (e) => visit?.interact(e),
   })
-  const lighting = light(renderer, scene, model, bake, loaded)
-  T.DefaultLoadingManager.itemEnd('room')
-  await lighting
-  delete window.macAssets
   if (bake) {
     shootProbe(renderer, scene, model.plan)
     window.ready = true
@@ -230,21 +258,18 @@ async function init() {
     if (document.hidden) pause()
     else resume()
   })
-  requestAnimationFrame(() =>
-    requestAnimationFrame(() => {
-      document.body.classList.remove('loading')
-      window.ready = true
-      if (test) window.pose = pose
-      else {
-        ready = true
-        if (targets) visit = visits({ controls, camera, canvas, targets, capture })
-        wake()
-      }
-    }),
-  )
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+  await waitForGraphics()
+  document.body.classList.remove('loading')
+  window.ready = true
+  if (test) window.pose = pose
+  else {
+    ready = true
+    if (targets) visit = visits({ controls, camera, canvas, targets, capture })
+    wake()
+  }
 }
 init().catch((error) => {
   console.error(error)
-  document.getElementById('status').textContent =
-    'Unable to start the scene. Refresh with WebGL 2 enabled.'
+  retry()
 })

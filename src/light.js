@@ -207,7 +207,7 @@ export async function light(renderer, scene, model, bake, loaded) {
     renderer.setRenderTarget(null)
   }
   await loaded
-  sunlight()
+  if (!renderer.getContext().isContextLost()) sunlight()
   renderer.domElement.addEventListener('webglcontextrestored', sunlight)
   if (!bake) {
     const maps = await reflections(model)

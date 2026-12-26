@@ -205,6 +205,41 @@ try {
         press('KeyR')
         controls.update(0)
       }
+      for (const cadence of [[1 / 60], [1 / 144, 1 / 24, 1 / 45, 1 / 90]]) {
+        press('KeyR')
+        down('ArrowRight')
+        for (let i = 0; i < 130; i++) controls.update(1 / 60)
+        up('ArrowRight')
+        for (let i = 0; i < 40; i++) controls.update(1 / 60)
+        down('KeyW')
+        down('KeyD')
+        for (let i = 0; i < 480; i++) controls.update(cadence[i % cadence.length])
+        near(eye.z, 10.56, 0.01, 'reach the stage wall')
+        const stopped = eye.clone()
+        for (let i = 0; i < 120; i++) {
+          if (controls.update(cadence[i % cadence.length])) throw Error('still drawing at stage wall')
+          near(eye.distanceTo(stopped), 0, 0.000001, 'steady against stage wall')
+        }
+        up('KeyW')
+        up('KeyD')
+        down('KeyS')
+        down('KeyA')
+        for (let i = 0; i < 30; i++) controls.update(1 / 60)
+        if (eye.z > 10.1) throw Error('cannot back away from stage wall')
+        up('KeyS')
+        up('KeyA')
+      }
+      controls.restore({ x: 7.44125, z: 4.73915, feet: 0, yaw: 1.43973, pitch: 0 })
+      down('KeyW')
+      for (let i = 0; i < 360; i++) controls.update(1 / 60)
+      near(eye.x, 3.02, 0.03, 'reach the gap beside the sofa')
+      near(eye.z, 4.02, 0.03, 'slide into the corner')
+      if (controls.update(1 / 60)) throw Error('still drawing beside the sofa')
+      down('ArrowLeft')
+      for (let i = 0; i < 60; i++) controls.update(1 / 60)
+      if (eye.z < 4.5) throw Error('cannot walk away while turning')
+      up('ArrowLeft')
+      up('KeyW')
       const turns = []
       for (const cadence of [[1 / 60], [1 / 24], [0.008, 0.032, 0.12, 0.04]]) {
         startAt(0.35, 1.12, 0.35, -2)

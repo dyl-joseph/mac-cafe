@@ -1,6 +1,9 @@
 import { probes } from '../src/probes.js'
-import { gunzipSync } from 'node:zlib'
+import { createHash } from 'node:crypto'
+import { mock } from 'node:test'
+import { gzipSync, gunzipSync } from 'node:zlib'
 import { build } from 'vite'
+import { loadRoomParts } from '../src/roomParts.js'
 import { floorHeight, isCarpet } from '../src/floor.js'
 import { terrain } from '../src/support.js'
 import { plan } from '../src/dorm/plan.js'
@@ -182,7 +185,57 @@ assert(
 )
 console.log('Verified class links, contents and page turns across', library.length, 'yearbooks')
 
+// An integrity failure can leave a corrupt response in the HTTP cache.
+const manifest = {
+  size: 4,
+  parts: [
+    { url: '/first', offset: 0, integrity: 'first digest' },
+    { url: '/last', offset: 2, integrity: 'last digest' },
+  ],
+}
+const requests = []
+const download = mock.method(globalThis, 'fetch', async (url, { integrity, cache }) => {
+  requests.push([url, integrity, cache])
+  if (url === '/first' && cache !== 'reload') throw new TypeError('Integrity mismatch')
+  return new Response(gzipSync(url === '/first' ? 'ab' : 'cd'))
+})
+try {
+  assert.equal(Buffer.from(await loadRoomParts(manifest)).toString(), 'abcd')
+  assert.deepEqual(requests, [
+    ['/first', 'first digest', undefined],
+    ['/last', 'last digest', undefined],
+    ['/first', 'first digest', 'reload'],
+  ])
+  download.mock.mockImplementation(async () => {
+    throw new TypeError('Still unavailable')
+  })
+  await assert.rejects(
+    loadRoomParts({ ...manifest, parts: manifest.parts.slice(0, 1) }),
+    /Still unavailable/,
+  )
+  assert.equal(download.mock.callCount(), 5, 'one retry per failed part')
+} finally {
+  download.mock.restore()
+}
+
 const { output } = await build({ mode: 'vercel', build: { write: false }, logLevel: 'error' })
+const parts = output.filter((file) => file.fileName.startsWith('assets/room-') && file.type === 'asset')
+assert(parts.length > 1, 'the room must be resumable after a dropped download')
+const app = output.find((file) => file.type === 'chunk' && file.code.includes('/' + parts[0].fileName))
+const position = (file) => app.code.indexOf('/' + file.fileName)
+const room = parts
+  .sort((a, b) => position(a) - position(b))
+  .map((part) => {
+    assert(position(part) >= 0, 'missing room part ' + part.fileName)
+    const digest = createHash('sha256').update(part.source).digest('base64')
+    assert(app.code.includes('sha256-' + digest), 'wrong integrity for ' + part.fileName)
+    return gunzipSync(part.source)
+  })
+assert(
+  Buffer.concat(room).equals(readFileSync('public/room.bin')),
+  'room download changed geometry or textures',
+)
+
 assert(
   output.some((file) => file.fileName === 'yearbooks.html'),
   'missing standalone yearbooks',

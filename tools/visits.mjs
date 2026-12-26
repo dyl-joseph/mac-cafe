@@ -527,6 +527,37 @@ async function directShelf() {
   assert(await shelf.isVisible(), 'Escape on the class picker must not close the page')
   assert.equal(await page.locator('canvas').count(), 0)
   assert.deepEqual(requests, [], 'The class picker should open without the room or the archive')
+  await shelf.locator('[data-year="2025"]').tap()
+  const toast = page.locator('.yearbooks .toast')
+  for (const [width, height, control] of [
+    [492, 355, '.scrub'],
+    [320, 480, '[data-do=next]'],
+  ]) {
+    await page.setViewportSize({ width, height })
+    await page.locator('[data-do=bookmark]').tap()
+    const notice = await toast.boundingBox()
+    const footer = await page.locator('.yearbooks .foot').boundingBox()
+    assert(notice && notice.y + notice.height <= footer.y, 'Bookmark message covers controls at ' + width)
+    const before = page.url()
+    await page.locator(control).tap()
+    await page.waitForURL((current) => current.href !== before)
+    assert(await toast.isVisible(), 'Page controls must work while the bookmark message is visible')
+  }
+  await page.setViewportSize({ width: 892, height: 360 })
+  await page.addInitScript(() => {
+    addEventListener('DOMContentLoaded', () => {
+      for (const animation of document.querySelector('.yearbooks .frame').getAnimations()) {
+        animation.pause()
+        animation.currentTime = 0
+      }
+    })
+  })
+  await page.goto(new URL('/yearbooks?resize#book=2025.1', url).href)
+  await page.setViewportSize({ width: 1280, height: 740 })
+  const clipped = await page.locator('.foot button, .foot input').evaluateAll((controls) =>
+    controls.filter((el) => el.getBoundingClientRect().bottom > innerHeight).map((el) => el.ariaLabel),
+  )
+  assert.deepEqual(clipped, [], 'Keep page controls inside the viewport while the reader opens')
   await page.close()
   console.log('Opened the yearbook link, restored the cover on reload and went back to the shelf')
 }
