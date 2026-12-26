@@ -5,8 +5,8 @@ import { travel } from '../src/walk.js'
 async function routes(page) {
   const { walls, support, start } = await page.evaluate(async () => {
     const { loadDorm } = await import('/dorm/room190.js')
-    const { walls, support, navigation, room, count } = loadDorm()
-    const data = await (await fetch('/room190-gi.bin')).arrayBuffer()
+    const { walls, support, navigation, room, count, giUrl } = loadDorm()
+    const data = await (await fetch(giUrl)).arrayBuffer()
     if (data.byteLength !== count * 3) throw Error('Run npm run bake:dorm for the current geometry')
     for (const mesh of room.children) {
       const { position, normal, uv } = mesh.geometry.attributes
@@ -92,7 +92,8 @@ export async function checkDorm(page, origin) {
     assert.deepEqual(crowded, [], `toolbar at ${width} × ${height}`)
   }
   await page.setViewportSize({ width: 1280, height: 720 })
-  await page.getByRole('link', { name: 'Room 190' }).click()
+  assert.equal(await page.getByRole('link', { name: 'Room 190' }).count(), 0)
+  await page.goto(origin + '?room=190')
   await ready()
   assert.equal(await page.locator('h1').textContent(), 'Room 190')
   assert(await page.locator('#actions').isHidden(), 'café photos and yearbooks do not open in Room 190')
