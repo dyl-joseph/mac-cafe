@@ -14,7 +14,7 @@
   margin: 0;
   padding: 0;
   border: 0;
-  overflow: hidden;
+  overflow: clip;
   background: var(--paper);
   color: var(--ink);
   font:

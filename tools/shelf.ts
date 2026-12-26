@@ -34,6 +34,7 @@ const reader = extract(({ document, window }) => {
     years: [...document.querySelectorAll<HTMLElement>('.cover')].map((el) => el.dataset.year ?? ''),
     junior: [...document.querySelectorAll<HTMLElement>('.cover.junior')].map((el) => el.dataset.year ?? ''),
     blocked,
+    offset: dialog?.scrollTop ?? 0,
     panel: panel?.hidden === false,
     expanded: dialog?.querySelector('[data-do=panel]')?.getAttribute('aria-expanded') ?? null,
     hash: window.location.hash,
@@ -48,7 +49,9 @@ const reader = extract(({ document, window }) => {
 
 export const opens = always(eventually(() => reader.current.ready).within(8, 'seconds'))
 export const noRoom = always(() => !reader.current.room)
-export const controlsFit = always(() => !reader.current.ready || !reader.current.blocked.length)
+export const controlsFit = always(
+  () => !reader.current.ready || (!reader.current.offset && !reader.current.blocked.length),
+)
 export const classes = always(() => {
   const { ready, book, years, junior } = reader.current
   return (
