@@ -254,6 +254,15 @@
   flex-direction: column;
   background: var(--pine);
 }
+@supports (content-visibility: hidden) {
+  .album .album-pages[hidden] {
+    display: flex !important;
+    position: absolute;
+    inset: 0;
+    content-visibility: hidden;
+    visibility: hidden;
+  }
+}
 .album-head {
   display: flex;
   flex: none;
