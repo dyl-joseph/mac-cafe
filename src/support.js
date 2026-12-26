@@ -123,10 +123,10 @@ export function terrain(support) {
       v = (z - originZ) * scale
     let ground = floorHeight(x, z),
       roof = ceiling,
-      obstacle,
       push = 0,
       dx = 0,
-      dz = 0
+      dz = 0,
+      obstacle
     const step = grounded ? 0.065 : 0
     const clearance = Math.max(feet + minHeight, headY) - 1e-7
     for (let j = Math.floor(v - bodyRadius * scale); j < v + bodyRadius * scale; j++) {
