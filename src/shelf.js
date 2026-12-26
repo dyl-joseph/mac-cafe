@@ -4,8 +4,10 @@ import { yearbooks } from './yearbookReader.js'
 
 if (import.meta.env.MODE === 'vercel') inject()
 
+let displayedHash
 function updateLink(year, scan) {
   const hash = year ? `#book=${year}.${scan}` : ''
+  displayedHash = hash
   if (hash === location.hash) return
   if (!location.hash) history.pushState({ fromShelf: true }, '', hash)
   else if (!hash && history.state?.fromShelf) history.back()
@@ -14,6 +16,7 @@ function updateLink(year, scan) {
 
 const open = yearbooks({ show: (dialog) => dialog.showModal(), copy, updateLink })
 function follow() {
+  if (location.hash === displayedHash) return
   const book = readBook(location.hash)
   open(book?.year, book?.scan)
 }

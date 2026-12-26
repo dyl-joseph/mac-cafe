@@ -240,7 +240,8 @@ async function books(page) {
   await page.mouse.click(615, 279)
   await at('[data-year="2025"]').waitFor()
   assert.equal(await at('.cover:not(.junior)').count(), 32)
-  await at('[data-year="2025"] .board img').evaluate((img) => img.decode())
+  const thumbnail = at('[data-year="2025"] .board:not(.loading-cover) img')
+  assert.equal(await thumbnail.evaluate((img) => img.naturalWidth), 360)
   assert.equal(images.length, 0, 'The table and shelf must not contact UNT')
   for (const year of [2021, 2026]) {
     const card = at(`[data-year="${year}"]`)
@@ -497,6 +498,18 @@ async function directShelf() {
   await page.locator('.sheet[data-state="ready"] img').waitFor()
   await page.goBack()
   await shelf.waitFor()
+  const oldest = shelf.locator('[data-year="1993"]')
+  await oldest.tap()
+  await page.locator('.sheet[data-state="ready"] img').waitFor()
+  await page.evaluate(() => addEventListener('hashchange', () => (window.returned = true), { once: true }))
+  await page.locator('[data-do=shelf]').tap()
+  await page.waitForURL(new URL('/yearbooks', url).href)
+  await page.waitForFunction(() => window.returned)
+  assert.equal(
+    await page.evaluate(() => document.activeElement.dataset.year),
+    '1993',
+    'return to the selected class',
+  )
   assert.equal(await page.locator('canvas').count(), 0)
   assert.deepEqual(requests, [], 'The class picker should open without the room or the archive')
   await page.close()
