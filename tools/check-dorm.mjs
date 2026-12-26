@@ -93,16 +93,28 @@ export async function checkDorm(page, origin) {
   }
   await page.setViewportSize({ width: 1280, height: 720 })
   assert.equal(await page.getByRole('link', { name: 'Room 190' }).count(), 0)
+  const quality = page.getByLabel('Rendering quality')
+  await quality.selectOption('fine')
   await page.goto(origin + '?room=190')
   await ready()
   assert.equal(await page.locator('h1').textContent(), 'Room 190')
+  assert.equal(await quality.inputValue(), 'fine')
   assert(await page.locator('#actions').isHidden(), 'café photos and yearbooks do not open in Room 190')
   await page.keyboard.press('b')
   await page.keyboard.press('c')
   assert.equal(await page.locator('dialog[open], .album-card').count(), 0)
+  const bedroom = await sample()
+  await page.keyboard.down('ArrowRight')
+  await page.locator('body.moving').waitFor({ state: 'attached' })
+  await page.waitForTimeout(300)
+  await page.keyboard.up('ArrowRight')
+  await page.locator('body.moving').waitFor({ state: 'detached' })
+  assert(difference(bedroom, await sample()) > 4, 'Room 190 did not turn')
   await page.getByRole('link', { name: 'Mac Café' }).click()
   await ready()
   assert.equal(await page.locator('h1').textContent(), 'Mac Café')
+  assert.equal(await quality.inputValue(), 'fine')
+  await page.getByRole('button', { name: 'Take a photo' }).click({ trial: true })
 
   await page.context().setOffline(true)
   const file = new URL('../release/Room-190.html', import.meta.url).href
@@ -123,18 +135,20 @@ export async function checkDorm(page, origin) {
       return Array.from(ctx.getImageData(0, 0, 32, 22).data)
     }, clip.toString('base64'))
   }
+  function difference(frame, next) {
+    return next.reduce((sum, v, i) => sum + Math.abs(v - frame[i]), 0) / frame.length
+  }
   const frame = await sample()
-  const difference = (next) => next.reduce((sum, v, i) => sum + Math.abs(v - frame[i]), 0) / frame.length
   await page.keyboard.down('w')
   await page.waitForFunction(() => document.body.classList.contains('moving'))
   await page.waitForTimeout(450)
   await page.keyboard.up('w')
-  const moved = difference(await sample())
+  const moved = difference(frame, await sample())
   assert(moved > 5, 'walking did not change the view')
   await page.keyboard.press('r')
   await page.waitForFunction(() => !document.body.classList.contains('moving'))
   await page.waitForTimeout(150)
-  const reset = difference(await sample())
+  const reset = difference(frame, await sample())
   console.log({ moved, reset })
   assert(reset < moved / 5, 'reset did not return to the entry')
   assert.deepEqual(errors, [])

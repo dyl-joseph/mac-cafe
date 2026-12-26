@@ -1,20 +1,22 @@
 # Browse the yearbooks
 
-The reader opens from its table, toolbar or shortcut. It saves bookmarks locally and requests scans from the UNT Digital Library.
+The reader opens at `/yearbooks` or from the table, toolbar or keyboard shortcut. It uses local covers and requests inside pages from the UNT Digital Library.
 
 ## Sub-features
 
-- `shelf` shows the cover of each class book on the shelf.
+- `shelf` shows 32 cover photos. The blank cards for 2021 and 2026 say **Junior pages only** below the cover.
 - `read` turns pages, searches contents and displays the scan source.
 - `bookmark` saves a page and revisits its link across tabs.
 
 ## How to get to it (user POV)
 
-Choose Yearbooks, press B or click the sign near the table. Choose a class. Use the arrows, search for a page or topic, bookmark the result and reopen it from the shelf.
+Open `/yearbooks` directly or choose Yearbooks, press B or click the sign near the table. Choose a class. Use the arrows, search for a page or topic, bookmark the result and reopen it from the shelf.
 
 ## Driving it with Playwright
 
-Run `npm run verify -- visits`. Check that the shelf uses the first scan for the 2025 cover and shows all 32 class books. The 2025 book must load the right source, accept search and produce a link ending in `#book=2025.11`. The test opens another tab to verify bookmarks, exercises a junior section, then checks a small touch screen. Look for a readable preview while a slow scan loads. The next spread must reuse in-flight requests. During a dropped zoom request, Try again must remain above the footer and restore full detail. Check exposure after leaving and returning to the display. Run `npm test` for links, contents and page turns across the catalog.
+Run `npm run verify -- visits`. Check that the direct link skips the 3D scene and that the table, shelf and first scan make no requests to UNT. Reload a cover and use Back to return to the shelf. The 2025 book must load the right source, accept search and produce a link ending in `/yearbooks#book=2025.11`.
+
+The test opens another tab to verify bookmarks, exercises a junior section, then checks a small touch screen. Look for a readable preview while a slow scan loads. The next spread must reuse in-flight requests. During a dropped zoom request, Try again must remain above the footer and restore full detail. Check exposure after leaving and returning to the display. Run `npm test` for links, contents and page turns across the catalog.
 
 ## Gotchas
 
