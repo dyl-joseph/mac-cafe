@@ -1,5 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { launchBrowser, measurePhoto, openScene } from './browser.mjs'
+import { devUrl } from './dev.mjs'
 
 const browser = await launchBrowser([], { graphics: true })
 try {
@@ -70,7 +71,7 @@ try {
   if (process.env.OFFLINE) {
     await page.context().setOffline(true)
     await openScene(page, new URL('../release/Mac-Cafe.html', import.meta.url).href)
-  } else await openScene(page, process.env.URL || 'http://localhost:5174/')
+  } else await openScene(page, process.env.URL || devUrl)
   assert.deepEqual(errors, [])
   await wait(() => window.highlights.length === 1)
   await page.evaluate(() => {

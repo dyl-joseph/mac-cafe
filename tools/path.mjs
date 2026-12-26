@@ -1,4 +1,5 @@
 import { launchBrowser } from './browser.mjs'
+import { devUrl } from './dev.mjs'
 import assert from 'node:assert/strict'
 import { statSync } from 'node:fs'
 import { floorHeight, isCarpet } from '../src/floor.js'
@@ -9,7 +10,7 @@ try {
   await page.route('**/walk-test', (r) =>
     r.fulfill({ contentType: 'text/html', body: '<title>Test</title>' }),
   )
-  await page.goto('http://localhost:5174/walk-test')
+  await page.goto(devUrl + 'walk-test')
   const { walls, count, tri, floor, packedWalls, lamps, blockedLights } = await page.evaluate(async () => {
     const { interior } = await import('/interior.js')
     const { loadRoom } = await import('/room.js')

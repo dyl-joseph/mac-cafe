@@ -1,5 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { launchBrowser, openScene } from './browser.mjs'
+import { devUrl } from './dev.mjs'
 
 const browser = await launchBrowser(['--enable-unsafe-swiftshader'], { graphics: true })
 const errors = []
@@ -93,7 +94,7 @@ try {
     await openScene(page, new URL('../release/Mac-Cafe.html', import.meta.url).href, {
       navigationTimeout: 30000,
     })
-  } else await openScene(page, process.env.URL || 'http://localhost:5174/')
+  } else await openScene(page, process.env.URL || devUrl)
   const wait = (fn) => page.waitForFunction(fn, null, { polling: 70, timeout: 90000 })
   const read = () =>
     page.evaluate(() => ({

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
 import { launchBrowser, measurePhoto } from './browser.mjs'
+import { devUrl } from './dev.mjs'
 
 const browser = await launchBrowser(['--enable-unsafe-swiftshader'], { graphics: true })
 const offline = process.env.OFFLINE
@@ -9,7 +10,7 @@ const url = offline
       offline === 'full' ? '../release/Mac-Cafe-Full.html' : '../release/Mac-Cafe.html',
       import.meta.url,
     ).href
-  : process.env.URL || 'http://localhost:5174/'
+  : process.env.URL || devUrl
 const errors = []
 const archive = 'https://digital.library.unt.edu/'
 const sample = fileURLToPath(new URL('../public/welcome.jpg', import.meta.url))

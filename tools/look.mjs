@@ -1,4 +1,5 @@
 import { launchBrowser, openScene } from './browser.mjs'
+import { devUrl } from './dev.mjs'
 import fs from 'node:fs'
 import { gzipSync } from 'node:zlib'
 fs.mkdirSync('research', { recursive: true })
@@ -17,7 +18,7 @@ try {
   p.on('pageerror', (e) => console.log(e.stack))
   await openScene(
     p,
-    'http://localhost:5174/?test' + (process.env.FULL ? '&full' : '') + (probe ? '&probe' : ''),
+    devUrl + '?test' + (process.env.FULL ? '&full' : '') + (probe ? '&probe' : ''),
     { navigationTimeout: 30000, readyTimeout: 180000 },
   )
   if (probe)
