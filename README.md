@@ -57,8 +57,8 @@ Enable [Web Analytics](https://vercel.com/docs/analytics/quickstart) in the proj
 | Arrow keys | Turn or look up and down |
 | Shift | Sprint |
 | Space | Jump onto a surface, including while sprinting |
-| Click or tap a seat | Sit down and look around. Stand up with the button, Space, movement keys or the thumbstick. |
-| E | Use the seat or yearbooks under the center of the view |
+| Click or tap a seat | Sit down and look around. Press **E** or tap **Stand up** to leave. Space, the movement keys and the thumbstick also work. |
+| E | Sit down or open the yearbooks in front of you. While seated, **E** always stands you up. |
 | C or the camera | Take a photo. Tap the print to caption, save or share it. |
 | B or the book | Choose a class and open a TAMS yearbook |
 | R | Return to the starting position |
@@ -76,7 +76,8 @@ Pick a couch, study chair or the piano bench. Use **Share seat** to invite a fri
 
 After 30 seconds of exploring, a hint points out the camera. Press **C** or tap the camera anytime. The photo develops on screen and slips into the album beside the camera. Tap a print to add a caption and class year, revisit the spot or remove the photo.
 
-- **Print** saves a framed JPEG. **Story** makes a 1080 × 1920 JPEG with a question for friends. Choose **Share** to open the device’s share sheet when it supports files. Apps and Save Image options depend on the device. You can also download the image and add it to a story yourself.
+- Choose **Print** for a framed photo or **Post on social media** for a 1080 × 1920 image with a question for friends.
+- **Copy image** puts the selected photo on the clipboard as a PNG. If your browser blocks it, use **Save image** to download a JPEG. On devices that support sharing files, **Share** opens the system share sheet. The available apps depend on your device.
 - **Copy link to spot** carries just the seat or coordinates and viewing angles in the URL fragment. A friend opening it gets that view. Send the image separately if you want them to see your print or caption. Open the hosted walkthrough to share links. A portable file path only works on your computer.
 - The album uses IndexedDB in this browser on this site. Photos and captions stay local. A different device, browser or site has its own album. Clearing site data, storage pressure or ending a private session can erase photos. If storage is blocked or full, the album warns you. Save any image you want to keep.
 
@@ -88,7 +89,11 @@ Use **Bookmark** to save a scan in this browser. **Copy page link** opens the sa
 
 The [UNT Digital Library’s TAMS collection](https://digital.library.unt.edu/explore/collections/TXAMS/) includes 32 yearbooks from 1993 through 2020 and 2022 through 2025. The class picker also points 2021 and 2026 to their junior pages in the preceding books. We found no standalone books for 1990–1992, 2021 or 2026 in this collection.
 
-The class list and section index ship with the walkthrough. Run `node tools/yearbook-scans.mjs` to refresh page numbers, credits and spread layouts from UNT’s IIIF manifests after editing `src/editions.js`. Page images load directly from UNT when you open a book, so reading scans requires a connection even in the portable edition. Each scan links back to UNT for the original and [terms of use](https://digital.library.unt.edu/ark:/67531/metadc2476437/citation/).
+The shelf uses each book’s first scan as the cover. Choose a class even while covers are loading. A ring marks each scan that is loading. The reader requests a preview for each page. On a high-resolution display it also requests the full scan so you can start reading as soon as either image arrives. Zooming requests full detail. When the connection allows, it loads one spread ahead. If a preview is still pending after seven seconds and no full scan was requested, the reader tries a second source while the first request continues. If both fail, choose **Try again** or follow the link to UNT.
+
+The class list and 549 section links work offline. The scans come directly from UNT, including in the portable edition. When you approach the table, the three exposed covers load the first scans of the 1993, 2023 and 2025 yearbooks. Offline, they show their class years. The bindings and stacked volumes are modeled for the scene. Each scan links to the original and UNT’s [terms of use](https://digital.library.unt.edu/ark:/67531/metadc2476437/citation/).
+
+After changing `src/editions.js`, run `node tools/yearbook-scans.mjs` to refresh page numbers, credits and spread layouts from UNT’s IIIF manifests.
 
 ### Then and now (idea)
 
@@ -162,7 +167,7 @@ npm run capture -- -2.64,1.56,-5.11,-4.60,2.85,-10.12 7.4,1.49,6.18,10.4,1.33,10
 
 The path test traces rays down to the rendered floor, compares them to the player’s height and footstep material, and checks access to the main destinations. It also checks that light panels clear the walls and that the packed and editable rooms agree on support heights and contact shadows. The browser suite tests jumping, landing, key repeat, focus, touch, sound, movement, pointer lock and reset. The capture command saves the opening view and both supplied poses in `research/`.
 
-The visits test takes a photo from a seat, downloads both image formats, reloads the album, checks a shared link in a fresh browser and tries blocked storage. It also checks the yearbook table, search, page turns and bookmarks across tabs. By default a local image stands in for UNT scans. Set `LIVE_UNT=1` to request the real scans or `OFFLINE=1` to check the portable file and the reader’s offline message. Use `OFFLINE=full` for the full-size build. The test intercepts sharing and clipboard calls so it never posts or overwrites your clipboard.
+The visits test takes a photo from a seat, copies and downloads both image formats, reloads the album, checks a shared link in a fresh browser and tries blocked storage. It checks the yearbook table and its lighting, search, progress rings, page turns during loading, slow previews, high-resolution scans, retries and bookmarks across tabs. By default a local image stands in for UNT scans. Set `LIVE_UNT=1` to request the real scans or `OFFLINE=1` to check the portable file and the reader’s offline message. Use `OFFLINE=full` for the full-size build. The test intercepts sharing and clipboard calls so it never posts or overwrites your clipboard.
 
 The display test checks both 4K scaling arrangements, a scale change at constant window size and the screen edges after a fractional resize. The power test checks frame limits, geometry, shader compilation, texture uploads, idle behavior and graphics recovery. Set `EXTENDED=1` for all four movement keys in the browser test. Set `OFFLINE=1` after `npm run portable` to run either test against the standalone HTML with networking disabled.
 
