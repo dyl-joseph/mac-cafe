@@ -20,8 +20,15 @@ export function roomStream({ room, zones, shared, read, unpackBatch, loaded }, r
     const mesh = new T.Mesh(geometry, blank)
     mesh.frustumCulled = false
     renderer.setRenderTarget(pixel)
-    renderer.render(mesh, camera)
-    renderer.setRenderTarget(null)
+    // Three binds and uploads the index even when the draw has no triangles.
+    const { start, count } = geometry.drawRange
+    geometry.setDrawRange(0, 0)
+    try {
+      renderer.render(mesh, camera)
+    } finally {
+      geometry.setDrawRange(start, count)
+      renderer.setRenderTarget(null)
+    }
   }
 
   async function load(zone) {
