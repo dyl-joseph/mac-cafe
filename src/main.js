@@ -201,6 +201,7 @@ async function init() {
     const sx = cover(viewWidth * density)
     const sy = cover(viewHeight * density)
     document.documentElement.style.setProperty('--coverage', `scale(${sx},${sy})`)
+    const previous = settings
     settings = fit(viewWidth, viewHeight)
     camera.aspect = viewWidth / viewHeight
     camera.fov = Math.min(85, Math.max(60, 65 * Math.sqrt(1.66 / camera.aspect)))
@@ -211,6 +212,7 @@ async function init() {
       output?.resize()
     }
     post.resize(width, height, singlePass ? 0 : fine ? 4 : 2)
+    if (touch && stream && previous?.singlePass && !singlePass) mirrors.warm(stream.upload)
   }
   function resize() {
     sizeView()
