@@ -45,13 +45,12 @@ try {
   if (packed) {
     const stalled = await browser.newPage()
     const held = Promise.withResolvers()
-    const seen = new Set()
+    const attempts = new Map()
     await stalled.route(/\.(js|dat|webp)$/, async (route) => {
       const url = route.request().url()
-      if (!seen.has(url)) {
-        seen.add(url)
-        await held.promise
-      }
+      const attempt = (attempts.get(url) ?? 0) + 1
+      attempts.set(url, attempt)
+      if (attempt !== 2) await held.promise
       await route.continue()
     })
     try {
@@ -69,7 +68,7 @@ try {
       held.resolve()
       await stalled.close()
     }
-    console.log('Entered and turned in the café while the original downloads were still stalled')
+    console.log('Entered and turned in the café with only one successful download per file')
   }
 
   for (const path of ['/?quality=fine', '/yearbooks#book=2025.1']) {
