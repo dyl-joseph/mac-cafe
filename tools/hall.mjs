@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { PNG } from 'pngjs'
 import { launchBrowser, measurePhoto } from './browser.mjs'
+import { assertInViewport, changeHash } from './browser-checks.mjs'
 import { devUrl } from './dev.mjs'
 import { floorHeight, openZones } from '../src/floor.js'
 import { viewLink } from '../src/views.js'
@@ -72,19 +73,7 @@ async function chooseLobby(page, touch) {
 }
 
 async function openView(page, destination, fragment) {
-  await page.evaluate(
-    (hash) =>
-      new Promise((resolve) => {
-        if (window.location.hash === hash) return resolve()
-        window.addEventListener(
-          'hashchange',
-          () => requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-          { once: true },
-        )
-        window.location.hash = hash
-      }),
-    fragment,
-  )
+  await page.evaluate(changeHash, fragment)
   assert.equal(await page.locator(location).textContent(), destination, fragment)
 }
 
@@ -326,14 +315,7 @@ try {
       await title.evaluate((el) => el.clientHeight < 1.4 * parseFloat(getComputedStyle(el).lineHeight)),
       'Wrapped title at ' + width,
     )
-    assert(
-      heading &&
-        heading.x >= 0 &&
-        heading.y >= 0 &&
-        heading.x + heading.width <= width &&
-        heading.y + heading.height <= height,
-      'Mail Alcove heading at ' + width,
-    )
+    assertInViewport(heading, width, height, 'Mail Alcove heading at ' + width)
     await shot(touch, 'touch-' + width)
   }
   await touch.setViewportSize({ width: 390, height: 844 })

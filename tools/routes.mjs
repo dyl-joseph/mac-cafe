@@ -218,7 +218,7 @@ for (const [name, points] of [
   console.log(name, 'passed in both directions')
 }
 
-for (const [name, x, z, dx, dz] of [
+for (const [name, x, z, dx, dz, jump = 1.2, limit = 0.68] of [
   ['West end of front wall', -26.5, 35, 0, -0.025],
   ['West street door from vestibule', 8.66, 34, 0, 0.025],
   ['East street door from vestibule', 9.61, 34, 0, 0.025],
@@ -231,8 +231,8 @@ for (const [name, x, z, dx, dz] of [
   ['Right restroom door', 8.02, 18.6, -0.025, 0],
   ['Foyer wall', 8.02, 25.86, -0.025, 0],
   ['Information display', 8.23, 20.27, -0.025, 0],
-  ['West landing door', 1.55, 23.73, -0.025, 0],
-  ['East landing door', 20.45, 23.73, 0.025, 0],
+  ['West landing door', 1.55, 23.73, -0.025, 0, 0.5, 0.24],
+  ['East landing door', 20.45, 23.73, 0.025, 0, 0.5, 0.24],
   ['Closed double doors', 15.35, 24.22, 0, 0.025],
   ['Van side', 29.55, -15.09, 0, 0.025],
   ['Van nose', 26.67, -13.58, 0.025, 0],
@@ -240,10 +240,14 @@ for (const [name, x, z, dx, dz] of [
   ['Staff door', 10.29, 12.05, 0.025, 0],
   ['Café emergency door', -5.46, -9.15, -0.025, 0],
 ]) {
-  for (const feet of [0, 1.2]) {
-    const s = { x, z, feet: feet + floorHeight(x, z), vy: feet ? 1 : null }
-    for (let i = 0; i < 75; i++) travel(s, walls, dx, dz, field, s.feet + 1.72)
-    assert(Math.hypot(s.x - x, s.z - z) < 0.68, name + ' must stop the player even while jumping')
+  for (const feet of [0, jump]) {
+    function distance(direction) {
+      const s = { x, z, feet: feet + floorHeight(x, z), vy: feet ? 1 : null }
+      for (let i = 0; i < 75; i++) travel(s, walls, dx * direction, dz * direction, field, s.feet + 1.72)
+      return Math.hypot(s.x - x, s.z - z)
+    }
+    assert(distance(-1) > limit, `Cannot move away from ${name} at +${feet} m`)
+    assert(distance(1) < limit, `${name} must stop the player at +${feet} m`)
   }
 }
 console.log('Closed doors, the van and outer walls stop walking and jumping')

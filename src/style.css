@@ -558,9 +558,7 @@ body > canvas.can-use {
     padding-inline: 13px;
     font-size: 13px;
   }
-  .seated #jump {
-    display: none;
-  }
+  .seated #jump,
   .seated .touch-tip {
     display: none;
   }

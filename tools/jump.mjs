@@ -45,6 +45,13 @@ try {
   }
   const start = await draw()
   assert.equal((await draw()).drawing, false, 'the controller sleeps at rest')
+  await page.mouse.move(500, 350)
+  await page.mouse.down()
+  await page.mouse.move(200, 350, { steps: 4 })
+  await page.mouse.up()
+  assert((await draw(60)).yaw > start.yaw + 0.8, 'a 300 px drag to the left turns the camera left')
+  await keyboard.press('r')
+  await draw(2)
   await keyboard.down('ArrowUp')
   assert((await draw()).drawing, 'looking up wakes the controller')
   assert.equal((await draw(120)).drawing, false, 'holding against the pitch limit lets it sleep')

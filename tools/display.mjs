@@ -1,5 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { launchBrowser, openScene } from './browser.mjs'
+import { deviceProfile } from './browser-checks.mjs'
 import { devUrl } from './dev.mjs'
 
 const browser = await launchBrowser(['--enable-unsafe-swiftshader'], { graphics: true })
@@ -54,15 +55,7 @@ try {
     document.getElementById('hud').style.display = 'none'
   })
   const cdp = await page.context().newCDPSession(page)
-  const { software, compact } = await page.evaluate(() => {
-    const gl = document.querySelector('canvas').getContext('webgl2')
-    const info = gl.getExtension('WEBGL_debug_renderer_info')
-    return {
-      software:
-        info && /swiftshader|llvmpipe|software/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)),
-      compact: matchMedia('(pointer: coarse)').matches || navigator.deviceMemory <= 4,
-    }
-  })
+  const { software, compact } = await page.evaluate(deviceProfile)
   await page.setViewportSize({ width: 1102, height: 742 })
   await page.waitForTimeout(600)
   await edges((await page.screenshot()).toString('base64'))
