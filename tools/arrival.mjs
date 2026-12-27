@@ -5,6 +5,7 @@ const origin = process.env.URL
 const rooms = ['Mac Café', 'Lobby', 'Smitty', 'Mail Alcove', 'Foyer']
 const browser = await launchBrowser(['--enable-unsafe-swiftshader'], { graphics: true })
 const model = /\/(room\.bin|assets\/room-.*\.dat)/
+const reflections = /\/probe\.bin(?:\?|$)/
 
 async function hold(page, resource) {
   const { promise, resolve } = Promise.withResolvers()
@@ -17,6 +18,7 @@ async function hold(page, resource) {
 
 async function checkRow(page) {
   assert.equal(await page.locator('#arrivals svg, #arrivals img, #enterHall').count(), 0)
+  assert.equal(await page.getByText('Denton, Texas', { exact: true }).count(), 0)
   const row = await page.locator('#arrivals [aria-label^="Open "]').evaluateAll((buttons) =>
     buttons.map((button) => {
       const { left, right, top, bottom, width, height } = button.getBoundingClientRect()
@@ -24,6 +26,7 @@ async function checkRow(page) {
         name: button.getAttribute('aria-label'),
         label: button.textContent.trim(),
         top,
+        bottom,
         left,
         right,
         fits: width >= 44 && height > width && top >= 0 && right <= innerWidth && bottom <= innerHeight,
@@ -41,6 +44,17 @@ async function checkRow(page) {
     assert.equal(item.top, row[0].top)
     assert(item.left >= (row[index - 1]?.right ?? 0))
   }
+  const books = page.getByRole('button', { name: 'TAMS Yearbooks', exact: true })
+  const box = await books.evaluate((button) => {
+    const { top, right, bottom, left, height, width } = button.getBoundingClientRect()
+    const style = getComputedStyle(button)
+    return {
+      top,
+      fits: height >= 44 && width > height && left >= 0 && right <= innerWidth && bottom <= innerHeight,
+      framed: parseFloat(style.borderTopWidth) > 0 && parseFloat(style.borderRadius) < height / 2,
+    }
+  })
+  assert(box.fits && box.framed && box.top > row[0].bottom, JSON.stringify(box))
   assert(!(await page.locator('#hud').isVisible()))
   assert.equal(await page.locator('#location h1').textContent(), 'Mac Café')
 }
@@ -82,12 +96,19 @@ try {
 
   const saved = await browser.newPage()
   const loadSeat = await hold(saved, model)
+  const loadRoom = await hold(saved, reflections)
   await saved.goto(origin + '#view=1,s41,2.51,-0.03', { waitUntil: 'domcontentloaded' })
   assert(await saved.locator('#status').isVisible())
   assert.notEqual(await saved.locator('#location h1').innerText(), 'Mac Café')
   loadSeat()
+  await saved.locator('body.seated').waitFor({ state: 'attached' })
+  const standUp = saved.getByRole('button', { name: 'Stand up' })
+  assert(await standUp.isHidden())
+  assert(await saved.locator('#hud header').isHidden())
+  loadRoom()
   await arrived(saved, 'Smitty')
-  assert(await saved.getByRole('button', { name: 'Stand up' }).isVisible())
+  await standUp.click()
+  assert(await standUp.isHidden())
   await saved.close()
   console.log('Cold links show the loading indicator without an incorrect room or inactive controls')
 
@@ -113,7 +134,6 @@ try {
   console.log('Keyboard selection during the initial download opened Smitty')
 
   const late = await browser.newPage()
-  const reflections = /\/probe\.bin(?:\?|$)/
   const loadReflections = await hold(late, reflections)
   const started = late.waitForRequest(reflections)
   await late.goto(origin, { waitUntil: 'domcontentloaded' })

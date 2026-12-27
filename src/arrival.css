@@ -1,4 +1,5 @@
-body:not(:has(> canvas)) #hud :is(header, #location),
+body:not(:has(> canvas)) #location,
+#hud header:has(#quality:disabled),
 body:has(#arrivals[open]) #hud {
   visibility: hidden;
 }
@@ -54,6 +55,10 @@ body:has(#arrivals[open]) #hud {
 #arrivals button {
   color: inherit;
   cursor: pointer;
+  font-weight: 550;
+  box-shadow: 0 8px 24px #130d071a;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   -webkit-tap-highlight-color: transparent;
 }
 #arrivals button:focus-visible {
@@ -74,37 +79,26 @@ body:has(#arrivals[open]) #hud {
   border: 1px solid #fff9e65c;
   border-radius: 100px;
   font-size: clamp(12px, min(2.65vw, 2.25vh), 19px);
-  font-weight: 550;
   line-height: 1.16;
-  box-shadow: 0 8px 24px #130d071a;
   background: #19191687;
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
 }
 #arrivals .destinations button:first-child {
   background: #fffaf0;
   color: #232820;
 }
-#arrivals .destinations button:active {
+#arrivals button:active {
   transform: scale(0.97);
 }
-.arrivalFooter {
-  display: flex;
+.openYearbooks {
   position: absolute;
-  inset-inline: var(--edge);
-  bottom: max(2.5vh, env(safe-area-inset-bottom));
-  justify-content: space-between;
-  align-items: center;
-  font-size: clamp(12px, 1.15vw, 17px);
-  font-weight: 500;
-}
-.arrivalFooter button {
-  border: none;
-  background: none;
-  padding: 0;
-  min-height: 44px;
-  font: inherit;
-  text-shadow: inherit;
+  inset-inline-end: var(--edge);
+  bottom: max(16px, 3vh, env(safe-area-inset-bottom));
+  min-height: max(44px, 3em);
+  padding: 0 1.3em;
+  font-size: clamp(14px, 1.15vw, 17px);
+  background: #191916b8;
+  border: 1px solid #fffaf0b3;
+  border-radius: 6px;
 }
 .loading #arrivals form::after {
   content: '';
@@ -119,14 +113,15 @@ body:has(#arrivals[open]) #hud {
   #arrivals .destinations button:not(:first-child):hover {
     background: #28251bcb;
   }
-  .arrivalFooter button:hover {
-    text-decoration: underline;
-    text-underline-offset: 0.35em;
+  #arrivals .openYearbooks:hover {
+    background: #fffaf0;
+    color: #232820;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .destinations button {
+  #arrivals button {
     transition:
+      color 0.2s,
       background 0.2s,
       transform 0.24s;
   }
@@ -170,7 +165,7 @@ body:has(#arrivals[open]) #hud {
     aspect-ratio: 0.77;
     font-size: clamp(11px, 3.6vh, 14px);
   }
-  .arrivalFooter {
-    bottom: max(1px, env(safe-area-inset-bottom));
+  .openYearbooks {
+    bottom: max(10px, env(safe-area-inset-bottom));
   }
 }

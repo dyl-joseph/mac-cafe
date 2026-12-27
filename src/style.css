@@ -487,7 +487,7 @@ body.clean #hud {
 body:not(.seated) #seatActions,
 body:not(.seated) #notice.seat-hint,
 .moving:not(.locked) #aim,
-.loading #actions,
+.loading :is(#actions, #seatActions),
 .dorm #actions,
 body:has(dialog[open]) :is(#aim, #notice) {
   display: none;
