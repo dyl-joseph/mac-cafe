@@ -1,3 +1,5 @@
+@import './arrival.css';
+
 * {
   box-sizing: border-box;
   margin: 0;
@@ -131,6 +133,12 @@ kbd {
   height: 41px;
   cursor: pointer;
   transition: background 0.22s;
+}
+#hud #chooseRoom {
+  width: auto;
+  padding-inline: 16px;
+  font-size: 14px;
+  font-weight: 600;
 }
 .quality {
   position: relative;
@@ -479,7 +487,7 @@ body.clean #hud {
 body:not(.seated) #seatActions,
 body:not(.seated) #notice.seat-hint,
 .moving:not(.locked) #aim,
-.loading #actions,
+.loading :is(#actions, #seatActions),
 .dorm #actions,
 body:has(dialog[open]) :is(#aim, #notice) {
   display: none;
@@ -555,6 +563,12 @@ body > canvas.can-use {
     width: max-content;
   }
 }
+@media (max-width: 412px) {
+  #hud #chooseRoom {
+    padding-inline: 9px;
+    font-size: 12px;
+  }
+}
 @media (max-width: 383px) {
   :root {
     --pad: 12px;
@@ -567,7 +581,7 @@ body > canvas.can-use {
   #hud #actions #album,
   #hud nav button,
   #hud .quality {
-    width: 38px;
+    width: min(38px, 11.1vw);
     height: 40px;
   }
 }

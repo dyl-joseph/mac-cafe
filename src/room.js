@@ -18,7 +18,7 @@ function unpackIndices(bytes, count, vertices) {
 async function sourceRoom() {
   const { interior } = await import('./interior.js')
   const model = interior()
-  await loadIrradiance(model, '/gi.bin?rev=hall-2')
+  await loadIrradiance(model, '/gi.bin?rev=hall-3')
   return model
 }
 
@@ -50,7 +50,7 @@ export async function loadIrradiance(model, path) {
 }
 
 async function wholeRoom() {
-  const url = window.macAssets?.['/room.bin'] || '/room.bin?rev=hall-2'
+  const url = window.macAssets?.['/room.bin'] || '/room.bin?rev=hall-3'
   const room = await loadBinary(url, 'Unable to load the room')
   return async (start, end) => new Uint8Array(room, start, end - start)
 }

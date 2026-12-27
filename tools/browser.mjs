@@ -24,6 +24,11 @@ export async function measurePhoto({ href, src }) {
   return { width, height, mean, range: Math.max(...pixels) - Math.min(...pixels) }
 }
 
+export async function enterCafe(page) {
+  if (await page.locator('#arrivals[open]').count())
+    await page.getByRole('button', { name: 'Open Mac Café', exact: true }).click()
+}
+
 export async function openScene(page, url, { navigationTimeout = 90000, readyTimeout = 90000 } = {}) {
   await page.addInitScript(() => {
     window.addEventListener(
@@ -43,6 +48,7 @@ export async function openScene(page, url, { navigationTimeout = 90000, readyTim
     null,
     { timeout: readyTimeout },
   )
+  await enterCafe(page)
 }
 
 export async function downloadScene(page, url, target) {

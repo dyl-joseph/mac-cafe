@@ -18,23 +18,15 @@ import {
   white,
 } from './fixtures.js'
 import { profile } from './millwork.js'
-import {
-  ochre,
-  slate as lower,
-  stripe as rail,
-  plinth as base,
-  timber,
-  lever,
-  buttHinge,
-} from './lobbyFixtures.js'
+import { stripe as rail, timber, lever, buttHinge } from './lobbyFixtures.js'
 import { games } from './smittyGames.js'
 import { seating } from './smittySeats.js'
-import { smittyBounds, smittyPartition, gameWall } from './floor.js'
+import { smittyBounds, smittyDoor, smittyPartition, gameWall } from './floor.js'
 import { machines } from './smittyMachines.js'
 
 const half = Math.PI / 2
 const height = 2.98
-const door = 30.75
+const { z: door, halfWidth, height: lintel } = smittyDoor
 const { left, right, back, front } = smittyBounds
 const casement = wood(0xe6b373)
 const hardware = mat(0xb59861, 0.26, 0.65)
@@ -403,24 +395,16 @@ function doorLeaf(p, sign) {
 
 function foyer(p, block) {
   const inside = group(p, right - smittyPartition, 0, door, -half)
-  const outside = group(p, right, 0, door, half)
   const wallCenter = right - smittyPartition / 2
   const casing = group(p, wallCenter, 0, door, half)
-  cutWall(inside, paint(0xe8c288), gameWall - door, front - door, [[0, 1.72, 0, 2.57]])
-  cutWall(outside, ochre, door - front, door - back, [[0, 1.72, 0, 2.57]])
+  cutWall(inside, paint(0xe8c288), gameWall - door, front - door, [[0, 2 * halfWidth, 0, lintel]])
   for (const [a, b] of [
-    [back, door - 0.86],
-    [door + 0.86, front],
+    [gameWall, door - halfWidth],
+    [door + halfWidth, front],
   ]) {
-    const z = (a + b) / 2
-    block(wallCenter, z, smittyPartition + 0.04, b - a, true)
-    const innerStart = Math.max(a, gameWall)
-    moulding(inside, (innerStart + b) / 2 - door, b - innerStart)
-    box(outside, lower, door - z, 0.56, 0.003, b - a, 1.12, 0.008)
-    box(outside, rail, door - z, 1.13, 0.0145, b - a, 0.048, 0.029)
-    box(outside, base, door - z, 0.049, 0.012, b - a, 0.098, 0.024)
+    moulding(inside, (a + b) / 2 - door, b - a)
   }
-  moulding(inside, 0, 1.72, false)
+  moulding(inside, 0, 2 * halfWidth, false)
   for (const s of [-1, 1]) {
     timber(casing, rail, 0.866 * s, 1.29, 0, 0.047, 2.58, 0.159)
     for (const side of [-1, 1]) {

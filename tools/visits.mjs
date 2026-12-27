@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
-import { launchBrowser, measurePhoto } from './browser.mjs'
+import { enterCafe, launchBrowser, measurePhoto } from './browser.mjs'
 import { devUrl } from './dev.mjs'
 
 const browser = await launchBrowser(['--enable-unsafe-swiftshader'], { graphics: true })
@@ -81,6 +81,7 @@ async function room({ mobile = false, storage = true, link = url } = {}) {
 
 async function ready(page) {
   await page.waitForFunction(() => window.ready, null, { timeout: 90000 })
+  await enterCafe(page)
 }
 
 async function saveImage(page, format) {

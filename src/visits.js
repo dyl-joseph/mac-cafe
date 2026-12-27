@@ -1,7 +1,7 @@
 import { copy, readBook } from './links.js'
 import { album } from './album.js'
 import { yearbooks } from './yearbookReader.js'
-import { readView } from './views.js'
+import { isDestination, readView } from './views.js'
 
 const $ = (id) => document.getElementById(id)
 
@@ -13,16 +13,19 @@ export function visits({ controls, camera, canvas, targets, capture }) {
   const modal = () => (activeDialog?.open ? activeDialog : null)
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   let hideNotice
+  function dismissNotice() {
+    if (notice.hidden) return
+    clearTimeout(hideNotice)
+    notice.hidden = true
+    remind()
+  }
   function notify(text, time = 2600) {
     notice.classList.remove('seat-hint')
     notice.textContent = text
     notice.hidden = false
     clearTimeout(hideNotice)
     remind()
-    hideNotice = setTimeout(() => {
-      notice.hidden = true
-      remind()
-    }, time)
+    hideNotice = setTimeout(dismissNotice, time)
   }
   function seatHint() {
     if (touch.matches) return
@@ -43,26 +46,51 @@ export function visits({ controls, camera, canvas, targets, capture }) {
     const view = readView(hash, targets.seats)
     if (locked()) document.exitPointerLock()
     controls.suspend()
-    if (!view || !controls.restore(view)) {
+    if (hash === '#cafe') controls.reset()
+    else if (!view || !controls.restore(view)) {
       notify('This spot is unavailable.')
       return false
     }
+    dismissNotice()
     clearAim()
-    if (view.seat) seatHint()
+    if (view?.seat && !modal()) seatHint()
     return true
   }
   const photos = album({ show, copy, visit, capture })
   const open = yearbooks({ show, copy })
+  const arrivals = $('arrivals')
+  let previous
+  $('chooseRoom').onclick = () => {
+    previous = controls.view()
+    show(arrivals)
+    controls.reset()
+  }
+  function browse(year, scan) {
+    const resume = arrivals.open && previous
+    open(year, scan)
+    if (resume) visit(resume)
+  }
+  function arrive(hash) {
+    if (hash === '#yearbooks') return browse()
+    if (arrivals.open && hash === '#cafe') return arrivals.close()
+    modal()?.close()
+    visit(hash)
+  }
+  arrivals.onsubmit = (event) => {
+    event.preventDefault()
+    arrive(event.submitter.value)
+  }
+  arrivals.oncancel = (event) => {
+    event.preventDefault()
+    arrive(previous ?? '#cafe')
+  }
   function follow() {
     const hash = location.hash
-    if (!hash) return
+    if (!hash) return dismissNotice()
     const book = readBook(hash)
     if (book) {
-      open(book.year, book.scan)
-    } else if (hash.startsWith('#view=')) {
-      modal()?.close()
-      visit(hash)
-    }
+      browse(book.year, book.scan)
+    } else if (isDestination(hash) || hash.startsWith('#view=')) arrive(hash)
   }
   window.addEventListener('hashchange', follow)
   function target(e) {
@@ -168,7 +196,9 @@ export function visits({ controls, camera, canvas, targets, capture }) {
       } else interact()
     }
   })
-  follow()
+  if (arrivals.open) show(arrivals)
+  if (location.hash) follow()
+  else if (arrivals.returnValue) arrive(arrivals.returnValue)
   remind()
   return {
     interact,

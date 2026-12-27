@@ -3,7 +3,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#27251f">
 <title>Mac Café — McConnell Hall, UNT</title>
-<meta name="description" content="Find your seat in Mac Café, take a photo and flip through TAMS yearbooks from the UNT Digital Library.">
+<meta name="description" content="Explore McConnell Hall at UNT, from Mac Café to Smitty. Take a photo and flip through TAMS yearbooks from the UNT Digital Library.">
 <meta property="og:title" content="Mac Café · McConnell Hall, UNT">
 <meta property="og:description" content="Remember this spot? Step inside Mac Café and find your TAMS yearbook.">
 <link rel="icon" href="data:,">
@@ -33,7 +33,8 @@
 <main id="hud">
  <header>
   <nav>
-   <a id="destination" href="/" class="glass" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V3h12v18M13 12h.1"/></svg><span>Mac Café</span></a>
+   <a id="destination" href="/#cafe" class="glass" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V3h12v18M13 12h.1"/></svg><span>Mac Café</span></a>
+   <button id="chooseRoom" class="glass" title="Choose location" aria-haspopup="dialog" aria-controls="arrivals" hidden>Places</button>
    <label class="quality glass" title="Rendering quality">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h3m5 0h10M3 12h10m5 0h3M3 18h5m5 0h8"/><circle cx="8.5" cy="6" r="2.1"/><circle cx="15.5" cy="12" r="2.1"/><circle cx="10.5" cy="18" r="2.1"/></svg>
     <select id="quality" aria-label="Rendering quality" disabled></select>
@@ -73,7 +74,7 @@
     <span class="sitting"><kbd>E</kbd> Stand up</span>
   </div>
   <span class="touch-tip">Drag to look<br>Tap a seat to sit</span>
-  <div id="status"><i></i>Loading scene</div>
+  <div id="status" role="status"><i></i>Loading scene</div>
  </footer>
  <div id="pad"><div id="stick"></div></div>
  <button id="jump" class="glass" title="Jump (Space)" aria-label="Jump">
@@ -87,6 +88,20 @@
  <div id="aim" class="glass" hidden></div>
  <div id="notice" class="glass" role="status" hidden></div>
 </main>
+<dialog id="arrivals" aria-labelledby="hallTitle">
+ <form method="dialog">
+  <div class="campus">University of North Texas</div>
+  <h2 id="hallTitle" tabindex="-1" autofocus>McConnell Hall</h2>
+  <div class="destinations" role="group" aria-label="Choose a starting location">
+   <button value="#cafe" aria-label="Open Mac Café">Mac Café</button>
+   <button value="#hall" aria-label="Open Lobby">Lobby</button>
+   <button value="#smitty" aria-label="Open Smitty">Smitty</button>
+   <button value="#mail" aria-label="Open Mail Alcove">Mail Alcove</button>
+   <button value="#foyer" aria-label="Open Foyer">Foyer</button>
+  </div>
+  <button class="openYearbooks" value="#yearbooks">TAMS Yearbooks</button>
+ </form>
+</dialog>
 <div id="shutter" aria-hidden="true"></div>
 <script>
 window.addEventListener('error',function(event){

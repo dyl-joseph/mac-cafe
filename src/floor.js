@@ -45,6 +45,7 @@ export const bounds = { left: -28, right: 34, back: -51, front: 47 }
 export const cafe = { left: -6.1, right: 10.98, back: -10.98, front: 10.98 }
 
 export const smittyBounds = { left: -3.75, right: 7.5, back: 26.4, front: 34.5 }
+export const smittyDoor = { z: 30.75, halfWidth: 0.86, height: 2.57 }
 export const smittyPartition = 0.12
 export const gameWall = smittyBounds.back + smittyPartition
 
@@ -109,15 +110,13 @@ export function zoneAt(x, z) {
   if (z <= 17.94 && (x < cafe.left || (x < mailBay.left - 0.25 && z >= 11.24))) return 'park'
   if (x >= cafe.left && x <= cafe.right && z >= cafe.back && z <= cafe.front) return 'cafe'
   if (inSmitty(x, z)) return 'smitty'
-  if (inStairwell(x, z)) return 'lobby'
   for (const [left, right, back, front] of lobbyBays) {
     if (x >= left && x <= right && z >= back && z <= front) return 'lobby'
   }
 }
 
-// The rooms people can visit. Add 'lobby', 'smitty', 'front' and 'park' to open the
-// rest of the building, which also takes the sign out of the doorway.
-export const openZones = ['cafe']
+// Listing only the café puts the closure sign back in the doorway.
+export const openZones = ['cafe', 'lobby', 'smitty', 'front', 'park']
 
 export function isOpen(x, z) {
   return openZones.includes(zoneAt(x, z))
@@ -136,7 +135,6 @@ export function locationName(x, z) {
     case 'lobby':
       if (z >= entrance.z) return 'Vestibule'
       if (z >= smittyBounds.back) return 'Foyer'
-      if (inStairwell(x, z)) return 'Main Stairs'
       return x < mailBay.right && z <= mailBay.shelfWall ? 'Mail Alcove' : 'Lobby'
   }
 }

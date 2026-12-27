@@ -35,7 +35,7 @@ try {
     window.draw = (frames) => {
       for (let i = 0; drawing && i < frames; i++) drawing = controls.update(1 / 60)
       const { x, y, z } = camera.position
-      return { x, y, z, drawing }
+      return { x, y, z, yaw: camera.rotation.y, pitch: camera.rotation.x, drawing }
     }
   })
   const draw = (frames = 1) => page.evaluate((n) => window.draw(n), frames)
@@ -160,6 +160,27 @@ try {
   console.log(
     'Standing, sprinting, collision, focus, reset and two-finger jumps up and down the stage passed',
   )
+  await keyboard.press('r')
+  const { yaw: initial, ...origin } = await draw()
+  await draw()
+  const arrivals = page.locator('#arrivals')
+  await arrivals.evaluate((menu) => menu.showModal())
+  assert.equal((await draw(60)).drawing, false, 'reduced motion keeps the café still')
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.waitForFunction(() => window.draw(0).drawing, null, { timeout: 3000 })
+  const turn = []
+  for (let i = 0; i < 4; i++) {
+    const { yaw, ...pose } = await draw(8 * 60)
+    assert.deepEqual(pose, origin, 'only the heading should change behind the menu')
+    turn.push(yaw - initial)
+  }
+  assert(turn[0] < 0 && turn[1] < turn[0] && turn[2] > turn[1] && Math.abs(turn[3]) < 0.0001)
+  const angle = (await draw(300)).yaw
+  await arrivals.evaluate((menu) => menu.close())
+  assert.equal((await draw()).yaw, angle, 'entering Mac Café preserves the current angle')
+  assert.equal((await draw()).drawing, false, 'leaving the menu stops the sweep')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  console.log('The opening camera turns right and back in place, respects reduced motion and stops on entry')
   const packed = readFileSync(new URL('../public/room.bin', import.meta.url))
   const { walls, support } = JSON.parse(packed.toString('utf8', 4, 4 + packed.readUInt32LE(0)))
   assert(support, 'pack the room with object heights before testing')

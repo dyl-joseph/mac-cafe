@@ -1,7 +1,18 @@
 import { box, easedBox, group, mat, mesh, plane, tex } from './kit.js'
 import { ivory, steel, stud, tube, white } from './fixtures.js'
 import { stairwell, stairTurn, stairMid, storey, stairCeiling } from './floor.js'
-import { doorOak, door, plaque, quarter, timber, jamb, stone } from './lobbyFixtures.js'
+import {
+  buttHinge,
+  doorOak,
+  door,
+  lever,
+  ochre,
+  plaque,
+  quarter,
+  timber,
+  jamb,
+  stone,
+} from './lobbyFixtures.js'
 
 const { left, right, back, front, width, doorway, first, count, rise, tread } = stairwell
 const center = (front + stairMid) * 0.5
@@ -105,7 +116,18 @@ export function mainStairs(p, block) {
   timber(entrance, jamb, 0, height + 0.031, 0, width + 0.124, 0.072, 0.19, 0.004)
   box(entrance, stile, 0, height - 0.008, 0, width, 0.022, 0.168)
   box(entrance, steel, 0, 0.004, 0, width, 0.008, 0.22)
-  box(entrance, ivory, 0, (height + 2.98) / 2, -0.04, width, 2.98 - height, 0.08)
+  box(entrance, ochre, 0, (height + 2.98) / 2, -0.04, width, 2.98 - height, 0.08)
+  const leaf = group(entrance, 0, 0, 0.04)
+  timber(leaf, doorOak, 0, 1.082, 0, width - 0.054, 2.119, 0.048)
+  box(leaf, nose, 0, 0.129, 0.029, width - 0.081, 0.205, 0.009)
+  for (const y of [0.254, 1.073, 1.896]) buttHinge(leaf, steel, halfWidth - 0.024, y, 0.024, -1)
+  lever(group(leaf, -halfWidth + 0.119, 1.02, 0.024), 1)
+  plaque(leaf, 'STAIRS', 0, 1.55, 0.03, 0.21, 0.08)
+  const inside = group(leaf, 0, 0, 0, Math.PI)
+  box(inside, steel, 0, 1.02, 0.044, width - 0.17, 0.102, 0.055, 0.008)
+  box(inside, grip, -0.006, 1.02, 0.077, width - 0.23, 0.079, 0.036, 0.009)
+  mesh(inside, easedBox(0.3, 0.076, 0.083, 0.008), nose, -0.31, 2.03, 0.069)
+  block(left - 0.04, doorway, 0.12, width, true)
   const midX = (right + left) / 2
   for (const z of [back, front]) {
     plane(p, wall, midX, stairCeiling / 2, z, wellWidth, stairCeiling, z === front ? Math.PI : 0)
@@ -156,13 +178,6 @@ export function mainStairs(p, block) {
   }
   flight(p, 1, block)
   flight(p, -1, block)
-  const leaf = group(p, left + width / 2 + 0.118, 0, doorway + halfWidth + 0.006, Math.PI)
-  timber(leaf, doorOak, 0, 1.082, 0, width - 0.054, 2.119, 0.048)
-  box(leaf, nose, 0, 0.129, 0.029, width - 0.081, 0.205, 0.009)
-  box(leaf, steel, 0, 1.02, 0.044, width - 0.17, 0.102, 0.055, 0.008)
-  box(leaf, grip, -0.006, 1.02, 0.077, width - 0.23, 0.079, 0.036, 0.009)
-  mesh(leaf, easedBox(0.3, 0.076, 0.083, 0.008), nose, 0.31, 2.03, 0.069)
-  block(leaf.position.x, leaf.position.z, width - 0.054, 0.15, true)
   const upper = group(p, left + 0.012, storey, (back + stairMid) / 2, quarter)
   door(upper, 1, 2.15, doorOak)
   plaque(upper, '2', 0, 1.62, 0.063, 0.175, 0.205)
