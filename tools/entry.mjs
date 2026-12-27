@@ -46,7 +46,7 @@ try {
     const stalled = await browser.newPage()
     const held = Promise.withResolvers()
     const attempts = new Map()
-    await stalled.route(/\.(js|dat|webp)$/, async (route) => {
+    await stalled.route(/\.(js|dat|webp|ttf|jpg)$/, async (route) => {
       const url = route.request().url()
       const attempt = (attempts.get(url) ?? 0) + 1
       attempts.set(url, attempt)
@@ -64,6 +64,18 @@ try {
       await stalled.locator('body.moving > canvas').waitFor({ timeout: 3000 })
       await stalled.keyboard.up('ArrowRight')
       assert.equal(await stalled.locator('body > canvas').count(), 1)
+      await stalled.waitForFunction(
+        () =>
+          getComputedStyle(document.querySelector('#still')).backgroundImage !== 'none' &&
+          ['Instrument Sans', 'Rethink Sans'].every((family) =>
+            [...document.fonts].some(
+              (font) => font.family === family && font.style === 'normal' && font.status === 'loaded',
+            ),
+          ),
+        null,
+        { timeout: 7000 },
+      )
+      assert(![...attempts.keys()].some((url) => url.endsWith('-italic.ttf')))
     } finally {
       held.resolve()
       await stalled.close()
