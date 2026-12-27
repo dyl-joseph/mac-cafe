@@ -173,7 +173,7 @@ export default defineConfig(({ command, mode }) => ({
     'import.meta.env.EARLY_PICKER': !['dorm', 'portable'].includes(mode) && openZones.includes('lobby'),
   },
   build: {
-    outDir: '../dist',
+    outDir: ['portable', 'dorm'].includes(mode) ? '../.build/' + mode : '../dist',
     emptyOutDir: true,
     copyPublicDir: mode !== 'vercel',
     rollupOptions: ['portable', 'dorm'].includes(mode)
@@ -185,6 +185,5 @@ export default defineConfig(({ command, mode }) => ({
     port: devPort,
     strictPort: true,
     hmr: false,
-    watch: { ignored: ['**/research/**', '**/release/**'] },
   },
 }))
