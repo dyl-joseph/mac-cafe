@@ -75,6 +75,39 @@ try {
   await early.close()
   console.log('Keyboard selection during the initial download opened Smitty')
 
+  // The initial camera has been chosen by the time the café requests its reflections.
+  const late = await browser.newPage()
+  const reflections = /\/probe\.bin(?:\?|$)/
+  const pending = Promise.withResolvers()
+  await late.route(reflections, async (route) => {
+    await pending.promise
+    await route.continue()
+  })
+  const started = late.waitForRequest(reflections)
+  await late.goto(origin, { waitUntil: 'domcontentloaded' })
+  await started
+  await late.getByRole('button', { name: 'Open Smitty' }).click()
+  await late.evaluate(() => {
+    const heading = document.querySelector('#location h1')
+    window.framesBeforeArrival = []
+    function sample() {
+      const loading = document.body.classList.contains('loading')
+      window.framesBeforeArrival.push([heading.textContent, !!window.ready, loading])
+      if (!window.ready || loading) requestAnimationFrame(sample)
+    }
+    sample()
+  })
+  pending.resolve()
+  await arrived(late, 'Smitty')
+  const frames = await late.evaluate(() => window.framesBeforeArrival)
+  assert.deepEqual(frames[0], ['Smitty', false, true])
+  for (const [name, ready, loading] of frames) {
+    assert.equal(name, 'Smitty')
+    assert(ready || loading)
+  }
+  await late.close()
+  console.log('Selecting Smitty mid-load kept the right heading and hid the controls until arrival')
+
   for (const touch of [false, true]) {
     const page = await browser.newPage({
       viewport: touch ? { width: 320, height: 568 } : { width: 1280, height: 760 },

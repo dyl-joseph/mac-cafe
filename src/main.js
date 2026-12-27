@@ -116,6 +116,8 @@ async function init() {
     // The native dialog also accepts a destination while the model downloads.
     const opening = !test && targets && readView(location.hash || arrivals.returnValue, targets.seats)
     if (opening) controls.restore(opening)
+    // Apply the initial pose before loading its room. A later choice owns the heading until visits takes over.
+    controls.update(0)
     const { x, z } = camera.position
     if (stream) await stream.load(test ? stream.missing : [zoneAt(x, z) ?? 'cafe'])
     else await Promise.all([irradiance, reflect?.(model.plan ? 'hall' : 'park')])
@@ -256,7 +258,7 @@ async function init() {
   function waiting() {
     const { x, z } = camera.position
     const missing = !!stream && !stream.has(zoneAt(x, z))
-    document.body.classList.toggle('loading', missing)
+    document.body.classList.toggle('loading', missing || (!test && !ready))
     return missing
   }
   function still() {
@@ -309,7 +311,6 @@ async function init() {
     next = (t - next >= interval ? t : next) + interval
     wake()
   }
-  controls.update(0)
   resize()
   window.addEventListener('resize', scheduleResize)
   window.addEventListener('focus', scheduleResize)
@@ -381,7 +382,6 @@ async function init() {
   }
   if (!test) while (!(await keepsUp()) && lighten());
   await waitForGraphics()
-  document.body.classList.remove('loading')
   window.ready = true
   if (test) window.pose = pose
   else {
@@ -392,6 +392,7 @@ async function init() {
     }
     wake()
   }
+  waiting()
   loadOtherRooms().catch(fail)
 }
 function fail(error) {
