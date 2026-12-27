@@ -1,5 +1,6 @@
 import * as T from 'three'
 import BitmapWorker from './bitmap.worker.js?worker&inline'
+import { touch } from './quality.js'
 import { turn, sceneVisible } from './turn.js'
 
 const band = 1 << 19
@@ -42,9 +43,6 @@ async function upload(renderer, view, pixels, current, uploaded) {
   }
 }
 
-const touch = globalThis.matchMedia?.('(pointer: coarse)').matches
-
-// Each slot owns one decoder and holds at most one bitmap through upload.
 const slots = [{}, {}, {}]
 const waiting = []
 
@@ -62,7 +60,6 @@ async function decode(slot, file, options) {
         worker.postMessage([file, options])
       })
     } catch {
-      // Retry the same Blob locally if worker decoding or transfer is unavailable.
       slot.worker?.terminate()
       slot.worker = null
       slot.fallback = true

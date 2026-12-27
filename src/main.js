@@ -230,8 +230,6 @@ async function init() {
     if (!firstFrame) return post.render(scene, t)
     const warmAll = touch && !!stream
     if (warmAll && !settings.singlePass) mirrors.initTargets()
-    // The trees, ground shadows and dust live outside the room group.
-    // Submit them on touch screens even when the opening view faces away.
     const root = warmAll ? scene : model.room
     const culled = []
     root.traverseVisible((object) => {

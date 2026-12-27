@@ -348,27 +348,25 @@ try {
   if (process.env.OFFLINE) await phone.context().setOffline(true)
   await phone.addInitScript(trackWork)
   await openScene(phone, link.href)
-  if (!process.env.OFFLINE) {
-    const opening = await phone.evaluate(() => window.staging.opening)
-    assert.deepEqual(opening.sort(), counts(meshes), 'every room must be ready at entry on phones')
-    const before = await work()
-    await finger('touchStart', 160)
-    for (let x = 200; x <= 840; x += 40) {
-      const { frames } = await work()
-      await finger('touchMove', x)
-      await phone.waitForFunction(
-        (n) => window.work.frames > n && document.body.classList.contains('moving'),
-        frames,
-      )
-    }
-    await finger('touchEnd')
-    await phone.waitForFunction(() => !document.body.classList.contains('moving'))
-    const after = await work()
-    assert(after.smallestScene > 0, 'omitted the room during the first swipe')
-    assert.equal(after.uploads, before.uploads, 'uploaded textures during the first swipe')
-    assert.equal(after.batches, meshes.length, 'uploaded geometry after entry')
-    assert.equal(after.programs, before.programs, 'linked shaders during the first swipe')
+  const opening = await phone.evaluate(() => window.staging.opening)
+  assert.deepEqual(opening.sort(), counts(meshes), 'every room must be ready at entry on phones')
+  const before = await work()
+  await finger('touchStart', 160)
+  for (let x = 200; x <= 840; x += 40) {
+    const { frames } = await work()
+    await finger('touchMove', x)
+    await phone.waitForFunction(
+      (n) => window.work.frames > n && document.body.classList.contains('moving'),
+      frames,
+    )
   }
+  await finger('touchEnd')
+  await phone.waitForFunction(() => !document.body.classList.contains('moving'))
+  const after = await work()
+  assert(after.smallestScene > 0, 'omitted the room during the first swipe')
+  assert.equal(after.uploads, before.uploads, 'uploaded textures during the first swipe')
+  assert.equal(after.batches, meshes.length, 'uploaded geometry after entry')
+  assert.equal(after.programs, before.programs, 'linked shaders during the first swipe')
   await phone.waitForFunction(() => window.loaded, null, { timeout: 90000 })
   const mode = phone.getByLabel('Rendering quality')
   assert.notEqual(await mode.inputValue(), 'fine', 'touch screens should start with a lighter preset')
