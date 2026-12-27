@@ -18,6 +18,7 @@ Use a fresh browser profile. Hardware checks need graphics acceleration.
 
 - Run `npm run test:ui`. Inspect the combobox in `desktop.aria.txt`. Confirm High detail opens at the requested resolution. The test selects Balanced and High detail and verifies each on another visit.
 - Run `npm run verify`. Check the power report for all three modes. Look for stable drawing sizes during motion, a covered viewport after fractional scaling and no idle frames.
+- Run `npm run test:bombadil` to mix keyboard preset changes with turns, focus and resizes. Check `mode`, `selectedSize` and `canvasSize` in the room trace. After a switch the menu must release focus and the drawing buffer must match the option. A random run can miss a preset. The power test covers all three every time.
 - Run `npm run verify -- hdr` on WebGPU hardware. Require highlights above reference white and correct fallback after losing the HDR path.
 
 ## Gotchas
