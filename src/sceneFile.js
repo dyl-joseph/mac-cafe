@@ -12,12 +12,11 @@ export function sceneDownloads() {
     const controller = new AbortController()
     async function load(credentials, cache) {
       const response = await fetch(url, { credentials, cache, integrity, signal: controller.signal })
-      if (!response.ok) throw Error('Unable to load ' + url)
+      if (!response.ok) throw Error('Unable to load ' + url, { cause: response })
       return { file: await response.blob(), credentials }
     }
 
     const initial = preferred
-    const request = load(initial)
     let resume
     const stalled = new Promise((resolve) => {
       resume = resolve
@@ -25,10 +24,12 @@ export function sceneDownloads() {
     waiting.add(resume)
     if (waiting.size === 1) restartTimer()
     try {
-      const result = await Promise.race([request, stalled]).catch((error) => {
-        if (!integrity || !(error instanceof TypeError)) throw error
+      const request = load(initial).catch((error) => {
+        const transient = error instanceof TypeError || error.cause?.status === 503
+        if (!transient || !waiting.has(resume)) throw error
         return load(initial, 'reload')
       })
+      const result = await Promise.race([request, stalled])
       if (result) return result.file
 
       waiting.delete(resume)
