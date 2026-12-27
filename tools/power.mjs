@@ -27,6 +27,8 @@ try {
       programs: 0,
       uploads: 0,
       buffers: 0,
+      sceneTargets: 0,
+      releasedTargets: 0,
       shadowColors: 0,
       releasedColors: 0,
       repeatedImages: 0,
@@ -85,8 +87,14 @@ try {
     }
     // The shadow pass is the only user of empty, single-channel R8 targets.
     const colors = new WeakSet()
+    const sceneTargets = new WeakSet()
     const image = gl.texImage2D
     gl.texImage2D = function (...args) {
+      const fullSize = args[3] === this.drawingBufferWidth && args[4] === this.drawingBufferHeight
+      if (args[0] === this.TEXTURE_2D && fullSize && args[8] === null) {
+        sceneTargets.add(this.getParameter(this.TEXTURE_BINDING_2D))
+        stats.sceneTargets++
+      }
       if (args[0] === this.TEXTURE_2D && args[2] === this.R8 && args[8] === null) {
         colors.add(this.getParameter(this.TEXTURE_BINDING_2D))
         stats.shadowColors++
@@ -96,6 +104,7 @@ try {
     const drop = gl.deleteTexture
     gl.deleteTexture = function (texture) {
       if (colors.delete(texture)) stats.releasedColors++
+      if (sceneTargets.delete(texture)) stats.releasedTargets++
       return drop.call(this, texture)
     }
     const triangleCounts = new WeakMap()
@@ -382,12 +391,17 @@ try {
   const start = await work()
   const scale = Math.sqrt((software ? 680000 : 1280000) / (932 * 430))
   assert.equal(start.scenePixels, Math.round(932 * scale) * Math.round(430 * scale))
+  await phone.waitForFunction((n) => window.work.releasedTargets > n, start.releasedTargets)
   await finger('touchStart', 160)
+  const pressed = await work()
+  assert(pressed.sceneTargets > start.sceneTargets, 'reserve the released scene target on touch')
+  assert.equal(pressed.frames, start.frames, 'a stationary touch should not draw a frame')
   for (let x = 200; x <= 840; x += 40) await finger('touchMove', x)
   await finger('touchEnd')
   await phone.waitForFunction(() => !document.body.classList.contains('moving'))
   const turned = await work()
   assert(turned.frames > start.frames, 'the swipe should draw a new view')
+  assert.equal(turned.sceneTargets, pressed.sceneTargets, 'allocated the scene target during the turn')
   assert.equal(turned.reflected, start.reflected, 'a phone turn should render the room only once per frame')
   assert.equal(turned.scenePixels, start.scenePixels)
   await mode.selectOption('fine')

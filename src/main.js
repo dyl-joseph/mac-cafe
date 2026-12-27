@@ -217,10 +217,18 @@ async function init() {
     still()
   }
   let cancelRefresh
+  function reserve() {
+    if (!ready || last || !canDraw()) return
+    post.reserve()
+    if (!settings.singlePass) mirrors.warm()
+    gl.flush()
+    idle()
+  }
   function release() {
     cancelRefresh?.()
     post.release()
     mirrors.release()
+    if (touch && !test) canvas.addEventListener('pointerdown', reserve, { once: true })
     if (!gl.isContextLost()) gl.flush()
   }
   function prepare(t) {

@@ -306,6 +306,7 @@ export function reflections(scene, { room, walls, plan, loaded, mirror: surface 
     warm(upload) {
       renderer.initRenderTarget(glass.getRenderTarget())
       for (const { target } of surfaces) renderer.initRenderTarget(target)
+      if (!upload) return
       if (skirt) upload(skirt)
       if (!glass.visible) upload(glass)
     },
