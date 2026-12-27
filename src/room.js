@@ -6,6 +6,7 @@ import { decodeOffThread, fileImage, full, roomMesh } from './kit.js'
 import { sceneImage } from './images.js'
 
 function discard() {
+  this.array.buffer.transfer?.(0)
   this.array = null
 }
 

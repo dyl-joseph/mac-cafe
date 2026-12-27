@@ -1,4 +1,4 @@
-import { Box3, NoColorSpace, PerspectiveCamera, RedFormat, RGBAFormat, Vector3 } from 'three'
+import { Box3, CatmullRomCurve3, NoColorSpace, PerspectiveCamera, RedFormat, RGBAFormat, Vector3 } from 'three'
 import { sightlines } from '../src/sight.js'
 import { probes } from '../src/probes.js'
 import { createHash } from 'node:crypto'
@@ -9,6 +9,7 @@ import { roomParts } from '../src/roomParts.js'
 import { floorHeight } from '../src/floor.js'
 import { terrain } from '../src/support.js'
 import { plan } from '../src/dorm/plan.js'
+import { barkLength } from '../src/planting.js'
 import { sunDirection } from '../src/sun.js'
 import { compactPath, widths } from '../src/textureSizes.js'
 import { travel } from '../src/walk.js'
@@ -16,6 +17,18 @@ import { library, classes, bookOf, spreadsOf } from '../src/yearbookPages.js'
 import assert from 'node:assert/strict'
 import { readFileSync, statSync } from 'node:fs'
 import { withBinary } from './binary.mjs'
+
+// Compare the UV distance along a trunk, a root and a twig at the precision of the vertex buffer.
+for (const [radius, ...points] of [
+  [0.195, [-21, -0.11, 9], [-21.12, 0.83, 9.04], [-20.95, 2.02, 8.92], [-20.8, 3.33, 8.65]],
+  [0.073, [0, 0.38, 0], [0.23, 0.128, 0], [0.63, 0, 0]],
+  [0.016, [-2, 3, 1], [-1.97, 3.08, 0.96], [-1.4, 2.96, 1.5]],
+]) {
+  const curve = new CatmullRomCurve3(points.map((point) => new Vector3(...point)))
+  const scale = 9.2 * radius
+  assert.equal(Math.fround(barkLength(curve) / scale), Math.fround(curve.getLength() / scale))
+}
+
 const state = { x: 0, z: 0 }
 const chair = [[1, -1, 1.8, 1]]
 for (let i = 0; i < 500; i++) travel(state, chair, 0.02, 0)
