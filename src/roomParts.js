@@ -4,8 +4,11 @@ export function roomParts({ size, parts }) {
   const downloads = new Map()
 
   async function download({ url, integrity, offset }) {
+    const signal = offset === 0 ? AbortSignal.timeout?.(15000) : undefined
     // Browsers can cache a response before its integrity check fails.
-    const response = await fetch(url, { integrity }).catch(() => fetch(url, { integrity, cache: 'reload' }))
+    const response = await fetch(url, { integrity, signal }).catch(() =>
+      fetch(url, { integrity, cache: 'reload' }),
+    )
     if (!response.ok) throw Error('Unable to load the room')
     await response.body.pipeThrough(new DecompressionStream('gzip')).pipeTo(
       new WritableStream({

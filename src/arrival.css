@@ -89,7 +89,8 @@ body:has(#arrivals[open]) #hud {
 #arrivals button:active {
   transform: scale(0.97);
 }
-.openYearbooks {
+.openYearbooks,
+#slowReload {
   position: absolute;
   inset-inline-end: var(--edge);
   bottom: max(16px, 3vh, env(safe-area-inset-bottom));
@@ -99,6 +100,16 @@ body:has(#arrivals[open]) #hud {
   background: #191916b8;
   border: 1px solid #fffaf0b3;
   border-radius: 6px;
+}
+#slowReload {
+  inset-inline: max(3vw, env(safe-area-inset-left)) auto;
+  color: #fffaf0;
+  font-weight: 550;
+  cursor: pointer;
+}
+body > #slowReload {
+  top: max(16px, env(safe-area-inset-top));
+  bottom: auto;
 }
 .loading #arrivals form::after {
   content: '';
@@ -165,7 +176,8 @@ body:has(#arrivals[open]) #hud {
     aspect-ratio: 0.77;
     font-size: clamp(11px, 3.6vh, 14px);
   }
-  .openYearbooks {
+  .openYearbooks,
+  #slowReload {
     bottom: max(10px, env(safe-area-inset-bottom));
   }
 }

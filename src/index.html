@@ -11,6 +11,7 @@
   document.addEventListener('error', function failed({ target }) {
     if (document.readyState === 'complete' || !target.matches('script[type=module][src], link[rel=stylesheet]')) return
     document.removeEventListener('error', failed, true)
+    document.getElementById('arrivals')?.close()
     document.documentElement.classList.add('unavailable')
     document.addEventListener('DOMContentLoaded', () => document.querySelector('#retry button').focus())
   }, true)
@@ -102,8 +103,34 @@
   <button class="openYearbooks" value="#yearbooks">TAMS Yearbooks</button>
  </form>
 </dialog>
+<button id="slowReload" hidden>Reload page</button>
 <div id="shutter" aria-hidden="true"></div>
 <script>
+{
+  const picker = document.getElementById('arrivals')
+  const query = new URLSearchParams(location.search)
+  if ('%EARLY_PICKER%' === 'true' && !location.hash && !document.documentElement.classList.contains('unavailable') &&
+      !['room', 'test', 'full', 'probe'].some(key => query.has(key))) {
+    picker.showModal()
+  }
+
+  setTimeout(() => {
+    const reload = document.getElementById('slowReload')
+    if (!reload || document.documentElement.classList.contains('unavailable')) return
+    reload.hidden = false
+    reload.onclick = () => {
+      if (!location.hash && picker.returnValue && picker.returnValue !== '#yearbooks')
+        history.replaceState(null, '', picker.returnValue)
+      location.reload()
+    }
+    if (picker.open) {
+      picker.append(reload)
+      picker.addEventListener('close', () => {
+        if (reload.isConnected) document.body.append(reload)
+      }, { once: true })
+    }
+  }, 12000)
+}
 window.addEventListener('error',function(event){
  if(!document.body.classList.contains('loading'))return;
  document.getElementById('status').textContent='Scene unavailable. Reload in a browser with WebGL 2 enabled.'
