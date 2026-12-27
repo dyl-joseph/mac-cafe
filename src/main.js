@@ -202,12 +202,12 @@ async function init() {
     camera.aspect = viewWidth / viewHeight
     camera.fov = Math.min(85, Math.max(60, 65 * Math.sqrt(1.66 / camera.aspect)))
     camera.updateProjectionMatrix()
-    const { width, height, saver, fine } = settings
+    const { width, height, singlePass, fine } = settings
     if (width !== canvas.width || height !== canvas.height) {
       renderer.setSize(width, height, false)
       output?.resize()
     }
-    post.resize(width, height, saver ? 0 : fine ? 4 : 2)
+    post.resize(width, height, singlePass ? 0 : fine ? 4 : 2)
   }
   function resize() {
     sizeView()
@@ -225,7 +225,7 @@ async function init() {
     // A display switch can change only the pixel ratio without a resize event.
     if (density !== devicePixelRatio) sizeView()
     covers?.(camera.position)
-    mirrors.prepare(renderer, camera, settings.saver, firstFrame)
+    mirrors.prepare(renderer, camera, settings.singlePass, firstFrame)
     // Submit off-camera batches once so the first turn never has to compile
     // their materials or upload their textures.
     if (firstFrame) for (const mesh of model.room.children) mesh.frustumCulled = false

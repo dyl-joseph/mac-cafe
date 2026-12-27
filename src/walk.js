@@ -247,11 +247,16 @@ export function walk(camera, canvas, walls, wake = () => {}, support, navigation
     state.vy = Math.sqrt(2 * gravity * rise)
     wake()
   }
-  function moveView(x, y, s) {
+  function moveView(x, y, s, direct = false) {
     const next = clamp(tpitch - y * s, -pitchLimit, pitchLimit)
     if (!x && next === tpitch) return
     tyaw -= x * s
     tpitch = next
+    if (direct) {
+      yaw = tyaw
+      pitch = tpitch
+      dirty = true
+    }
     wake()
   }
   function release() {
@@ -289,7 +294,7 @@ export function walk(camera, canvas, walls, wake = () => {}, support, navigation
     pointer.x = e.clientX
     pointer.y = e.clientY
     pointer.dist += Math.abs(dx) + Math.abs(dy)
-    moveView(dx, dy, pointer.touch ? 0.0045 : 0.0031)
+    moveView(dx, dy, pointer.touch ? 0.0045 : 0.0031, pointer.touch)
   })
   document.addEventListener('mousemove', (e) => {
     if (locked() && Math.abs(e.movementX) + Math.abs(e.movementY) < 480)
@@ -433,7 +438,8 @@ export function walk(camera, canvas, walls, wake = () => {}, support, navigation
         side !== 0 ||
         (tilt !== 0 && tpitch !== -tilt * pitchLimit) ||
         Math.abs(tyaw - yaw) + Math.abs(tpitch - pitch) > 0.00005
-      const moving = lateral || forward || turning || state.vy !== null
+      const touchDrag = pointer?.touch && pointer.dist > 0
+      const moving = lateral || forward || turning || touchDrag || state.vy !== null
       if (moving && !active) {
         if (nav.contains(document.activeElement)) document.activeElement.blur()
         setMoving(true)
