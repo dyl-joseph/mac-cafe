@@ -51,3 +51,30 @@ export const gardenShrubs = [
   [-5.26, 17.44, 0.51, 0.59],
   [-4.45, 17.52, 0.4, 0.48],
 ]
+
+// Each Catmull-Rom span is cubic. Lagrange interpolation through four
+// equally spaced points preserves the bark UVs without rebuilding the
+// spline coefficients at every step of the length calculation.
+export function barkLength(spline) {
+  const spans = spline.points.length - 1
+  const divisions = spline.arcLengthDivisions
+  const samples = spline.getPoints(3 * spans)
+  const previous = samples[0].clone()
+  const point = previous.clone()
+  let length = 0
+  for (let i = 1; i <= divisions; i++) {
+    const u = (i * spans) / divisions
+    const span = Math.min(Math.floor(u), spans - 1)
+    const k = 3 * span
+    const t = 3 * (u - span)
+    point
+      .copy(samples[k])
+      .multiplyScalar(((1 - t) * (2 - t) * (3 - t)) / 6)
+      .addScaledVector(samples[k + 1], (t * (2 - t) * (3 - t)) / 2)
+      .addScaledVector(samples[k + 2], (t * (t - 1) * (3 - t)) / 2)
+      .addScaledVector(samples[k + 3], (t * (t - 1) * (t - 2)) / 6)
+    length += point.distanceTo(previous)
+    previous.copy(point)
+  }
+  return length
+}

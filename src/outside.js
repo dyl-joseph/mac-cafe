@@ -1,5 +1,5 @@
 import { campus } from './campus.js'
-import { gardenShrubs } from './planting.js'
+import { barkLength, gardenShrubs } from './planting.js'
 import { font } from './font.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -289,8 +289,19 @@ function nearTrees(parent, breeze, trees, hedge = false) {
   const sun = v(-1, 0.42, -0.52).normalize()
   let state = 17639
   const random = () => (state = (state * 16807) % 2147483647) / 2147483647
-  const wood = [],
-    cards = []
+  const grove = trees ?? [
+    [-6.78, -6.53, 1.08],
+    [-5.96, 2.62, 0.92],
+    [-6.24, 12.05, 1.21],
+  ]
+  // Each quad emits six vertices of eight floats. Count the trunk, roots, arms and twigs.
+  const treeQuads = 14 * 12 + 7 * 5 * 7 + 9 * 7 * 7 + 9 * 6 * 4 * 5
+  const shrubs = hedge ? 12 + gardenShrubs.length : 0
+  const wood = new Float32Array((grove.length * treeQuads + shrubs * 6 * 4 * 5) * 6 * 8)
+  const sprays = grove.length * 9 * 6 * 9 + shrubs * 193 + (trees ? 0 : 15 * 136)
+  const cards = new Float32Array(sprays * 6 * 8)
+  let woodOffset = 0
+  let cardOffset = 0
   const across = v(1, 0, 0)
   const up = v(0, 1, 0)
   function twig(pos, dir, amt, base) {
@@ -299,7 +310,6 @@ function nearTrees(parent, breeze, trees, hedge = false) {
     const facing = v(random() - 0.5, random() - 0.5, random() - 0.5).normalize()
     const side = facing.cross(dir).normalize()
     const light = (0.19 + random() ** 2.1 * 2.48) * base
-    const b = cards
     for (const [u, t] of [
       [0, 0],
       [1, 0],
@@ -313,23 +323,21 @@ function nearTrees(parent, breeze, trees, hedge = false) {
         .addScaledVector(dir, t * w)
         .addScaledVector(side, (u - 0.5) * w)
       const m = light * (0.27 + 0.79 * t)
-      b.push(
-        p.x,
-        p.y,
-        p.z,
-        ((page % 2) + u) * 0.5,
-        (Math.floor(page / 2) + t) * 0.5,
-        m * 1.16,
-        m * 0.93,
-        m * 0.32,
-      )
+      cards[cardOffset++] = p.x
+      cards[cardOffset++] = p.y
+      cards[cardOffset++] = p.z
+      cards[cardOffset++] = ((page % 2) + u) * 0.5
+      cards[cardOffset++] = (Math.floor(page / 2) + t) * 0.5
+      cards[cardOffset++] = m * 1.16
+      cards[cardOffset++] = m * 0.93
+      cards[cardOffset++] = m * 0.32
     }
   }
   function limb(points, radius, steps, n) {
     const spline = new T.CatmullRomCurve3(points)
     const pts = spline.getPoints(steps)
     let last
-    const dist = spline.getLength()
+    const dist = barkLength(spline)
     let prev
     for (let j = 0; j <= steps; j++) {
       let t = j / steps
@@ -369,17 +377,14 @@ function nearTrees(parent, breeze, trees, hedge = false) {
       }
       if (j > 0)
         for (let i = 0; i < n; i++)
-          for (const b of [last[i], last[i + 1], ring[i], ring[i], last[i + 1], ring[i + 1]])
-            wood.push(...b)
+          for (const b of [last[i], last[i + 1], ring[i], ring[i], last[i + 1], ring[i + 1]]) {
+            wood.set(b, woodOffset)
+            woodOffset += 8
+          }
       last = ring
     }
     return spline
   }
-  const grove = trees ?? [
-    [-6.78, -6.53, 1.08],
-    [-5.96, 2.62, 0.92],
-    [-6.24, 12.05, 1.21],
-  ]
   for (const [x, z, size] of grove) {
     const base = v(x, -0.11, z)
     const top = base.clone().add(v(0.24 * random(), 3.44 * size, -0.35))
@@ -497,9 +502,10 @@ function nearTrees(parent, breeze, trees, hedge = false) {
       twig(tip.addScaledVector(dir, -w * 0.68), dir, w, 0.21 + Math.max(0, -dx + 0.46 * y) * 0.91)
     }
   }
+  if (woodOffset !== wood.length || cardOffset !== cards.length) throw new Error('Tree vertex count mismatch')
   function batch(data, mat) {
     const g = new T.BufferGeometry(),
-      buffer = new T.InterleavedBuffer(new Float32Array(data), 8)
+      buffer = new T.InterleavedBuffer(data, 8)
     g.setAttribute('position', new T.InterleavedBufferAttribute(buffer, 3, 0))
     g.setAttribute('uv', new T.InterleavedBufferAttribute(buffer, 2, 3))
     g.setAttribute('color', new T.InterleavedBufferAttribute(buffer, 3, 5))
