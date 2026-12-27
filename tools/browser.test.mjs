@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -30,8 +30,12 @@ test('scene startup reports broken modules and waits for a working scene', async
 })
 
 test('the yearbook audit requires matching file bytes and decodable pixels', async (t) => {
-  const cache = mkdtempSync(join(tmpdir(), 'mac-cafe-scans-'))
-  t.after(() => rmSync(cache, { recursive: true }))
+  const repo = mkdtempSync(join(tmpdir(), 'mac-cafe-scans-'))
+  t.after(() => rmSync(repo, { recursive: true }))
+  execFileSync('git', ['init', '--quiet', '--bare', repo])
+  const env = { ...process.env, GIT_DIR: repo }
+  const cache = join(repo, 'yearbook-scans')
+  mkdirSync(cache)
   const browser = await launchBrowser()
   t.after(() => browser.close())
   const page = await browser.newPage({ viewport: { width: 1, height: 1 } })
@@ -42,10 +46,19 @@ test('the yearbook audit requires matching file bytes and decodable pixels', asy
     const bytes = Buffer.concat([jpeg.subarray(0, 2), comment, jpeg.subarray(2)])
     writeFileSync(join(cache, `1993-${scan}.jpg`), scan === 3 ? unreadable : bytes)
   }
-  const args = ['tools/yearbook-duplicates.mjs', '--year', '1993', cache]
-  const output = execFileSync(process.execPath, args, { encoding: 'utf8' })
-  assert.equal(output.trim(), '1993 80 scans, exact duplicates [[2,5]]')
+  const offline = 'data:text/javascript,globalThis.fetch = undefined'
+  const args = ['--import', offline, 'tools/yearbook-duplicates.mjs', '--year', '1993']
+  const run = (...extra) =>
+    execFileSync(process.execPath, [...args, ...extra], { stdio: 'pipe', env, encoding: 'utf8' })
+  assert.equal(run().trim(), '1993 80 scans, exact duplicates [[2,5]]')
 
-  writeFileSync(join(cache, '1993-4.jpg'), unreadable)
-  assert.throws(() => execFileSync(process.execPath, args, { stdio: 'pipe' }), /decod/i)
+  writeFileSync(join(cache, 'download.lock'), String(process.pid))
+  assert.throws(() => run('--download'), /Download locked/)
+  assert.throws(() => run(repo), /Missing .*1993-2.jpg/)
+
+  const file = join(cache, '1993-4.jpg')
+  writeFileSync(file, jpeg.subarray(0, -1))
+  assert.throws(() => run(cache), /Invalid JPEG/)
+  writeFileSync(file, unreadable)
+  assert.throws(() => run(cache), /decod/i)
 })

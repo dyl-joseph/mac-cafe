@@ -111,7 +111,9 @@ After changing `src/editions.js`, run `node tools/yearbook-scans.mjs` to refresh
 
 In the [2013 yearbook](https://mac-cafe.vercel.app/yearbooks#book=2013.32), scans 32 and 33 show printed pages 22 and 23 separately. Scan 34 shows both pages together. The files differ, so the reader keeps all three.
 
-Run `node tools/yearbook-duplicates.mjs --year 2013 --download` to check one book. Omit `--year 2013` to check all books. The first full run takes several hours. It uses local covers and caches the remaining full-size JPEGs under `research/yearbook-scans/`. Repeat the command to resume an interrupted download. Omit `--download` to recheck the cache offline.
+Run `node tools/yearbook-duplicates.mjs --year 2013 --download` to check one book. Omit `--year 2013` to check all books. The first full run takes several hours. It uses local covers and saves the other full-size JPEGs in `yearbook-scans/` under Git’s common directory, shared by all worktrees of this clone. Outside Git it uses `research/yearbook-scans/`. Append a directory to use an existing cache.
+
+Only one downloader can use a cache at a time. Repeat the command to resume an interrupted download. If a crash leaves `download.lock` behind, check that the process ID inside has stopped before removing the lock. Omit `--download` to recheck the cache offline.
 
 Each reported pair lists the original scan number first. The checker compares file bytes within each book. Only an exact byte match triggers the pixel check in Chromium. The dimensions must match and the sum of absolute differences across every pixel channel must be zero.
 
