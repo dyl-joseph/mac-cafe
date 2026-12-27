@@ -26,6 +26,7 @@ try {
       callbacks: 0,
       programs: 0,
       uploads: 0,
+      buffers: 0,
       shadowColors: 0,
       releasedColors: 0,
       repeatedImages: 0,
@@ -108,6 +109,7 @@ try {
     const staging = (window.staging = { opening: [], indices: [], triangles: 0 })
     const buffer = gl.bufferData
     gl.bufferData = function (target, data, ...args) {
+      stats.buffers++
       if (pixels === 1 && target === this.ELEMENT_ARRAY_BUFFER) {
         if (!window.ready) staging.opening.push(data.length)
         staging.indices.push(data.length)
@@ -341,7 +343,7 @@ try {
   link.searchParams.delete('quality')
   link.hash = 'cafe'
   phone.on('pageerror', (e) => errors.push(e.message))
-  const work = () => phone.evaluate(() => ({ ...window.work, batches: window.staging.indices.length }))
+  const work = () => phone.evaluate(() => window.work)
   const cdp = await phone.context().newCDPSession(phone)
   const finger = (type, x) =>
     cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x ? [{ x, y: 190 }] : [] })
@@ -350,23 +352,29 @@ try {
   await openScene(phone, link.href)
   const opening = await phone.evaluate(() => window.staging.opening)
   assert.deepEqual(opening.sort(), counts(meshes), 'every room must be ready at entry on phones')
-  const before = await work()
-  await finger('touchStart', 160)
-  for (let x = 200; x <= 840; x += 40) {
-    const { frames } = await work()
-    await finger('touchMove', x)
-    await phone.waitForFunction(
-      (n) => window.work.frames > n && document.body.classList.contains('moving'),
-      frames,
-    )
+  async function firstTurn() {
+    const before = await work()
+    const center = phone.viewportSize().width / 2
+    for (let swipe = 0; swipe < 4; swipe++) {
+      await finger('touchStart', center - 160)
+      for (let x = center - 120; x <= center + 160; x += 40) {
+        const { frames } = await work()
+        await finger('touchMove', x)
+        await phone.waitForFunction(
+          (n) => window.work.frames > n && document.body.classList.contains('moving'),
+          frames,
+        )
+      }
+      await finger('touchEnd')
+      await phone.waitForFunction(() => !document.body.classList.contains('moving'))
+    }
+    const after = await work()
+    assert(after.smallestScene > 0, 'omitted the room during the first turn')
+    assert.equal(after.uploads, before.uploads, 'uploaded textures during the first turn')
+    assert.equal(after.buffers, before.buffers, 'uploaded geometry during the first turn')
+    assert.equal(after.programs, before.programs, 'linked shaders during the first turn')
   }
-  await finger('touchEnd')
-  await phone.waitForFunction(() => !document.body.classList.contains('moving'))
-  const after = await work()
-  assert(after.smallestScene > 0, 'omitted the room during the first swipe')
-  assert.equal(after.uploads, before.uploads, 'uploaded textures during the first swipe')
-  assert.equal(after.batches, meshes.length, 'uploaded geometry after entry')
-  assert.equal(after.programs, before.programs, 'linked shaders during the first swipe')
+  await firstTurn()
   await phone.waitForFunction(() => window.loaded, null, { timeout: 90000 })
   const mode = phone.getByLabel('Rendering quality')
   assert.notEqual(await mode.inputValue(), 'fine', 'touch screens should start with a lighter preset')
@@ -384,6 +392,12 @@ try {
   assert.equal(turned.scenePixels, start.scenePixels)
   await mode.selectOption('fine')
   if (!software) assert.equal((await work()).scenePixels, 932 * 430 * 9, 'honor High detail on phones')
+  link.searchParams.set('quality', 'fine')
+  link.hash = 'hall'
+  await phone.setViewportSize({ width: 393, height: 852 })
+  await openScene(phone, link.href)
+  assert.equal(await mode.inputValue(), 'fine')
+  await firstTurn()
   await phone.close()
 
   if (!software && !process.env.OFFLINE) {

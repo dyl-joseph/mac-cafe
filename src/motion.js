@@ -53,6 +53,7 @@ function sealWallBases(scene, walls) {
   }
   skirt.layers.set(reflectionLayer)
   scene.add(skirt)
+  return skirt
 }
 
 function mirrorGlass(scene, surface) {
@@ -111,7 +112,7 @@ export function movingDoors(room, normal) {
 
 export function reflections(scene, { room, walls, plan, loaded, mirror: surface }, yard, renderer) {
   const glass = mirrorGlass(scene, surface)
-  if (!plan) sealWallBases(scene, walls)
+  const skirt = !plan && sealWallBases(scene, walls)
   const swing = !plan && movingDoors(room, scene.userData.shared.doorNormal.value)
   const { reflected, mirrorProjection, stageImage, stageProjection } = scene.userData.shared
   for (const o of room.children) {
@@ -302,9 +303,11 @@ export function reflections(scene, { room, walls, plan, loaded, mirror: surface 
 
   return {
     prepare,
-    initTargets() {
+    warm(upload) {
       renderer.initRenderTarget(glass.getRenderTarget())
       for (const { target } of surfaces) renderer.initRenderTarget(target)
+      if (skirt) upload(skirt)
+      if (!glass.visible) upload(glass)
     },
     rooms(camera) {
       camera.updateMatrixWorld()

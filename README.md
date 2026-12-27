@@ -121,6 +121,8 @@ Start with [page 48 of the 1993 yearbook](https://digital.library.unt.edu/ark:/6
 
 ## Display quality
 
+On touch-first devices the walkthrough prepares the entire building and the views through the windows before you can turn. A first visit on a slow connection can take longer to open. On desktop, the starting room opens while the other areas load.
+
 The walkthrough starts in **Balanced** on touch-first devices and **High detail** on other devices. Before the scene opens, it times the first frames and picks a lighter mode if they run late. A saved or linked choice always wins. Each mode keeps the same shapes and drawing resolution throughout a turn, jump and stop. The browser saves menu selections when local storage is available. On a laptop, [open directly in Power saver](https://mac-cafe.vercel.app/?quality=saver) to limit work from the first frame. The link leaves your saved choice intact.
 
 | Mode | Pixel budget | Frame limit | Use it for |

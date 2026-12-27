@@ -229,7 +229,7 @@ async function init() {
     mirrors.prepare(renderer, camera, settings.singlePass, firstFrame)
     if (!firstFrame) return post.render(scene, t)
     const warmAll = touch && !!stream
-    if (warmAll && !settings.singlePass) mirrors.initTargets()
+    if (warmAll && !settings.singlePass) mirrors.warm(stream.upload)
     const root = warmAll ? scene : model.room
     const culled = []
     root.traverseVisible((object) => {
