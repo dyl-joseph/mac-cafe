@@ -26,7 +26,7 @@ Open [localhost:5174](http://localhost:5174/) and choose a room. Keep that termi
 
 When agents work in parallel, give each worktree its own dev server and port. Run `export MAC_CAFE_PORT=5293` in both terminals for that worktree before starting Vite and the tools. Use the address Vite prints. Vite stops if the port is busy.
 
-Reuse the checked-in lighting for changes to controls or menus. For [lighting changes](#rebuilding-the-lighting), run one bake per revision. Use `OMP_NUM_THREADS=2 npm run bake` to limit the solver to two OpenMP threads on a busy machine.
+Reuse the checked-in lighting for changes to controls or menus. For [lighting changes](#rebuilding-the-lighting), run one bake per revision. With six or more CPU cores, the solver leaves two free. Use `OMP_NUM_THREADS=2 npm run bake` to limit it to two OpenMP threads on a busy machine.
 
 ![Browser walkthrough of the lounge](docs/Walkthrough.jpg)
 
@@ -261,9 +261,9 @@ node tools/look.mjs probe
 npm run pack
 ```
 
-The exporter writes geometry and light panel positions, sizes and strengths to `tools/input.bin`. It saves material offsets in `tools/stats.json`. The solver uses 1,536 directions per vertex per pass and four OpenMP threads by default. Set `OMP_NUM_THREADS` to change the thread count. For quick previews, pass a smaller sample count to `bash tools/bake.sh` in the sequence above. Use the full 1,536 directions for release images. Quick previews show visible noise across the painted ceiling.
+The exporter writes geometry and light panel positions, sizes and strengths to `tools/input.bin`. It saves material offsets in `tools/stats.json`. The solver uses 1,536 directions per vertex per pass. By default it runs one OpenMP thread per CPU core minus two, with a minimum of four. Set `OMP_NUM_THREADS` to change the thread count. The lighting is byte-identical at any thread count. For quick previews, pass a smaller sample count to `bash tools/bake.sh` in the sequence above. Use the full 1,536 directions for release images. Quick previews show visible noise across the painted ceiling.
 
-For repeated runs in the same checkout, use `BAKE_CACHE=1 npm run bake` or `BAKE_CACHE=1 bash tools/bake.sh 32` for a preview. The first run saves a local fingerprint. Later runs still compile the solver. They reuse `tools/gi.bin` only when its bytes, the exported scene, the decoded canopy mask, the solver binary, the arguments and the thread count match. The full command still exports the scene, checks corners, rebuilds the probe and packs the room.
+For repeated runs in the same checkout, use `BAKE_CACHE=1 npm run bake` or `BAKE_CACHE=1 bash tools/bake.sh 32` for a preview. The first run saves a local fingerprint. Later runs still compile the solver. They reuse `tools/gi.bin` only when its bytes, the exported scene, the decoded canopy mask, the solver binary and the arguments match. The full command still exports the scene, checks corners, rebuilds the probe and packs the room.
 
 With caching enabled, the solver also saves its progress after each of the first two passes. If the bake stops, repeat the same command in the same checkout. A matching checkpoint skips the completed passes. A successful solve removes the checkpoint. Allow up to 36 bytes per vertex in temporary disk space while the solver replaces the previous checkpoint.
 
