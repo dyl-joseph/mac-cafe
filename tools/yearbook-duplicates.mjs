@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as pause } from 'node:timers/promises'
 import { parseArgs } from 'node:util'
@@ -10,7 +11,20 @@ const { values, positionals } = parseArgs({
   options: { download: { type: 'boolean' }, year: { type: 'string' } },
   allowPositionals: true,
 })
-const cache = positionals[0] ?? 'research/yearbook-scans'
+
+function defaultCache() {
+  try {
+    const dir = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], {
+      encoding: 'utf8',
+      stdio: 'pipe',
+    })
+    return join(dir.trimEnd(), 'yearbook-scans')
+  } catch {
+    return 'research/yearbook-scans'
+  }
+}
+
+const cache = positionals[0] ?? defaultCache()
 const books = values.year === undefined ? library : library.filter(({ year }) => String(year) === values.year)
 if (!books.length) throw Error(`No yearbook for ${values.year}`)
 
@@ -26,6 +40,20 @@ async function download(url, retry = true) {
   }
 }
 
+function lockDownloads() {
+  mkdirSync(cache, { recursive: true })
+  const lock = join(cache, 'download.lock')
+  try {
+    writeFileSync(lock, String(process.pid), { flag: 'wx' })
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error
+    throw Error(`Download locked. Remove ${lock} only if its process has stopped.`)
+  }
+  process.on('exit', () => rmSync(lock, { force: true }))
+  process.once('SIGINT', () => process.exit(130))
+  process.once('SIGTERM', () => process.exit(143))
+}
+
 async function jpeg(book, scan) {
   const file = scan === 1 ? 'public' + book.cover : join(cache, `${book.year}-${scan}.jpg`)
   const missing = !existsSync(file)
@@ -35,7 +63,10 @@ async function jpeg(book, scan) {
     bytes.length >= 4 && bytes.readUInt16BE() === 0xffd8 && bytes.readUInt16BE(bytes.length - 2) === 0xffd9,
     `Invalid JPEG: ${file}`,
   )
-  if (missing) writeFileSync(file, bytes)
+  if (missing) {
+    writeFileSync(file + '.tmp', bytes)
+    renameSync(file + '.tmp', file)
+  }
   return { file, bytes }
 }
 
@@ -83,7 +114,7 @@ async function check(book) {
   return duplicates
 }
 
-if (values.download) mkdirSync(cache, { recursive: true })
+if (values.download) lockDownloads()
 try {
   for (const book of books) {
     const duplicates = await check(book)

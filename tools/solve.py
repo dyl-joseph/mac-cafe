@@ -26,8 +26,7 @@ def digest(path):
 
 
 def inputs():
-    args = [os.environ['OMP_NUM_THREADS'], *sys.argv[1:]]
-    key = sha256(os.fsencode('\0'.join(args)))
+    key = sha256(os.fsencode('\0'.join(sys.argv[1:])))
     for path in (scene, mask, solver):
         key.update(digest(path))
     return key.digest()

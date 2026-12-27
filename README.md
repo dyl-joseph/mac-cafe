@@ -26,7 +26,7 @@ Open [localhost:5174](http://localhost:5174/) and choose a room. Keep that termi
 
 When agents work in parallel, give each worktree its own dev server and port. Run `export MAC_CAFE_PORT=5293` in both terminals for that worktree before starting Vite and the tools. Use the address Vite prints. Vite stops if the port is busy.
 
-Reuse the checked-in lighting for changes to controls or menus. For [lighting changes](#rebuilding-the-lighting), run one bake per revision. Use `OMP_NUM_THREADS=2 npm run bake` to limit the solver to two OpenMP threads on a busy machine.
+Reuse the checked-in lighting for changes to controls or menus. For [lighting changes](#rebuilding-the-lighting), run one bake per revision. With six or more CPU cores, the solver leaves two free. Use `OMP_NUM_THREADS=2 npm run bake` to limit it to two OpenMP threads on a busy machine.
 
 ![Browser walkthrough of the lounge](docs/Walkthrough.jpg)
 
@@ -111,7 +111,9 @@ After changing `src/editions.js`, run `node tools/yearbook-scans.mjs` to refresh
 
 In the [2013 yearbook](https://mac-cafe.vercel.app/yearbooks#book=2013.32), scans 32 and 33 show printed pages 22 and 23 separately. Scan 34 shows both pages together. The files differ, so the reader keeps all three.
 
-Run `node tools/yearbook-duplicates.mjs --year 2013 --download` to check one book. Omit `--year 2013` to check all books. The first full run takes several hours. It uses local covers and caches the remaining full-size JPEGs under `research/yearbook-scans/`. Repeat the command to resume an interrupted download. Omit `--download` to recheck the cache offline.
+Run `node tools/yearbook-duplicates.mjs --year 2013 --download` to check one book. Omit `--year 2013` to check all books. The first full run takes several hours. It uses local covers and saves the other full-size JPEGs in `yearbook-scans/` under Git’s common directory, shared by all worktrees of this clone. Outside Git it uses `research/yearbook-scans/`. Append a directory to use an existing cache.
+
+Only one downloader can use a cache at a time. Repeat the command to resume an interrupted download. If a crash leaves `download.lock` behind, check that the process ID inside has stopped before removing the lock. Omit `--download` to recheck the cache offline.
 
 Each reported pair lists the original scan number first. The checker compares file bytes within each book. Only an exact byte match triggers the pixel check in Chromium. The dimensions must match and the sum of absolute differences across every pixel channel must be zero.
 
@@ -182,7 +184,7 @@ Use [full quality](http://localhost:5174/?test&full) to exercise the full mesh a
 
 ### Automated play checks
 
-Run `npm run verify` to check the packed geometry, routes, movement, controls, saved photos, yearbooks, graphics and Bombadil exploration of the café and the standalone yearbook reader. It builds the game and opens a private local server. Use `npm run test:geometry`, `npm run test:ui` or `npm run test:bombadil` for one part. Run `npm run verify -- shelf` to explore just the reader with local scan fixtures. Each browser run prints its evidence directory under `research/verify/`. See the [verification guide](.agents/skills/verify-mac-cafe/SKILL.md) for setup, replay and the feature map.
+Run `npm run verify` to check the packed geometry, routes, movement, controls, saved photos, yearbooks, graphics and Bombadil exploration of the café and the standalone yearbook reader. It builds the game and opens a private local server. Independent checks run up to three at a time, depending on CPU and memory. Use `VERIFY_JOBS=1 npm run verify` to run them serially. Use `npm run test:geometry`, `npm run test:ui` or `npm run test:bombadil` for one part. Run `npm run verify -- shelf` to explore just the reader with local scan fixtures. Each browser run prints its evidence directory under `research/verify/`. See the [verification guide](.agents/skills/verify-mac-cafe/SKILL.md) for setup, replay and the feature map.
 
 ### Browser checks
 
@@ -261,9 +263,9 @@ node tools/look.mjs probe
 npm run pack
 ```
 
-The exporter writes geometry and light panel positions, sizes and strengths to `tools/input.bin`. It saves material offsets in `tools/stats.json`. The solver uses 1,536 directions per vertex per pass and four OpenMP threads by default. Set `OMP_NUM_THREADS` to change the thread count. For quick previews, pass a smaller sample count to `bash tools/bake.sh` in the sequence above. Use the full 1,536 directions for release images. Quick previews show visible noise across the painted ceiling.
+The exporter writes geometry and light panel positions, sizes and strengths to `tools/input.bin`. It saves material offsets in `tools/stats.json`. The solver uses 1,536 directions per vertex per pass. By default it runs one OpenMP thread per CPU core minus two, with a minimum of four. Set `OMP_NUM_THREADS` to change the thread count. The lighting is byte-identical at any thread count. For quick previews, pass a smaller sample count to `bash tools/bake.sh` in the sequence above. Use the full 1,536 directions for release images. Quick previews show visible noise across the painted ceiling.
 
-For repeated runs in the same checkout, use `BAKE_CACHE=1 npm run bake` or `BAKE_CACHE=1 bash tools/bake.sh 32` for a preview. The first run saves a local fingerprint. Later runs still compile the solver. They reuse `tools/gi.bin` only when its bytes, the exported scene, the decoded canopy mask, the solver binary, the arguments and the thread count match. The full command still exports the scene, checks corners, rebuilds the probe and packs the room.
+For repeated runs in the same checkout, use `BAKE_CACHE=1 npm run bake` or `BAKE_CACHE=1 bash tools/bake.sh 32` for a preview. The first run saves a local fingerprint. Later runs still compile the solver. They reuse `tools/gi.bin` only when its bytes, the exported scene, the decoded canopy mask, the solver binary and the arguments match. The full command still exports the scene, checks corners, rebuilds the probe and packs the room.
 
 With caching enabled, the solver also saves its progress after each of the first two passes. If the bake stops, repeat the same command in the same checkout. A matching checkpoint skips the completed passes. A successful solve removes the checkpoint. Allow up to 36 bytes per vertex in temporary disk space while the solver replaces the previous checkpoint.
 

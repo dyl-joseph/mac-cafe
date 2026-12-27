@@ -16,4 +16,7 @@ elif [[ -f tools/usr/include/embree4/rtcore.h ]]; then
   opts+=(-Itools/usr/include)
 fi
 "${CXX:-g++}" tools/bake.cpp -o tools/bake -std=c++17 -O3 -ffast-math "${opts[@]}" "${libs[@]}"
-OMP_NUM_THREADS="${OMP_NUM_THREADS:-4}" python3 tools/solve.py "$@"
+# Leave two cores free, but never drop below four threads.
+threads=$(($(getconf _NPROCESSORS_ONLN) - 2))
+((threads >= 4)) || threads=4
+OMP_NUM_THREADS="${OMP_NUM_THREADS:-$threads}" python3 tools/solve.py "$@"
