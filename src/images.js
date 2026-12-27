@@ -1,4 +1,5 @@
 import * as T from 'three'
+import BitmapWorker from './bitmap.worker.js?worker&inline'
 import { turn, sceneVisible } from './turn.js'
 
 const band = 1 << 19
@@ -41,10 +42,34 @@ async function upload(renderer, view, pixels, current, uploaded) {
   }
 }
 
-const bitmapLimit = 2
 const touch = globalThis.matchMedia?.('(pointer: coarse)').matches
+
+// Each slot owns one decoder and holds at most one bitmap through upload.
+const slots = [{}, {}]
 const waiting = []
-let activeBitmaps = 0
+
+async function decode(slot, file, options) {
+  if (slot && !slot.fallback) {
+    try {
+      const worker = (slot.worker ??= new BitmapWorker())
+      return await new Promise((resolve, reject) => {
+        worker.onmessage = ({ data }) => (data ? resolve(data) : reject())
+        worker.onmessageerror = reject
+        worker.onerror = (event) => {
+          event.preventDefault()
+          reject()
+        }
+        worker.postMessage([file, options])
+      })
+    } catch {
+      // Retry the same Blob locally if worker decoding or transfer is unavailable.
+      slot.worker?.terminate()
+      slot.worker = null
+      slot.fallback = true
+    }
+  }
+  return createImageBitmap(file, options)
+}
 
 // An image decoded off the main thread. All of its views upload together so the
 // decoded pixels can be freed. After a graphics reset it loads again.
@@ -62,23 +87,25 @@ export function sceneImage(open) {
     file ??= await open()
     if (!touch) return decodeAndUpload(renderer, current)
 
-    // Hold the slot until all views have uploaded and the bitmap is closed.
-    if (activeBitmaps < bitmapLimit) activeBitmaps++
-    else await new Promise((resolve) => waiting.push(resolve))
+    const slot = slots.pop() ?? (await new Promise((resolve) => waiting.push(resolve)))
     try {
-      if (current()) await decodeAndUpload(renderer, current)
+      if (current()) await decodeAndUpload(renderer, current, slot)
     } finally {
       const next = waiting.shift()
-      if (next) next()
-      else activeBitmaps--
+      if (next) next(slot)
+      else {
+        slot.worker?.terminate()
+        slot.worker = null
+        slots.push(slot)
+      }
     }
   }
 
-  async function decodeAndUpload(renderer, current) {
+  async function decodeAndUpload(renderer, current, slot) {
     // ImageBitmap ignores the texture's own flipY, so orient the pixels here.
     const [{ flipY }] = views
     if (views.some((view) => view.flipY !== flipY)) throw Error('Mixed orientations of one image')
-    const pixels = await createImageBitmap(file, {
+    const pixels = await decode(slot, file, {
       imageOrientation: flipY ? 'flipY' : 'none',
       premultiplyAlpha: 'none',
       colorSpaceConversion: 'none',
