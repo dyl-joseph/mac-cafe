@@ -193,13 +193,15 @@ export function lens(renderer, camera, metering, fast, shared) {
       await Promise.all(programs)
     },
     ready: renderer.compileAsync(new T.Mesh(new T.BufferGeometry(), mat), camera),
-    render(scene, t, extended = false) {
-      uniforms.extended.value = extended
+    render(scene, t) {
       renderer.setRenderTarget(target)
       renderer.render(scene, camera)
       uniforms.unproject.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse)
       uniforms.metering.value = metering(target.texture, t)
       renderer.setRenderTarget(null)
+    },
+    present(extended = false) {
+      uniforms.extended.value = extended
       quad.render(renderer)
     },
   }

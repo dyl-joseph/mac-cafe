@@ -189,12 +189,15 @@ async function init() {
     sizeView()
     still()
   }
+  let cancelRefresh
   function release() {
+    cancelRefresh?.()
     post.release()
     mirrors.release()
     if (!gl.isContextLost()) gl.flush()
   }
-  function draw(t, photo = false) {
+  function prepare(t) {
+    cancelRefresh?.()
     // A display switch can change only the pixel ratio without a resize event.
     if (density !== devicePixelRatio) sizeView()
     covers?.(camera.position)
@@ -202,12 +205,19 @@ async function init() {
     // Submit off-camera batches once so the first turn never has to compile
     // their materials or upload their textures.
     if (firstFrame) for (const mesh of model.room.children) mesh.frustumCulled = false
-    post.render(scene, t, !photo && output?.extended)
+    post.render(scene, t)
     if (firstFrame) {
       for (const mesh of model.room.children) mesh.frustumCulled = true
       firstFrame = false
     }
+  }
+  function present(photo) {
+    post.present(!photo && output?.extended)
     if (!photo) output?.present()
+  }
+  function draw(t, photo = false) {
+    prepare(t)
+    present(photo)
   }
   function capture() {
     if (rebuilding || gl.isContextLost() || waiting()) throw Error('The scene is unavailable.')
@@ -240,10 +250,39 @@ async function init() {
     document.body.classList.toggle('loading', missing)
     return missing
   }
+  function canDraw() {
+    return !document.hidden && !rebuilding && !gl.isContextLost() && !waiting()
+  }
   function still() {
-    if (document.hidden || rebuilding || gl.isContextLost() || waiting()) return
+    if (!canDraw()) return
     draw(0)
     if (!last) idle()
+  }
+  // Software compositors read the canvas synchronously. Keep it untouched
+  // until the room and its reflections have finished rendering offscreen.
+  async function refreshRoom() {
+    if (!canDraw()) return
+    clearTimeout(cleanup)
+    prepare(0)
+    const done = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+    gl.flush()
+    let cancelled = false
+    while (done && !gl.isContextLost() && gl.getSyncParameter(done, gl.SYNC_STATUS) !== gl.SIGNALED) {
+      await new Promise((resolve) => {
+        const id = requestAnimationFrame(resolve)
+        cancelRefresh = () => {
+          cancelled = true
+          cancelAnimationFrame(id)
+          resolve()
+        }
+      })
+      if (cancelled) break
+    }
+    cancelRefresh = null
+    if (done && !gl.isContextLost()) gl.deleteSync(done)
+    if (cancelled || !canDraw()) return
+    present(false)
+    idle()
   }
   function pose(x, y, z, tx, ty, tz) {
     camera.position.set(x, y, z)
@@ -322,7 +361,12 @@ async function init() {
         delay = 3000
         if (gl.isContextLost()) continue
         sunlight()
-        if (!last) still()
+        // Changing rooms must paint the destination in the same task that reveals it.
+        if (!last && software && !document.body.classList.contains('loading')) {
+          await refreshRoom()
+          if (gl.isContextLost())
+            await new Promise((resolve) => canvas.addEventListener('webglcontextrestored', resolve, { once: true }))
+        } else if (!last) still()
         wake()
       } catch (error) {
         // The rooms already open stay usable, so keep trying behind them.
