@@ -41,6 +41,11 @@ async function upload(renderer, view, pixels, current, uploaded) {
   }
 }
 
+const bitmapLimit = 2
+const touch = globalThis.matchMedia?.('(pointer: coarse)').matches
+const waiting = []
+let activeBitmaps = 0
+
 // An image decoded off the main thread. All of its views upload together so the
 // decoded pixels can be freed. After a graphics reset it loads again.
 export function sceneImage(open) {
@@ -55,6 +60,21 @@ export function sceneImage(open) {
     const started = resets
     const current = () => resets === started
     file ??= await open()
+    if (!touch) return decodeAndUpload(renderer, current)
+
+    // Hold the slot until all views have uploaded and the bitmap is closed.
+    if (activeBitmaps < bitmapLimit) activeBitmaps++
+    else await new Promise((resolve) => waiting.push(resolve))
+    try {
+      if (current()) await decodeAndUpload(renderer, current)
+    } finally {
+      const next = waiting.shift()
+      if (next) next()
+      else activeBitmaps--
+    }
+  }
+
+  async function decodeAndUpload(renderer, current) {
     // ImageBitmap ignores the texture's own flipY, so orient the pixels here.
     const [{ flipY }] = views
     if (views.some((view) => view.flipY !== flipY)) throw Error('Mixed orientations of one image')
