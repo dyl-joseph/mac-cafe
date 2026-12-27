@@ -1,4 +1,5 @@
 import { roomParts } from './roomParts.js'
+import { openZones } from './floor.js'
 import { loadFonts } from './font.js'
 import * as T from 'three'
 import { MeshoptDecoder } from 'meshoptimizer/decoder'
@@ -64,7 +65,8 @@ export async function loadRoom() {
   }
   const manifest = import.meta.env.ROOM_PARTS
   const read = manifest ? roomParts(manifest) : await wholeRoom()
-  const [prefix] = await Promise.all([read(0, 4), MeshoptDecoder.ready, fonts])
+  const [prefix] = await Promise.all([read(0, 4), MeshoptDecoder.ready])
+  if (!openZones.includes('lobby')) await fonts
   let at = 4 + new DataView(prefix.buffer, prefix.byteOffset).getUint32(0, true)
   const { walls, support, patches, textures, imageSizes, meshes } = JSON.parse(
     new TextDecoder().decode(await read(4, at)),

@@ -48,15 +48,16 @@ async function init() {
     document.getElementById('destination').hidden = !!window.macAssets
   } else if (!test && !full && !search.has('room') && openZones.includes('lobby')) {
     const heading = document.querySelector('#location h1')
-    if (location.hash) {
+    const destination = location.hash || arrivals.returnValue
+    if (destination && destination !== '#yearbooks') {
       const rooms = arrivals.querySelectorAll('.destinations button')
-      const room = Array.from(rooms).find((button) => button.value === location.hash)
+      const room = Array.from(rooms).find((button) => button.value === destination)
       heading.textContent = room?.textContent ?? ''
     } else {
       arrivals.onsubmit = ({ submitter }) => {
         if (submitter.value !== '#yearbooks') heading.textContent = submitter.textContent
       }
-      arrivals.showModal()
+      if (window.macAssets) arrivals.showModal()
     }
   }
   let renderer
@@ -266,11 +267,17 @@ async function init() {
     clearTimeout(cleanup)
     if (!test) cleanup = setTimeout(release, 1250)
   }
+  let slowReload = document.getElementById('slowReload')
   // Shows the loading picture when a link leads to a room that is still downloading.
   function waiting() {
     const { x, z } = camera.position
     const missing = !!stream && !stream.has(zoneAt(x, z))
-    document.body.classList.toggle('loading', missing || (!test && !ready))
+    const loading = missing || (!test && !ready)
+    document.body.classList.toggle('loading', loading)
+    if (!loading && slowReload) {
+      slowReload.remove()
+      slowReload = null
+    }
     return missing
   }
   function canDraw() {

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { gunzipSync, gzipSync } from 'node:zlib'
 import { defineConfig } from 'vite'
+import { openZones } from './src/floor.js'
 import { probes } from './src/probes.js'
 import { devPort } from './tools/dev.mjs'
 
@@ -79,7 +80,10 @@ export default defineConfig(({ command, mode }) => ({
   root: 'src',
   publicDir: '../public',
   plugins: [command === 'build' && mode === 'vercel' && roomParts()],
-  define: { 'import.meta.env.DEV_SERVER': command === 'serve' && mode === 'development' },
+  define: {
+    'import.meta.env.DEV_SERVER': command === 'serve' && mode === 'development',
+    'import.meta.env.EARLY_PICKER': !['dorm', 'portable'].includes(mode) && openZones.includes('lobby'),
+  },
   build: {
     outDir: '../dist',
     emptyOutDir: true,

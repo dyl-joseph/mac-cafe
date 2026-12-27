@@ -3,6 +3,40 @@ import { enterCafe, launchBrowser } from './browser.mjs'
 
 const browser = await launchBrowser(['--enable-unsafe-swiftshader'], { graphics: true })
 try {
+  const first = await browser.newPage({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true })
+  await first.clock.install()
+  const scripts = Promise.withResolvers()
+  const fonts = Promise.withResolvers()
+  await first.route('**/*.js', async (route) => {
+    await scripts.promise
+    await route.continue()
+  })
+  await first.route('**/font/*.ttf', async (route) => {
+    await fonts.promise
+    await route.continue()
+  })
+  await first.goto(process.env.URL, { waitUntil: 'commit' })
+  const smitty = first.getByRole('button', { name: 'Open Smitty' })
+  await smitty.waitFor({ timeout: 5000 })
+  const reload = first.getByRole('button', { name: 'Reload page' })
+  assert(await reload.isHidden())
+  await first.clock.fastForward(15000)
+  assert(await reload.isVisible())
+  await smitty.tap()
+  await reload.waitFor({ timeout: 2000 })
+  assert.equal(await first.locator('canvas').count(), 0)
+  scripts.resolve()
+  await first.waitForFunction(() => window.ready && !document.body.classList.contains('loading'), null, {
+    timeout: 20000,
+  })
+  assert.equal(await first.locator('#location h1').innerText(), 'Smitty')
+  assert(await reload.isHidden())
+  fonts.resolve()
+  await first.evaluate(() => document.fonts.ready)
+  assert(await first.evaluate(() => document.fonts.check('bold 16px "Rethink Sans"')))
+  await first.close()
+  console.log('Selected Smitty before JavaScript, entered before fonts, and recovered without reloading')
+
   for (const path of ['/?quality=fine', '/yearbooks#book=2025.1']) {
     const url = new URL(path, process.env.URL)
     const visitor = await browser.newPage()
