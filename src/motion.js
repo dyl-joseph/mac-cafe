@@ -6,7 +6,6 @@ import {
   stage,
   zoneAt,
   mailBay,
-  gardenHinge,
   entrance,
   cafe,
   smittyBounds,
@@ -78,7 +77,7 @@ function mirrorGlass(scene, surface) {
   return glass
 }
 
-export function movingDoors(room, normal) {
+export function movingDoors(room) {
   function hinge(id, x, z) {
     const parts = room.children.filter((o) => o.material.userData.hinge === id)
     let previous = 0
@@ -93,16 +92,11 @@ export function movingDoors(room, normal) {
       }
     }
   }
-  const garden = hinge('garden', gardenHinge.x, gardenHinge.z)
   const { x, z, halfWidth } = entrance
   const left = hinge(-1, x - halfWidth, z + entrance.hinge)
   const right = hinge(1, x + halfWidth, z + entrance.hinge)
   const quarter = Math.PI / 2
   return (eye) => {
-    const toGarden = Math.hypot(eye.x - gardenHinge.x, eye.z - mailBay.door)
-    const open = quarter * (1 - T.MathUtils.smoothstep(toGarden, 1.35, 2.56))
-    garden(-open)
-    normal.set(Math.cos(open), Math.sin(open))
     const distance = Math.hypot(eye.x - x, eye.z - z)
     const close = quarter * T.MathUtils.smoothstep(distance, 1.85, 3.34)
     left(close)
@@ -113,7 +107,7 @@ export function movingDoors(room, normal) {
 export function reflections(scene, { room, walls, plan, loaded, mirror: surface }, yard, renderer) {
   const glass = mirrorGlass(scene, surface)
   const skirt = !plan && sealWallBases(scene, walls)
-  const swing = !plan && movingDoors(room, scene.userData.shared.doorNormal.value)
+  const swing = !plan && movingDoors(room)
   const { reflected, mirrorProjection, stageImage, stageProjection } = scene.userData.shared
   for (const o of room.children) {
     const finish = o.material.userData.finish

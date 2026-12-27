@@ -7,6 +7,7 @@ import { footprint } from './contact.js'
 import { aged, axis, enamel, front, iron, limestone, trim, verdigris } from './facadeStone.js'
 
 const glass = doorGlass('foyer')
+const doorZ = -0.218
 
 function lettering() {
   const stone = canvas(2048, 232, (c, w, h) => {
@@ -89,8 +90,7 @@ function fanlight(p) {
 }
 
 function doorLeaf(p, side) {
-  const hinge = group(p, side * 0.96, 0, -0.218, side < 0 ? -Math.PI / 2 : 0)
-  const leaf = group(hinge, -side * 0.48, 0, 0)
+  const leaf = group(p, side * 0.48, 0, doorZ)
   const pull = -side * 0.39
   const w = 0.595
   for (const s of [-1, 1]) {
@@ -399,5 +399,5 @@ export function entrance(parent, block) {
     block(axis + s * 1.483, front + 1.043, 0.437, 0.437, true)
     block(axis + s * 1.347, front + 0.123, 0.798, 0.246, true)
   }
-  block(axis - 0.958, front + 0.263, 0.093, 0.964, true)
+  block(axis, front + doorZ, 1.92, 0.093, true)
 }

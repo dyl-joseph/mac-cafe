@@ -12,7 +12,6 @@ export function finishes() {
   return {
     picnicCenters: { value: picnicSites.flatMap(([x, z]) => [x, z]) },
     leaves: { value: map },
-    doorNormal: { value: new T.Vector2(1, 0) },
     hems: { value: shadeDrops.map((drop) => shadeTop - drop) },
     faults: { value: tex('patina.jpg', 1, 1, false) },
     coat: { value: tex('varnish.jpg', 1, 1, false) },
@@ -57,14 +56,12 @@ const transmittance = `
 
  uniform sampler2D leaves;
  uniform bool cafeWindows, interiorRoom;
- uniform vec2 doorNormal;
  float roomSun(vec3 pt){
    vec2 hit = pt.yz+vec2(.42,-.52)*(pt.x-(${mailBay.left}));
    if(hit.x>=2.65 || abs(hit.y-${mailBay.door})>=${mailBay.radius}) return 0.;
    vec2 start=pt.xz-vec2(${gardenHinge.x},${gardenHinge.z});
-   vec2 slope=vec2(1.,.52);
-   float t=dot(start,doorNormal)/dot(slope,doorNormal);
-   float u=dot(start-t*slope,vec2(-doorNormal.y,doorNormal.x));
+   float t=start.x;
+   float u=start.y-.52*t;
    float y=pt.y+.42*t;
    if(t<.036 || u<0. || u>1.058 || y>2.145) return 1.;
    float edge=min(.36-abs(u-.529),.445-abs(y-1.506));
