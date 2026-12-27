@@ -3,12 +3,19 @@
 import assert from 'node:assert/strict'
 import { smittyBounds, gameWall } from '../src/floor.js'
 import { withBinary } from './binary.mjs'
-const surfaces = [[], [], []]
+
+const walls = { display: new Map(), stage: new Map(), entrance: new Map() }
+
+function samplePlane(planes, depth, blue) {
+  if (!planes.has(depth)) planes.set(depth, [])
+  planes.get(depth).push(blue)
+}
+
 const joints = [
   ['Smitty window corner', 0, smittyBounds.left, smittyBounds.front, 1],
   ['Smitty piano corner', 2, gameWall, smittyBounds.left, 1],
   ['Vestibule', 0, 10.8, smittyBounds.front, -1],
-].map(([name, axis, wall, end, sign]) => ({ name, axis, wall, end, sign, corner: [], adjacent: [] }))
+].map(([name, axis, wall, end, sign]) => ({ name, axis, wall, end, sign, columns: [[], [], []] }))
 
 function sample(data, lighting, cafeCount) {
   for (let i = 0; i < lighting.length / 3; i++) {
@@ -18,19 +25,20 @@ function sample(data, lighting, cafeCount) {
       z = data[p + 2]
     if (i >= cafeCount) {
       if (y < 0.26 || y > 2.47) continue
-      for (const { axis, wall, end, sign, corner, adjacent } of joints) {
+      for (const { axis, wall, end, sign, columns } of joints) {
         if (Math.abs(data[p + axis] - wall) > 0.0001 || sign * data[p + 3 + axis] < 0.999) continue
         const d = Math.abs(data[p + 2 - axis] - end)
-        if (d < 0.0001) corner.push(lighting[3 * i])
-        else if (d < 0.12) adjacent.push(lighting[3 * i])
+        if (d < 0.0001) columns[0].push(lighting[3 * i])
+        else if (d < 0.12) columns[1].push(lighting[3 * i])
+        else if (d < 0.2) columns[2].push(lighting[3 * i])
       }
       continue
     }
     if (y < 3.649) continue
     const blue = lighting[i * 3 + 2]
-    if (z < -10.7 && data[p + 5] > 0.99 && x > -5.92 && x < 5.2) surfaces[0].push(blue)
-    if (z > 10.7 && data[p + 5] < -0.99 && x > -5.92 && x < 5.2) surfaces[1].push(blue)
-    if (x > 10.7 && data[p + 3] < -0.99 && Math.abs(z) < 10.6) surfaces[2].push(blue)
+    if (z < -10.7 && data[p + 5] > 0.99 && x > -5.92 && x < 5.2) samplePlane(walls.display, z, blue)
+    if (z > 10.7 && data[p + 5] < -0.99 && x > -5.92 && x < 5.2) samplePlane(walls.stage, z, blue)
+    if (x > 10.7 && data[p + 3] < -0.99 && Math.abs(z) < 10.6) samplePlane(walls.entrance, x, blue)
   }
 }
 
@@ -55,20 +63,23 @@ withBinary(process.argv[2] || 'tools/input.bin', (readGeometry, length) => {
     }
   })
 })
-const medians = surfaces.map((samples) => samples.sort((a, b) => a - b)[samples.length >> 1])
-console.log('Median sky channel at display wall, stage wall and entrance wall', medians)
-assert(
-  medians.every((m) => m > 10 && m < 75),
-  'Inspect the ceiling joints for daylight leaks',
-)
 
-for (const { name, corner, adjacent } of joints) {
-  assert(corner.length > 12 && adjacent.length > 12, name + ' missing wall samples')
-  const mean = (values) => values.reduce((a, b) => a + b, 0) / values.length
-  console.log(
-    name,
-    'red channel at joint and next column',
-    [corner, adjacent].map((a) => Math.round(mean(a))),
+for (const [name, planes] of Object.entries(walls)) {
+  assert(planes.size >= 2, name + ' missing ceiling trim or wall')
+  for (const [depth, samples] of planes) {
+    const median = samples.sort((a, b) => a - b)[samples.length >> 1]
+    console.log(name, depth.toFixed(4), 'median sky channel', median)
+    assert(median > 10 && median < 75, name + ' ceiling light leak')
+  }
+}
+
+for (const { name, columns } of joints) {
+  assert(
+    columns.every((values) => values.length > 12),
+    name + ' missing wall samples',
   )
-  assert(mean(corner) <= mean(adjacent) + 6, name + ' light leak')
+  const means = columns.map((values) => values.reduce((a, b) => a + b, 0) / values.length)
+  console.log(name, 'red channel at joint and next two columns', means.map(Math.round))
+  const [joint, next, farther] = means
+  assert(joint <= next + 6 && Math.max(joint, next) <= farther + 6, name + ' light leak')
 }
