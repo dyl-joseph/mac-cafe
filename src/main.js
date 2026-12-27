@@ -11,10 +11,9 @@ import { lens } from './lens.js'
 import { reflections } from './motion.js'
 import { walk } from './walk.js'
 import { display } from './display.js'
-import { quality } from './quality.js'
+import { quality, touch } from './quality.js'
 import { nearbyCovers } from './bookTable.js'
 import { places } from './places.js'
-import { protectSwipes } from './turn.js'
 import { roomStream } from './stream.js'
 import { readView } from './views.js'
 import { openZones, zoneAt } from './floor.js'
@@ -121,7 +120,7 @@ async function init() {
     if (opening) controls.restore(opening)
     controls.update(0)
     const { x, z } = camera.position
-    if (stream) await stream.load(test ? stream.missing : [zoneAt(x, z) ?? 'cafe'])
+    if (stream) await stream.load(test || touch ? stream.missing : [zoneAt(x, z) ?? 'cafe'])
     else await Promise.all([irradiance, reflect?.(model.plan ? 'hall' : 'park')])
     await Promise.all([view.shaders, leafShadows])
     return { model, sunlight, targets, stream, controls, ...view }
@@ -174,7 +173,7 @@ async function init() {
   const output = !test && !software ? display(gl, still) : null
   let settings, cleanup
   let firstFrame = true
-  const { fit, canLighten, lighten, touch } = quality(software, full, test, resize)
+  const { fit, canLighten, lighten } = quality(software, full, test, resize)
   const frameTolerance = touch ? 3.5 : 1
   let viewWidth, viewHeight, density, resolution, resizing
 
@@ -228,14 +227,21 @@ async function init() {
     if (density !== devicePixelRatio) sizeView()
     covers?.(camera.position)
     mirrors.prepare(renderer, camera, settings.singlePass, firstFrame)
-    // Submit off-camera batches once so the first turn never has to compile
-    // their materials or upload their textures.
-    if (firstFrame) for (const mesh of model.room.children) mesh.frustumCulled = false
+    if (!firstFrame) return post.render(scene, t)
+    const warmAll = touch && !!stream
+    if (warmAll && !settings.singlePass) mirrors.initTargets()
+    // The trees, ground shadows and dust live outside the room group.
+    // Submit them on touch screens even when the opening view faces away.
+    const root = warmAll ? scene : model.room
+    const culled = []
+    root.traverseVisible((object) => {
+      if (!object.geometry || !object.frustumCulled) return
+      culled.push(object)
+      object.frustumCulled = false
+    })
     post.render(scene, t)
-    if (firstFrame) {
-      for (const mesh of model.room.children) mesh.frustumCulled = true
-      firstFrame = false
-    }
+    for (const object of culled) object.frustumCulled = true
+    firstFrame = false
   }
   function present(photo) {
     post.present(!photo && output?.extended)
@@ -465,8 +471,7 @@ async function init() {
   }
   canvas.inert = false
   waiting()
-  const stopProtectingSwipes = touch && stream?.missing.length ? protectSwipes(canvas) : undefined
-  return loadOtherRooms().finally(stopProtectingSwipes)
+  return loadOtherRooms()
 }
 function fail(error) {
   console.error(error)

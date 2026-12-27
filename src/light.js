@@ -1,7 +1,6 @@
 import * as T from 'three'
 import { finishes, applySurface, bounceGain } from './finishes.js'
 import { probes } from './probes.js'
-import { background } from './turn.js'
 import { roomParts } from './roomParts.js'
 import { loadIrradiance } from './room.js'
 import { sunDirection } from './sun.js'
@@ -58,12 +57,9 @@ function reflectionMaps(plan) {
 
 function streamReflections({ plan, probeUrl }, maps, renderer) {
   function upload(map, pixels) {
-    return background(() => {
-      if (map.image.data) return
-      map.image.data = pixels
-      map.needsUpdate = true
-      renderer.initTexture(map)
-    })
+    map.image.data = pixels
+    map.needsUpdate = true
+    renderer.initTexture(map)
   }
 
   const manifest = import.meta.env.PROBE_PARTS
@@ -74,7 +70,8 @@ function streamReflections({ plan, probeUrl }, maps, renderer) {
       const { offset } = manifest.parts.find((part) => part.name === name)
       const count = map.image.width * map.image.height
       const bytes = await read(offset, offset + count * Uint32Array.BYTES_PER_ELEMENT)
-      return upload(map, new Uint32Array(bytes.buffer, bytes.byteOffset, count))
+      if (map.image.data) return
+      upload(map, new Uint32Array(bytes.buffer, bytes.byteOffset, count))
     }
   }
 
@@ -101,7 +98,7 @@ function streamReflections({ plan, probeUrl }, maps, renderer) {
       at += part.length
       rest = rest.subarray(part.length)
     }
-    return upload(map, pixels)
+    upload(map, pixels)
   }
   const names = Object.keys(maps)
   const filled = []

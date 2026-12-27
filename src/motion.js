@@ -302,6 +302,10 @@ export function reflections(scene, { room, walls, plan, loaded, mirror: surface 
 
   return {
     prepare,
+    initTargets() {
+      renderer.initRenderTarget(glass.getRenderTarget())
+      for (const { target } of surfaces) renderer.initRenderTarget(target)
+    },
     rooms(camera) {
       camera.updateMatrixWorld()
       look(camera)

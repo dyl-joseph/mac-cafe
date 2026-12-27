@@ -4,8 +4,9 @@ const presets = {
   fine: { name: 'High detail', pixels: 3840 * 2160, rate: 60 },
 }
 
+export const touch = matchMedia('(pointer: coarse)').matches
+
 export function quality(software, full, test, onChange) {
-  const touch = matchMedia('(pointer: coarse)').matches
   const compact = navigator.deviceMemory <= 4
   const select = document.getElementById('quality')
   const key = 'mac-cafe-quality'
@@ -66,5 +67,5 @@ export function quality(software, full, test, onChange) {
     select.selectedIndex--
     onChange()
   }
-  return { fit, canLighten, lighten, touch }
+  return { fit, canLighten, lighten }
 }

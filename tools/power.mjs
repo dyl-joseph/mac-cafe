@@ -345,47 +345,35 @@ try {
   const cdp = await phone.context().newCDPSession(phone)
   const finger = (type, x) =>
     cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x ? [{ x, y: 190 }] : [] })
-  const stone = '**/outside/facade-stone.webp'
-  const swipe = Promise.withResolvers()
   if (process.env.OFFLINE) await phone.context().setOffline(true)
-  else {
-    await phone.clock.install()
-    await phone.route(stone, async (route) => {
-      await swipe.promise
-      await route.continue()
-    })
-  }
   await phone.addInitScript(trackWork)
   await openScene(phone, link.href)
   if (!process.env.OFFLINE) {
-    await phone.clock.pauseAt(new Date(Date.now() + 1000))
-    await finger('touchStart', 160)
-    await finger('touchMove', 200)
-    await phone.clock.runFor(64)
+    const opening = await phone.evaluate(() => window.staging.opening)
+    assert.deepEqual(opening.sort(), counts(meshes), 'every room must be ready at entry on phones')
     const before = await work()
-    const download = phone.waitForResponse(stone)
-    swipe.resolve()
-    const response = await download
-    assert(response.ok())
-    await response.finished()
-    for (let x = 240; x <= 840; x += 40) {
+    await finger('touchStart', 160)
+    for (let x = 200; x <= 840; x += 40) {
+      const { frames } = await work()
       await finger('touchMove', x)
-      await phone.clock.runFor(32)
+      await phone.waitForFunction(
+        (n) => window.work.frames > n && document.body.classList.contains('moving'),
+        frames,
+      )
     }
-    const during = await work()
     await finger('touchEnd')
-    await phone.clock.resume()
-    assert(during.frames - before.frames > 1, 'the first swipe should keep drawing as rooms arrive')
-    assert.equal(during.uploads, before.uploads, 'uploaded textures during the first swipe')
-    assert.equal(during.batches, before.batches, 'uploaded geometry during the first swipe')
-    assert.equal(during.programs, before.programs, 'linked shaders during the first swipe')
+    await phone.waitForFunction(() => !document.body.classList.contains('moving'))
+    const after = await work()
+    assert(after.smallestScene > 0, 'omitted the room during the first swipe')
+    assert.equal(after.uploads, before.uploads, 'uploaded textures during the first swipe')
+    assert.equal(after.batches, meshes.length, 'uploaded geometry after entry')
+    assert.equal(after.programs, before.programs, 'linked shaders during the first swipe')
   }
   await phone.waitForFunction(() => window.loaded, null, { timeout: 90000 })
   const mode = phone.getByLabel('Rendering quality')
   assert.notEqual(await mode.inputValue(), 'fine', 'touch screens should start with a lighter preset')
   await mode.selectOption('balanced')
   const start = await work()
-  if (!process.env.OFFLINE) assert.equal(start.batches, meshes.length, 'rooms did not finish after the swipe')
   const scale = Math.sqrt((software ? 680000 : 1280000) / (932 * 430))
   assert.equal(start.scenePixels, Math.round(932 * scale) * Math.round(430 * scale))
   await finger('touchStart', 160)

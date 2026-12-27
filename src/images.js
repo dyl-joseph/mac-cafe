@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { background, turn, sceneVisible } from './turn.js'
+import { turn, sceneVisible } from './turn.js'
 
 const band = 1 << 19
 
@@ -58,13 +58,11 @@ export function sceneImage(open) {
     // ImageBitmap ignores the texture's own flipY, so orient the pixels here.
     const [{ flipY }] = views
     if (views.some((view) => view.flipY !== flipY)) throw Error('Mixed orientations of one image')
-    const pixels = await background(() =>
-      createImageBitmap(file, {
-        imageOrientation: flipY ? 'flipY' : 'none',
-        premultiplyAlpha: 'none',
-        colorSpaceConversion: 'none',
-      }),
-    )
+    const pixels = await createImageBitmap(file, {
+      imageOrientation: flipY ? 'flipY' : 'none',
+      premultiplyAlpha: 'none',
+      colorSpaceConversion: 'none',
+    })
     try {
       await turn()
       if (!current()) return

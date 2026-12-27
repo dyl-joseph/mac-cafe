@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { background, turn } from './turn.js'
+import { turn } from './turn.js'
 
 // Loads the building one room at a time. A room joins the loaded set, and so
 // becomes visible, once its images, reflections, shaders and geometry are all in place.
@@ -40,7 +40,7 @@ export function roomStream({ room, zones, shared, read, unpackBatch, loaded }, r
     await Promise.all([
       geometry,
       ...Array.from(names[zone], reflect),
-      background(() => compile(room.children.filter((mesh) => mesh.userData.zone === zone))),
+      compile(room.children.filter((mesh) => mesh.userData.zone === zone)),
       ...[...shared, ...images].map((image) => image.load(renderer)),
     ])
     for (const batch of batches) {
