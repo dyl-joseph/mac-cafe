@@ -165,6 +165,7 @@ export function light(renderer, scene, model, bake) {
         m,
         new T.MeshBasicMaterial({
           map: m.map,
+          alphaMap: m.alphaMap,
           side: T.DoubleSide,
           alphaTest: m.alphaTest,
         }),
