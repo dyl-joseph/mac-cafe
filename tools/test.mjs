@@ -231,7 +231,44 @@ try {
     /Still unavailable/,
   )
   assert.equal(download.mock.callCount(), 6, 'one retry per failed part')
+
+  mock.timers.enable({ apis: ['setTimeout'] })
+  const stalled = []
+  const rescue = Promise.withResolvers()
+  requests.length = 0
+  download.mock.mockImplementation(async (url, { credentials, integrity, signal }) => {
+    assert.equal(integrity, url === '/first' ? 'first digest' : 'last digest')
+    requests.push(url)
+    if (credentials === 'omit') {
+      await rescue.promise
+      return new Response(gzipSync(url === '/first' ? 'ab' : 'cd'))
+    }
+    stalled.push(signal)
+    return new Response(
+      new ReadableStream({
+        start(stream) {
+          stream.enqueue(Uint8Array.of(31, 139))
+          signal?.addEventListener('abort', () => stream.error(signal.reason))
+        },
+      }),
+    )
+  })
+  const room = roomParts(manifest)(0, 4)
+  await new Promise(setImmediate)
+  mock.timers.tick(2000)
+  await new Promise(setImmediate)
+  assert.equal(requests.length, 3, 'try only one stalled file until the new connection works')
+  rescue.resolve()
+  assert.equal(Buffer.from(await room).toString(), 'abcd')
+  assert(
+    stalled.every((signal) => signal.aborted),
+    'cancel both unfinished downloads',
+  )
+  assert.equal(Buffer.from(await roomParts(manifest)(2, 4)).toString(), 'cd')
+  assert.equal(stalled.length, 2, 'later reads use the working connection')
+  assert.equal(requests.length, 5)
 } finally {
+  mock.timers.reset()
   download.mock.restore()
 }
 

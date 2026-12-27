@@ -5,6 +5,10 @@ const browser = await launchBrowser(['--enable-unsafe-swiftshader'], { graphics:
 try {
   const first = await browser.newPage({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true })
   await first.clock.install()
+  let packed = false
+  first.on('request', (request) => {
+    if (request.url().endsWith('.dat')) packed = true
+  })
   const scripts = Promise.withResolvers()
   const fonts = Promise.withResolvers()
   await first.route('**/*.js', async (route) => {
@@ -37,20 +41,50 @@ try {
   await first.close()
   console.log('Selected Smitty before JavaScript, entered before fonts, and recovered without reloading')
 
+  if (process.argv.includes('vercel')) assert(packed, 'Expected the deployed room files')
+  if (packed) {
+    const stalled = await browser.newPage()
+    const held = Promise.withResolvers()
+    const seen = new Set()
+    await stalled.route(/\.(js|dat|webp)$/, async (route) => {
+      const url = route.request().url()
+      if (!seen.has(url)) {
+        seen.add(url)
+        await held.promise
+      }
+      await route.continue()
+    })
+    try {
+      await stalled.goto(process.env.URL, { waitUntil: 'commit' })
+      await stalled.getByRole('button', { name: 'Open Mac Café' }).click()
+      await stalled.waitForFunction(() => window.ready && !document.body.classList.contains('loading'), null, {
+        timeout: 12000,
+      })
+      assert.equal(await stalled.locator('#location h1').innerText(), 'Mac Café')
+      await stalled.keyboard.down('ArrowRight')
+      await stalled.locator('body.moving > canvas').waitFor({ timeout: 3000 })
+      await stalled.keyboard.up('ArrowRight')
+      assert.equal(await stalled.locator('body > canvas').count(), 1)
+    } finally {
+      held.resolve()
+      await stalled.close()
+    }
+    console.log('Entered and turned in the café while the original downloads were still stalled')
+  }
+
   for (const path of ['/?quality=fine', '/yearbooks#book=2025.1']) {
     const url = new URL(path, process.env.URL)
     const visitor = await browser.newPage()
+    const resources = new Set()
     await visitor.route('**/*', (route) => {
       const request = route.request()
+      if (/\/assets\/.*\.(js|css)$/.test(request.url())) resources.add(request.url())
       return request.isNavigationRequest() ? route.continue() : route.abort()
     })
     await visitor.goto(url.href)
-    const resources = await visitor.evaluate(() => [
-      document.querySelector('script[type=module][src]').src,
-      document.querySelector('link[rel=modulepreload]').href,
-      ...Array.from(document.querySelectorAll('link[rel=stylesheet]'), (link) => link.href),
-    ])
-    assert(resources.length >= 3)
+    await visitor.getByRole('button', { name: 'Reload page' }).waitFor()
+    assert([...resources].some((url) => url.endsWith('.js')))
+    assert([...resources].some((url) => url.includes('yearbookReader-')))
     await visitor.close()
     for (const resource of resources) {
       const page = await browser.newPage({
@@ -83,6 +117,7 @@ try {
       })
       const retry = page.getByRole('button', { name: 'Reload page' })
       await page.goto(url.href)
+      await retry.waitFor()
       assert(drops > 0, resource)
       assert.equal(navigations, 1)
       assert.equal(await page.locator('canvas, dialog[open]').count(), 0, resource)
@@ -94,6 +129,7 @@ try {
       await Promise.all([page.waitForEvent('load'), url.hash ? page.keyboard.press('Enter') : retry.tap()])
       assert.equal(navigations, 2)
       assert.equal(page.url(), url.href)
+      await retry.waitFor({ state: 'hidden' })
       assert.equal(await retry.count(), 0)
       if (url.hash) await page.locator('.sheet[data-state="ready"] img').first().waitFor()
       else {
