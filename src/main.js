@@ -149,7 +149,7 @@ async function init() {
   const output = !test && !software ? display(gl, still) : null
   let settings, cleanup
   let firstFrame = true
-  const { fit, lighten } = quality(software, full, test, resize)
+  const { fit, canLighten, lighten } = quality(software, full, test, resize)
   let viewWidth, viewHeight, density, resolution, resizing
 
   function scheduleResize() {
@@ -352,14 +352,30 @@ async function init() {
     gl.deleteSync(done)
     return performance.now() - start
   }
-  // A frame can run late for other reasons, so only four in a row count.
-  // Browsers slow the timers of a hidden page, which would make any computer look slow.
-  async function keepsUp() {
-    for (let i = 0; i < 4; i++)
-      if (document.hidden || gl.isContextLost() || (await frameTime()) < settings.interval) return true
-    return false
+  async function calibrate() {
+    let slow = 0
+    for (;;) {
+      if (document.hidden || rebuilding || gl.isContextLost()) {
+        await waitForGraphics()
+        await new Promise(requestAnimationFrame)
+        slow = 0
+        continue
+      }
+      // Finish a normal frame after warming off-camera meshes, even for a fixed preset.
+      const current = settings
+      const elapsed = await frameTime()
+      if (current !== settings || document.hidden || rebuilding || gl.isContextLost()) {
+        slow = 0
+        continue
+      }
+      if (!canLighten() || elapsed < settings.interval) return
+      if (++slow === 4) {
+        lighten()
+        slow = 0
+      }
+    }
   }
-  if (!test) while (!(await keepsUp()) && lighten());
+  if (!test) await calibrate()
   await waitForGraphics()
   document.body.classList.remove('loading')
   window.ready = true

@@ -120,6 +120,7 @@ async function checkBuild(shelf = false) {
     env.URL = server.resolvedUrls.local[0]
     console.log('Private build', env.URL)
     if (shelf) return await explore(true)
+    if (task === 'all') await node('startup-quality')
     await node('ui', task === 'ui' || task === 'all' ? 'play' : 'doctor')
     if (task === 'all') {
       for (const name of ['jump', 'check', 'visits', 'display', 'power', 'entry', 'scene-retry', 'hall', 'closed']) await node(name)

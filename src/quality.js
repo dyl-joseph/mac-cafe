@@ -53,12 +53,12 @@ export function quality(software, full, test, onChange) {
     return settings
   }
 
-  // Moves to the next lighter mode unless the visitor picked one.
+  function canLighten() {
+    return !chosen && select.selectedIndex > 0
+  }
   function lighten() {
-    if (chosen || !select.selectedIndex) return false
     select.selectedIndex--
     onChange()
-    return true
   }
-  return { fit, lighten }
+  return { fit, canLighten, lighten }
 }
