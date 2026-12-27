@@ -76,7 +76,7 @@ Enable [Web Analytics](https://vercel.com/docs/analytics/quickstart) in the proj
 | Sliders at the top right | Choose Power saver, Balanced or High detail |
 | H | Hide or show the camera overlay |
 | F | Toggle fullscreen if supported |
-| Touch | Steer with the left thumbstick, drag to look and tap the up arrow on the right to jump |
+| Touch | Steer with the left thumbstick, drag to look and tap the up arrow on the right to jump. The view stops turning when your finger stops. |
 
 The system’s reduced-motion setting turns off walking sway, leaf motion, the opening fade, shutter flash and page turns. Press Space near an object and steer over its top. The jump adjusts for nearby height and the camera ducks under low ceilings. You can land on seats, desk tops, props, the piano and the ice machine. Step off to drop back down. Reset cancels a jump. Walls and posts stay solid. The courtyard door opens as you approach. The equipment is decorative.
 
@@ -121,7 +121,7 @@ Start with [page 48 of the 1993 yearbook](https://digital.library.unt.edu/ark:/6
 
 ## Display quality
 
-**High detail** is the first-run setting on computers that can draw it smoothly. Before the scene opens, it times its own first frames and picks a lighter mode if they run late. A saved or linked choice always wins. Each mode keeps the same shapes and drawing resolution throughout a turn, jump and stop. The browser saves menu selections when local storage is available. On a laptop, [open directly in Power saver](https://mac-cafe.vercel.app/?quality=saver) to limit work from the first frame. The link leaves your saved choice intact.
+The walkthrough starts in **Balanced** on touch-first devices and **High detail** on other devices. Before the scene opens, it times the first frames and picks a lighter mode if they run late. A saved or linked choice always wins. Each mode keeps the same shapes and drawing resolution throughout a turn, jump and stop. The browser saves menu selections when local storage is available. On a laptop, [open directly in Power saver](https://mac-cafe.vercel.app/?quality=saver) to limit work from the first frame. The link leaves your saved choice intact.
 
 | Mode | Pixel budget | Frame limit | Use it for |
 | --- | ---: | ---: | --- |
@@ -129,7 +129,9 @@ Start with [page 48 of the 1993 yearbook](https://digital.library.unt.edu/ark:/6
 | Balanced | 3840 × 2160 | 60 fps | Desktop viewing at the display’s physical resolution up to 4K, with two samples per pixel where available. |
 | High detail | 3840 × 2160 | 60 fps | Four samples where available. Supersamples lower-density displays when the budget allows. |
 
-These are limits. The window size, display density, graphics driver and available GPU time determine the result. The menu shows the actual width and height. On touch-first devices and devices reporting 4 GB of memory or less, Power saver allows 1.28 MP and Balanced allows 3.2 MP. High detail retains the 4K option. In the packed walkthrough, detected software rendering limits every mode to 0.68 MP and 24 fps.
+These are limits. The window size, display density, graphics driver and available GPU time determine the result. The menu shows the actual width and height. On touch-first devices, Balanced draws the room once per frame at up to 1.28 MP. Power saver lowers the limit to 0.68 MP. Both cap the rendering scale at 2× and skip multisampling, light shafts and live reflections. Choose High detail to restore those effects and the 4K limit.
+
+On other devices reporting 4 GB of memory or less, Power saver allows 1.28 MP and Balanced allows 3.2 MP. In the packed walkthrough, detected software rendering limits every mode to 0.68 MP and 24 fps.
 
 All modes stop drawing when the camera rests or the tab is hidden. The renderer releases temporary image buffers after 1.25 seconds at rest. For the original café’s rendering costs, see [browser measurements](docs/Performance.md).
 

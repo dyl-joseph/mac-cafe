@@ -5,11 +5,12 @@ const presets = {
 }
 
 export function quality(software, full, test, onChange) {
-  const compact = matchMedia('(pointer: coarse)').matches || navigator.deviceMemory <= 4
+  const touch = matchMedia('(pointer: coarse)').matches
+  const compact = navigator.deviceMemory <= 4
   const select = document.getElementById('quality')
   const key = 'mac-cafe-quality'
   for (const [id, preset] of Object.entries(presets)) select.add(new Option(preset.name, id))
-  select.value = 'fine'
+  select.value = touch && !test && !full ? 'balanced' : 'fine'
   let chosen = test || full || software
   if (!test && !full) {
     try {
@@ -39,15 +40,20 @@ export function quality(software, full, test, onChange) {
       const { name, pixels, rate } = presets[option.value]
       const saver = option.value === 'saver'
       const fine = option.value === 'fine'
-      const max = software ? 680000 : compact && !fine ? (saver ? 1280000 : 3200000) : pixels
+      const mobile = touch && !fine
+      let max = pixels
+      if (software) max = 680000
+      else if (mobile) max = saver ? 680000 : 1280000
+      else if (compact && !fine) max = saver ? 1280000 : 3200000
       const density = Math.max(fine && !full ? 1.5 : 1, devicePixelRatio)
-      const scale = Math.min(density, Math.sqrt(max / (width * height)))
+      const scale = Math.min(density, mobile ? 2 : Infinity, Math.sqrt(max / (width * height)))
       const w = Math.max(1, Math.round(width * scale))
       const h = Math.max(1, Math.round(height * scale))
       option.text = name + '  ·  ' + w + ' × ' + h
       if (option.selected) {
         select.parentElement.title = option.text
-        settings = { width: w, height: h, saver, fine, interval: 1000 / (software ? 24 : rate) }
+        const singlePass = saver || mobile
+        settings = { width: w, height: h, singlePass, fine, interval: 1000 / (software ? 24 : rate) }
       }
     }
     return settings
