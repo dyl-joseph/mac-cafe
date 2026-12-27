@@ -16,7 +16,7 @@ try {
     const { interior } = await import('/interior.js')
     const { loadRoom } = await import('/room.js')
     const { movingDoors } = await import('/motion.js')
-    const { Box3, BufferGeometry, Mesh, Raycaster, Sphere, Vector2, Vector3 } = await import('/@id/three')
+    const { Box3, BufferGeometry, Mesh, Raycaster, Sphere, Vector3 } = await import('/@id/three')
     const { walls, count, tri, room, lamps, support, patches } = interior()
     const packed = await loadRoom()
     for (const { batches } of Object.values(packed.zones)) await Promise.all(batches.map(packed.unpackBatch))
@@ -131,7 +131,7 @@ try {
     ]
     const overhead = new Raycaster(new Vector3(10.88, 2.8, 10.91), new Vector3(0, 1, 0), 0, 0.5)
     function testDoors(model) {
-      const approach = movingDoors(model, new Vector2())
+      const approach = movingDoors(model)
       const hall = model.children.filter((m) => m.userData.zone === 'lobby')
       const stairDoor = new Raycaster(new Vector3(10.3, 1.3, 17.36), new Vector3(1, 0, 0), 0, 0.55)
       if (!stairDoor.intersectObjects(hall, false).length) throw Error('Main stair door is open')
@@ -140,10 +140,12 @@ try {
         const [wall] = sightline.intersectObjects(model.children, false)
         if (!wall || Math.abs(wall.point.x - 7.5) > 0.02) throw Error('Smitty foyer wall at ' + z)
       }
-      for (const [name, x, z, dx, dz] of [
+      for (const [name, x, z, dx, dz, automatic] of [
         ['garden', 2.922, 14.72, -1, 0],
-        ['west entrance', 8.67, 32.126, 0, 1],
-        ['east entrance', 9.63, 32.126, 0, 1],
+        ['west street door', 8.67, 34.632, 0, 1],
+        ['east street door', 9.63, 34.632, 0, 1],
+        ['west entrance', 8.67, 32.126, 0, 1, true],
+        ['east entrance', 9.63, 32.126, 0, 1, true],
       ]) {
         const across = new Raycaster(
           new Vector3(x - 0.46 * dx, 1.02, z - 0.46 * dz),
@@ -154,8 +156,9 @@ try {
         for (const offset of [-4, -0.24, 0.34, -4]) {
           approach({ x: x + offset * dx, z: z + offset * dz })
           model.updateMatrixWorld()
-          const blocked = across.intersectObjects(hall, false).length > 0
-          if (blocked !== (offset === -4)) throw Error(name + ' door failed at ' + offset + ' m')
+          const blocked = across.intersectObjects(model.children, false).length > 0
+          if (blocked !== (!automatic || offset === -4))
+            throw Error(name + ' door failed at ' + offset + ' m')
         }
       }
     }

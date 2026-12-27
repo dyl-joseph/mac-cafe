@@ -273,8 +273,13 @@ try {
   await visit('drinks', 'Smitty', -2.34, 32.146, 1.57, -0.521)
   await visit('piano', 'Smitty', 1.964, 29.44, 1.5435, -0.098)
   await sit('sofa', 'Smitty', 's41', 2.51, -0.03)
+  await openView(desktop, 'Smitty', viewLink({ seat: { id: 'park00' } }, 0, 0))
+  assert.equal(await desktop.locator('#notice').textContent(), 'This spot is unavailable.')
   if (shots) writeFileSync(shots + '/views.json', JSON.stringify(links, null, 2))
   for (const [x, z] of [
+    [8.66, 42],
+    [-10, 15.9],
+    [-10, -32],
     [11.51, 17.36],
     [15.39, 15.93],
     [13.45, 28],

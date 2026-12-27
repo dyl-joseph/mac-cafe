@@ -88,7 +88,7 @@ function gardenDoor(p, block) {
     12,
   )
   hingedLeaf(leaf, 'garden')
-  block(gardenHinge.x - 0.51, gardenHinge.z + 0.023, 1.125, 0.155, true)
+  block(gardenHinge.x, mailBay.door, 0.155, 2 * mailBay.radius, true)
   const matting = mat(0x333431, 0.94, 0, {
     map: tex('weave.jpg', 4.2, 2.81),
     bumpMap: tex('carpet.jpg', 0.8, 0.52, false),

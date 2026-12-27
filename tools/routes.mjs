@@ -55,10 +55,7 @@ const games = [...foyer, [5.9, 30.75], [4.42, 30.75], [4.42, 28.4]]
 const garden = [
   [9.15, 15.04],
   [6, 14.72],
-  [2.31, 14.72],
-  [-2.5, 15.9],
-  [-8.9, 15.9],
-  [-10, 15.9],
+  [3.45, 14.72],
 ]
 const fieldPath = [
   [-10, 15.9],
@@ -66,7 +63,7 @@ const fieldPath = [
   [-10, -32],
   [6, -32],
 ]
-const front = [...foyer, [9.15, 31.6], [8.66, 33.5], [8.66, 39.5], [8.66, 43]]
+const front = [...foyer, [9.15, 31.6], [8.66, 33.5], [8.66, 34.16]]
 for (const [name, points] of [
   [
     'Starting view to café doors',
@@ -141,7 +138,7 @@ for (const [name, points] of [
   ['Pool table aisle', [...foyer, [5.9, 30.75], [2.44, 30.75], [2.44, 29.57], [0.06, 29.57]]],
   ['Piano', [...games, [-1.54, 28.4], [-2.1, 29.35]]],
   ['Vending machines', [...games, [0, 28.4], [0, 33.46], [-2.37, 33.46], [-2.37, 30.17]]],
-  ['Portico', front],
+  ['Vestibule', front],
   [
     'Front sidewalk',
     [
@@ -223,6 +220,9 @@ for (const [name, points] of [
 
 for (const [name, x, z, dx, dz] of [
   ['West end of front wall', -26.5, 35, 0, -0.025],
+  ['West street door from vestibule', 8.66, 34, 0, 0.025],
+  ['East street door from vestibule', 9.61, 34, 0, 0.025],
+  ['Garden door from mail alcove', 3.59, 14.72, -0.025, 0],
   ['Closed front door', 9.61, 35.2, 0, -0.025],
   ['Rear wall', -12, 17.4, 0, 0.025],
   ['Closed main stair door', 10.21, 17.36, 0.025, 0],

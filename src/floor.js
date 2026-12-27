@@ -116,7 +116,7 @@ export function zoneAt(x, z) {
 }
 
 // Listing only the café puts the closure sign back in the doorway.
-export const openZones = ['cafe', 'lobby', 'smitty', 'front', 'park']
+export const openZones = ['cafe', 'lobby', 'smitty']
 
 export function isOpen(x, z) {
   return openZones.includes(zoneAt(x, z))
