@@ -95,6 +95,18 @@ export const desks = layouts.map(([x, z, yaw, locations], id) => {
   return { x, z, yaw, tall, chairs }
 })
 
+export const sectionalRows = [
+  ['s1', 3.216, 32.598, PI / 2, 3],
+  ['s2', 4.804, 33.942, PI, 3],
+  ['s3', 6.804, 32.956, -PI / 2, 2],
+  ['s4', 4.82, 26.902, 0, 4],
+]
+export const ottomans = [
+  ['o1', 4.514, 32.45],
+  ['o2', 5.277, 32.62],
+  ['o3', 4.963, 31.862],
+]
+
 export function hallSeats(seat) {
   const half = PI / 2
   function row(key, x, z, yaw, count, width, style) {
@@ -104,15 +116,8 @@ export function hallSeats(seat) {
     }
   }
   const couch = { height: 0.47, depth: 0.789, back: 0.175 }
-  row('s1', 3.216, 32.598, half, 3, 0.737, couch)
-  row('s2', 4.804, 33.942, PI, 3, 0.737, couch)
-  row('s3', 6.804, 32.956, -half, 2, 0.737, couch)
-  row('s4', 4.82, 26.902, 0, 4, 0.737, couch)
-  for (const [id, x, z] of [
-    ['o1', 4.514, 32.45],
-    ['o2', 5.277, 32.62],
-    ['o3', 4.963, 31.862],
-  ])
+  for (const [key, x, z, yaw, count] of sectionalRows) row(key, x, z, yaw, count, 0.737, couch)
+  for (const [id, x, z] of ottomans)
     seat(id, x, z, Math.atan2(x - 6.855, z - 33.993), {
       height: 0.43,
       width: 0.56,

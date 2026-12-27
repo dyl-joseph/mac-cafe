@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { box, canvas, cylinder, group, mat, plane, tex, wood } from './kit.js'
+import { box, canvas, cylinder, group, mat, plane, randomStream, tex, wood } from './kit.js'
 import {
   alarm,
   black,
@@ -194,8 +194,7 @@ function sash(p, drop) {
 
 function townscape(p) {
   const picture = canvas(576, 832, (c, w, h) => {
-    let seed = 1326
-    const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+    const rand = randomStream(1326)
     const polygon = (color, ...points) => {
       c.fillStyle = color
       c.beginPath()
@@ -261,8 +260,7 @@ function townscape(p) {
 
 function northWall(p) {
   const map = canvas(896, 636, (c, w, h) => {
-    let seed = 388
-    const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+    const rand = randomStream(388)
     const sky = c.createLinearGradient(0, 0, 0, h)
     sky.addColorStop(0, '#6690b2')
     sky.addColorStop(0.43, '#f3efe4')

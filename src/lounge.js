@@ -3,7 +3,7 @@ import { font } from './font.js'
 import { footprint } from './contact.js'
 import * as T from 'three'
 import { floorHeight } from './floor.js'
-import { wood } from './kit.js'
+import { canvas, geometry, randomStream, revolve, wood } from './kit.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 const { PI, sin, cos, abs, min, max } = Math
@@ -22,25 +22,8 @@ function mesh(parent, geometry, material, ...at) {
 function box(parent, material, w, h, d, ...at) {
   return mesh(parent, new T.BoxGeometry(w, h, d), material, ...at)
 }
-function geometry(xyz, uv, indices) {
-  const g = new T.BufferGeometry()
-  g.setAttribute('position', new T.Float32BufferAttribute(xyz, 3))
-  g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
-  g.setIndex(indices)
-  g.computeVertexNormals()
-  return g
-}
-function randomStream(seed) {
-  return () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
-}
 function art(w, h, paint) {
-  const canvas = document.createElement('canvas')
-  canvas.width = w
-  canvas.height = h
-  paint(canvas.getContext('2d'))
-  const tex = new T.CanvasTexture(canvas)
-  tex.anisotropy = 4
-  tex.colorSpace = T.SRGBColorSpace
+  const tex = canvas(w, h, paint)
   tex.wrapS = tex.wrapT = T.RepeatWrapping
   return tex
 }
@@ -374,7 +357,6 @@ export function lounge(scene, block) {
   const cushion = weave('seat')
   const oak = wood(0xf7bd72)
   oak.userData.finish = 'lacquer'
-  oak.roughness = 0.41
   const foot = standard(0x262429, 0.62)
   const nickel = standard(0x8d8984, 0.36, 0.57)
   const rand = randomStream(724)
@@ -438,17 +420,7 @@ export function lounge(scene, block) {
   footprint(flask, 0, 0, 0, 0.074)
   const enamel = standard(0x295154, 0.39, 0.22)
   function turned(material, profile) {
-    mesh(
-      flask,
-      new T.LatheGeometry(
-        profile.map(([x, y]) => new T.Vector2(x, y)),
-        28,
-      ),
-      material,
-      0,
-      0,
-      0,
-    )
+    mesh(flask, revolve(profile, 28), material, 0, 0, 0)
   }
   turned(enamel, [
     [0, 0],

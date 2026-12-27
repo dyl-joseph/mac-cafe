@@ -332,7 +332,6 @@ function shell(p, block) {
     paintWall(a, Math.hypot(x2 - x1, z2 - z1), cuts, bottom, top, elevation, slope)
     plane(a, plinth, 0, H / 2, -0.074, Math.hypot(x2 - x1, z2 - z1) - 0.006, H + 0.26, 0, 0, 4)
     block(x, z, Math.abs(x2 - x1) || 0.035, Math.abs(z2 - z1) || 0.035, true)
-    return a
   }
   for (const x of [7.605, 10.695]) plane(p, ochre, x, H / 2, 11.035, 0.21, H)
   plane(p, ochre, 9.15, (2.58 + H) / 2, 11.097, 2.9, H - 2.58)

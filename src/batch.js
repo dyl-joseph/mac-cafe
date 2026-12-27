@@ -21,7 +21,6 @@ export function batchRoom(model) {
     const source = o.geometry
     const n = source.attributes.position.count
     if (!source.attributes.normal) source.computeVertexNormals()
-    if (!source.attributes.uv) source.setAttribute('uv', new T.BufferAttribute(new Float32Array(n * 2), 2))
     if (!batches.has(m)) batches.set(m, { vertices: 0, indices: 0, layout: source.attributes })
     const batch = batches.get(m)
     batch.vertices += n

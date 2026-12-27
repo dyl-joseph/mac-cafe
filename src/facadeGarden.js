@@ -1,5 +1,17 @@
 import * as T from 'three'
-import { box, canvas, cylinder, group, mat, mesh, plane, tex } from './kit.js'
+import {
+  box,
+  canvas,
+  cylinder,
+  geometry,
+  group,
+  mat,
+  mesh,
+  parkMiller,
+  plane,
+  revolve,
+  tex,
+} from './kit.js'
 import { steel, stud, tawny, tube } from './fixtures.js'
 import { footprint } from './contact.js'
 import { font } from './font.js'
@@ -52,12 +64,7 @@ function slat() {
         indices.push(n - 4 + j, n - 4 + k, n + j, n + j, n - 4 + k, n + k)
       }
   }
-  const g = new T.BufferGeometry()
-  g.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
-  g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
-  g.setIndex(indices)
-  g.computeVertexNormals()
-  return g
+  return geometry(vertices, uv, indices)
 }
 
 const strip = slat()
@@ -155,17 +162,7 @@ function basket(parent, block) {
     [0.111, 0.807],
     [0.111, 0.75],
   ]
-  mesh(
-    b,
-    new T.LatheGeometry(
-      points.map((q) => new T.Vector2(...q)),
-      54,
-    ),
-    green,
-    0,
-    0,
-    0,
-  )
+  mesh(b, revolve(points, 54), green, 0, 0, 0)
   for (let i = 0; i < 6; i++) {
     const a = group(b, 0, 0, 0, (i * Math.PI) / 3)
     box(a, green, 0, 0.434, 0.304, 0.024, 0.622, 0.009)
@@ -356,11 +353,6 @@ function recycling(parent, block, ink) {
   for (let i = 0; i < 20; i++)
     box(group(b, 0, 0, 0, (i * Math.PI) / 10), tawny, 0, 0.4, 0.284, 0.075, 0.66, 0.016)
   for (const y of [0.13, 0.67]) cylinder(b, iron, 0, y, 0, 0.297, 0.034, 40)
-  const lathe = (points, ...arc) =>
-    new T.LatheGeometry(
-      points.map((q) => new T.Vector2(...q)),
-      ...arc,
-    )
   const lid = [
     [0.2, 0.75],
     [0.321, 0.75],
@@ -370,7 +362,7 @@ function recycling(parent, block, ink) {
     [0.2, 0.79],
     [0, 0.79],
   ]
-  mesh(b, lathe(lid, 48), iron, 0, 0, 0)
+  mesh(b, revolve(lid, 48), iron, 0, 0, 0)
   const r = 0.245,
     end = 0.2
   const shell = [
@@ -387,7 +379,7 @@ function recycling(parent, block, ink) {
     [r - 0.014, 0],
     [r - 0.014, -end + 0.003],
   ]
-  mesh(b, lathe(shell, 24, -Math.PI / 2, Math.PI).rotateX(-Math.PI / 2), iron, 0, 0.787, 0)
+  mesh(b, revolve(shell, 24, -Math.PI / 2, Math.PI).rotateX(-Math.PI / 2), iron, 0, 0.787, 0)
   const sticker = new T.PlaneGeometry(1, 1, 3, 12)
   const { position, normal } = sticker.attributes
   for (let i = 0; i < position.count; i++) {
@@ -600,7 +592,6 @@ function historyMap() {
     body.forEach((line, i) => c.fillText(line, 57, 601 + 36 * i, 650))
     c.fillRect(57, 874, 654, 2)
     c.textAlign = 'center'
-    c.font = '23px Georgia,serif'
     c.fillText('UNIVERSITY OF NORTH TEXAS', w / 2, 928)
   })
 }
@@ -712,8 +703,7 @@ function hedges(p, block) {
     }),
   )
   const sprays = leaves.map(() => ({ positions: [], normals: [], uvs: [], indices: [] }))
-  let seed = 73664
-  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  const rand = parkMiller(73664)
   function shrub(x, z, w, d, h, tint) {
     const root = 0.048
     const cy = root + h / 2

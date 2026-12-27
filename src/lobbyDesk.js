@@ -1,5 +1,18 @@
 import * as T from 'three'
-import { box, canvas, cylinder, easedBox, group, mat, mesh, plane, tex, wood } from './kit.js'
+import {
+  box,
+  canvas,
+  cylinder,
+  easedBox,
+  geometry,
+  group,
+  mat,
+  mesh,
+  plane,
+  randomStream,
+  tex,
+  wood,
+} from './kit.js'
 import { black, bronze, matte, porcelain, rubber, steel, stud, tube, white } from './fixtures.js'
 import { font } from './font.js'
 import { footprint } from './contact.js'
@@ -32,8 +45,7 @@ const height = 1.143
 
 function granite() {
   const stone = canvas(1536, 768, (c, w, h) => {
-    let seed = 11324
-    const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+    const rand = randomStream(11324)
     c.fillStyle = '#aa9270'
     c.fillRect(0, 0, w, h)
     for (const r of [23, 9.2, 4.35, 2.16, 1.2]) {
@@ -121,12 +133,7 @@ function counter(p, block) {
         k++
       }
     }
-    const g = new T.BufferGeometry()
-    g.setAttribute('position', new T.Float32BufferAttribute(xyz, 3))
-    g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
-    g.setIndex(idx)
-    g.computeVertexNormals()
-    mesh(p, g, m, 0, 0, 0)
+    mesh(p, geometry(xyz, uv, idx), m, 0, 0, 0)
   }
 
   band(kick, [

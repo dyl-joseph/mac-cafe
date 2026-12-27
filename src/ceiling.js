@@ -1,9 +1,9 @@
 import * as T from 'three'
-import { box, mesh, group, plane, tex, mat as material } from './kit.js'
+import { tube } from './fixtures.js'
+import { box, mesh, group, plane, tex, mat as material, geometry } from './kit.js'
 
 const H = 3.66
 const UP = new T.Vector3(0, 1, 0)
-const vec = (x, y, z) => new T.Vector3(x, y, z)
 
 function texture(data, w, h) {
   const tex = new T.DataTexture(data, w, h)
@@ -20,16 +20,11 @@ function drum(parent, mat, x, y, z, radius, height, segments = 16, base = radius
   return mesh(parent, new T.CylinderGeometry(radius, base, height, segments), mat, x, y, z)
 }
 function rod(parent, mat, a, b, r, segments = 8) {
-  const A = vec(...a),
-    B = vec(...b)
+  const A = new T.Vector3(...a),
+    B = new T.Vector3(...b)
   const center = A.clone().lerp(B, 0.5)
   const obj = drum(parent, mat, center.x, center.y, center.z, r, A.distanceTo(B), segments)
   obj.quaternion.setFromUnitVectors(UP, B.sub(A).normalize())
-  return obj
-}
-function cable(parent, mat, points, r = 0.006) {
-  const path = new T.CatmullRomCurve3(points.map((p) => vec(...p)))
-  return mesh(parent, new T.TubeGeometry(path, points.length * 3, r, 6, false), mat, 0, 0, 0)
 }
 
 // A prismatic lens in front of parallel fluorescent tubes. Falloff at both
@@ -95,12 +90,7 @@ function housing(parent, mat, w, d, profile) {
       }
     }
   }
-  const geo = new T.BufferGeometry()
-  geo.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
-  geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
-  geo.setIndex(faces)
-  geo.computeVertexNormals()
-  mesh(parent, geo, mat, 0, 0, 0)
+  mesh(parent, geometry(vertices, uv, faces), mat, 0, 0, 0)
 }
 
 function panel(parent, palette, x, z, w, d) {
@@ -306,10 +296,10 @@ function batten(parent, palette, x) {
       [b - 0.12, -0.657 - 0.052 * (i % 2), -0.263],
       [b, -0.521, -0.144],
     ]
-    cable(g, rubber, path, 0.007)
+    tube(g, rubber, path, 0.007, 6)
     box(g, black, b, -0.054, -0.29, 0.073, 0.038, 0.057)
     // An independent steel safety tether loops back over each pipe clamp.
-    cable(
+    tube(
       g,
       trim,
       [
@@ -320,6 +310,7 @@ function batten(parent, palette, x) {
         [b - 0.051, -0.556, 0],
       ],
       0.0027,
+      6,
     )
   }
 }

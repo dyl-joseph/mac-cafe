@@ -8,7 +8,6 @@ import { picnicSites } from './planting.js'
 const coating = mat(0x1a211d, 0.48, 0.32)
 const diamond = canvas(256, 256, (ctx, w, h) => {
   ctx.strokeStyle = '#ffffff'
-  ctx.lineJoin = 'round'
   for (const sign of [-1, 1]) {
     for (let i = -4; i <= 8; i++) {
       ctx.beginPath()

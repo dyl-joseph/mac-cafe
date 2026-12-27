@@ -1,6 +1,6 @@
 import { mailBay, gardenHinge } from './floor.js'
 import * as T from 'three'
-import { box, cylinder, easedBox, group, mat, mesh, plane, tex, wood } from './kit.js'
+import { box, cylinder, easedBox, geometry, group, mat, mesh, plane, tex, wood } from './kit.js'
 import { black, bronze, ivory, matte, porcelain, rubber, steel, stud, tube, white } from './fixtures.js'
 import { footprint } from './contact.js'
 import { font } from './font.js'
@@ -293,12 +293,7 @@ function basin(a, y) {
       }
     }
   }
-  const g = new T.BufferGeometry()
-  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
-  g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
-  g.setIndex(idx)
-  g.computeVertexNormals()
-  mesh(a, g, steelTrim, 0, 0, 0)
+  mesh(a, geometry(pos, uv, idx), steelTrim, 0, 0, 0)
   cylinder(a, black, 0, y - 0.057, 0.201, 0.023, 0.009)
   mesh(a, new T.TorusGeometry(0.027, 0.003, 8, 36), steelTrim, 0, y - 0.052, 0.201).rotation.x = quarter
   for (let i = -2; i <= 2; i++) box(a, steelTrim, 0, y - 0.051, 0.201 + i * 0.006, 0.034, 0.002, 0.002)

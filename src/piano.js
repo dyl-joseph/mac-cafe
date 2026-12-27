@@ -1,15 +1,12 @@
 import { font } from './font.js'
 import * as THREE from 'three'
+import { canvas, group, mat, mesh } from './kit.js'
 import { stage } from './floor.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 // The score is a single texture on a curved spread, including the shadow at the binding.
-function music() {
-  const paper = document.createElement('canvas')
-  paper.width = 1536
-  paper.height = 1024
-  const c = paper.getContext('2d')
-  const fold = c.createLinearGradient(0, 0, paper.width, 0)
+function drawScore(c, width, height) {
+  const fold = c.createLinearGradient(0, 0, width, 0)
   for (const [p, color] of [
     [0, '#f1ebdd'],
     [0.39, '#fffdf5'],
@@ -22,7 +19,7 @@ function music() {
     fold.addColorStop(p, color)
   }
   c.fillStyle = fold
-  c.fillRect(0, 0, paper.width, paper.height)
+  c.fillRect(0, 0, width, height)
   c.fillStyle = c.strokeStyle = '#231e1a'
   c.font = font(38)
   c.textAlign = 'center'
@@ -82,21 +79,12 @@ function music() {
       if (j % 2 === 0 && (i + j + 1) % 4 !== 3) c.fillRect(px - 4, y + 48, 19, 4)
     }
   }
-  const texture = new THREE.CanvasTexture(paper)
-  texture.colorSpace = THREE.SRGBColorSpace
-  texture.anisotropy = 4
-  return texture
 }
 
 export function piano(scene, block) {
   // Local Z points toward the player. The back of the cabinet clears the baseboard.
-  const group = new THREE.Group()
-  group.name = 'Mac Café upright'
-  group.position.set(-5.98, stage.height, 8)
-  group.rotation.y = Math.PI / 2
-  scene.add(group)
-  const mat = (color, roughness, metalness = 0) =>
-    new THREE.MeshStandardMaterial({ color, roughness, metalness })
+  const upright = group(scene, -5.98, stage.height, 8, Math.PI / 2)
+  upright.name = 'Mac Café upright'
   const black = mat(0x161619, 0.19, 0.18)
   const satin = mat(0x101013, 0.38)
   const ivory = mat(0xf4f0e5, 0.27)
@@ -104,14 +92,9 @@ export function piano(scene, block) {
   const brass = mat(0xc9a25a, 0.28, 0.8)
   const hide = mat(0x241f1e, 0.53)
   const felt = mat(0x97272c, 0.92)
-  const mesh = (shape, material, x, y, z) => {
-    const part = new THREE.Mesh(shape, material)
-    part.position.set(x, y, z)
-    group.add(part)
-    return part
-  }
   const box = (material, x, y, z, w, h, d, bevel = 0) =>
     mesh(
+      upright,
       bevel ? new RoundedBoxGeometry(w, h, d, 1, bevel) : new THREE.BoxGeometry(w, h, d),
       material,
       x,
@@ -119,7 +102,7 @@ export function piano(scene, block) {
       z,
     )
   const rod = (material, x, y, z, radius, length) =>
-    mesh(new THREE.CylinderGeometry(radius, radius, length, 12), material, x, y, z)
+    mesh(upright, new THREE.CylinderGeometry(radius, radius, length, 12), material, x, y, z)
 
   // Cabinet, inset panels, hinged top and keybed.
   box(satin, 0, 0.633, 0.147, 1.416, 1.17, 0.278)
@@ -141,7 +124,6 @@ export function piano(scene, block) {
     box(black, side * 0.716, 0.371, 0.56, 0.045, 0.533, 0.05, 0.006)
     box(black, side * 0.716, 0.587, 0.55, 0.062, 0.093, 0.083, 0.008)
     box(black, side * 0.716, 0.137, 0.56, 0.058, 0.064, 0.065, 0.004)
-    // Swept cheek over the ends of the keyboard.
     const cheek = new THREE.Shape()
     cheek.moveTo(0.3, 0.746)
     cheek.lineTo(0.3, 1.02)
@@ -154,7 +136,7 @@ export function piano(scene, block) {
       bevelSize: 0.003,
       bevelSegments: 2,
     })
-    mesh(g, black, side * 0.725 + 0.0195, 0, 0).rotation.y = -Math.PI / 2
+    mesh(upright, g, black, side * 0.725 + 0.0195, 0, 0).rotation.y = -Math.PI / 2
     for (const z of [0.077, 0.565]) {
       rod(brass, side * 0.712, 0.047, z, 0.024, 0.017)
       rod(brass, side * 0.712, 0.023, z, 0.023, 0.029).rotation.z = Math.PI / 2
@@ -164,7 +146,7 @@ export function piano(scene, block) {
   for (const x of [-0.061, 0, 0.061]) {
     box(satin, x, 0.078, 0.336, 0.044, 0.041, 0.01, 0.005)
     box(brass, x, 0.064, 0.39, 0.02, 0.013, 0.124, 0.005).rotation.x = 0.19
-    const pedal = mesh(new THREE.SphereGeometry(1, 14, 8), brass, x, 0.054, 0.455)
+    const pedal = mesh(upright, new THREE.SphereGeometry(1, 14, 8), brass, x, 0.054, 0.455)
     pedal.scale.set(0.021, 0.01, 0.046)
     pedal.rotation.x = -0.1
   }
@@ -176,10 +158,10 @@ export function piano(scene, block) {
   for (let i = 0; i < 52; i++) {
     const x = (i - 25.5) * pitch
     const note = (i + 5) % 7
-    mesh(natural, ivory, x, 0.735, 0.531)
+    mesh(upright, natural, ivory, x, 0.735, 0.531)
     if (note === 2 || note === 6 || i === 51) continue
     const offset = [0.42, 0.58, 0, 0.38, 0.5, 0.62][note]
-    mesh(sharp, ebony, x + offset * pitch, 0.754, 0.497)
+    mesh(upright, sharp, ebony, x + offset * pitch, 0.754, 0.497)
   }
 
   // Tilted rack, brass page stops and a thin, open music book.
@@ -193,8 +175,8 @@ export function piano(scene, block) {
     verts.setZ(i, 0.004 + 0.012 * Math.sin(Math.PI * t) + 0.003 * t)
   }
   paper.computeVertexNormals()
-  const page = new THREE.MeshStandardMaterial({ map: music(), roughness: 0.85 })
-  mesh(paper, page, 0, 1.026, 0.397).rotation.x = -0.285
+  const page = new THREE.MeshStandardMaterial({ map: canvas(1536, 1024, drawScore), roughness: 0.85 })
+  mesh(upright, paper, page, 0, 1.026, 0.397).rotation.x = -0.285
   for (const side of [-1, 1]) {
     box(brass, 0.18 * side, 0.901, 0.444, 0.007, 0.045, 0.005, 0.002).rotation.x = -0.17
   }
@@ -223,10 +205,10 @@ export function piano(scene, block) {
     position.setXYZ(i, x - u * (round + 0.012 * edge), y + bulge, z - v * (round + 0.012 * edge))
   }
   cushion.computeVertexNormals()
-  mesh(cushion, hide, 0, 0.466, seatZ)
+  mesh(upright, cushion, hide, 0, 0.466, seatZ)
   for (const x of [-0.19, 0, 0.19]) {
     for (const z of [-0.062, 0.062]) {
-      const button = mesh(new THREE.SphereGeometry(1, 10, 6), hide, x, 0.496, seatZ + z)
+      const button = mesh(upright, new THREE.SphereGeometry(1, 10, 6), hide, x, 0.496, seatZ + z)
       button.scale.set(0.011, 0.0042, 0.011)
     }
   }

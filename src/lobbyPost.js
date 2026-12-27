@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { box, canvas, cylinder, easedBox, group, mat, mesh, tex, wood } from './kit.js'
+import { box, canvas, cylinder, easedBox, group, mat, mesh, randomStream, tex, wood } from './kit.js'
 import { black, steel, white } from './fixtures.js'
 import { graphic, paper, quarter } from './lobbyFixtures.js'
 import { font } from './font.js'
@@ -23,8 +23,7 @@ export function desktop() {
       c.arc(x, y, r, 0, 2 * Math.PI)
       c.fill()
     }
-    let seed = 840
-    const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+    const random = randomStream(840)
     const roof = '#19233c'
     const facade = '#483e49'
     rect(facade, 128, 250, 585, 114)

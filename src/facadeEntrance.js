@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { font } from './font.js'
-import { box, canvas, cylinder, group, mat, mesh, plane } from './kit.js'
+import { box, canvas, cylinder, group, mat, mesh, parkMiller, plane, revolve } from './kit.js'
 import { bronze, steel, stud, tube } from './fixtures.js'
 import { doorGlass, ochre as top, slate as bottom, stripe as rail, plinth as cove } from './lobbyFixtures.js'
 import { footprint } from './contact.js'
@@ -19,7 +19,6 @@ function lettering() {
     c.fillStyle = tone
     c.fillRect(0, 0, w, h)
     const title = 'McCONNELL HALL'
-    c.font = '161px Georgia, serif'
     c.textAlign = 'center'
     c.textBaseline = 'middle'
     let x = 0
@@ -48,8 +47,7 @@ function lettering() {
     c.restore()
     const grime = c.getImageData(0, 0, w, h)
     const data = grime.data
-    let seed = 408
-    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+    const random = parkMiller(408)
     for (let j = 0; j < h; j++)
       for (let i = 0; i < w; i++) {
         const k = 4 * (j * w + i)
@@ -267,10 +265,7 @@ function column(p, x) {
     [0.249, 3.339],
     [0, 3.339],
   )
-  const shaft = new T.LatheGeometry(
-    foot.map(([r, y]) => new T.Vector2(r, y)),
-    44,
-  )
+  const shaft = revolve(foot, 44)
   const { uv } = shaft.attributes
   for (let i = 0; i < uv.count; i++) uv.setY(i, shaft.attributes.position.getY(i) * 0.785)
   mesh(col, shaft, limestone, 0, 0, 0)
