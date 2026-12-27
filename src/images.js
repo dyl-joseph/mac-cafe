@@ -45,7 +45,7 @@ async function upload(renderer, view, pixels, current, uploaded) {
 const touch = globalThis.matchMedia?.('(pointer: coarse)').matches
 
 // Each slot owns one decoder and holds at most one bitmap through upload.
-const slots = [{}, {}]
+const slots = [{}, {}, {}]
 const waiting = []
 
 async function decode(slot, file, options) {
