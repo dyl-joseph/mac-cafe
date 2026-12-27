@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { MeshoptDecoder } from 'meshoptimizer/decoder'
+import { BackSide, DoubleSide, Ray, Vector3 } from 'three'
 import { cafe, floorHeight, lobbySteps, smittyBounds, stairCeiling, zoneAt } from '../src/floor.js'
 
 const room = readFileSync('public/room.bin')
@@ -9,6 +10,29 @@ const { walls, patches, imageSizes, meshes } = JSON.parse(room.toString('utf8', 
 await MeshoptDecoder.ready
 const cell = 0.02
 const startOfMeshes = imageSizes.reduce((bytes, n) => bytes + n, offset)
+function checkWarnings(faces) {
+  for (const center of [-9.64, -8.66]) {
+    const corners = [-0.08, 0.08].flatMap((dy) => [
+      [dy, -0.1],
+      [dy, 0.1],
+    ])
+    for (const [dy, dz] of [[0, 0], ...corners]) {
+      const ray = new Ray(new Vector3(cafe.left, 1.53 + dy, center + dz), new Vector3(-1, 0, 0))
+      const hit = new Vector3()
+      let label = -Infinity,
+        pane = -Infinity
+      for (const { glass, vertices, cull } of faces) {
+        if (!ray.intersectTriangle(...vertices, cull, hit)) continue
+        if (glass) pane = Math.max(pane, hit.x)
+        else label = Math.max(label, hit.x)
+      }
+      const gap = (label - pane) * 1000
+      assert(Number.isFinite(gap), 'missing exit warning or glass at z=' + center)
+      assert(gap > 0.25 && gap < 2, `exit warning at z=${center} is ${gap.toFixed(2)} mm off glass`)
+    }
+  }
+}
+
 function checkVolume(zones, x0, x1, z0, z1, height) {
   assert(x0 < x1 && z0 < z1 && height > 0, 'Invalid mesh inspection bounds')
   const [left, bottom, back] = [x0, 0, z0].map((n) => n - cell / 2)
@@ -45,11 +69,14 @@ function checkVolume(zones, x0, x1, z0, z1, height) {
     }))
   assert(feet.length, 'no indoor contact shadows')
   const highestFoot = Math.max(...feet.map(({ y }) => y))
+  const exitFaces = []
   let end = startOfMeshes
-  for (const { count, indices, sizes, zone } of meshes) {
+  for (const { count, indices, sizes, zone, material } of meshes) {
     const start = end
     end += sizes.reduce((bytes, n) => bytes + n, 0)
     if (!zones.includes(zone)) continue
+    const glass = material.userData?.finish === 'window'
+    const checkExit = zone === 'cafe' && (glass || (material.map && !material.transparent))
     const p = new Float32Array(3 * count)
     const index = new Uint32Array(indices)
     const vertices = room.subarray(start, start + sizes[0])
@@ -60,6 +87,11 @@ function checkVolume(zones, x0, x1, z0, z1, height) {
       const a = 3 * index[i],
         b = 3 * index[i + 1],
         c = 3 * index[i + 2]
+      if (checkExit && Math.min(p[a], p[b], p[c]) < cafe.left && Math.min(p[a + 2], p[b + 2], p[c + 2]) < -8) {
+        const vertices = [a, b, c].map((i) => new Vector3().fromArray(p, i))
+        if (material.side === BackSide) vertices.reverse()
+        exitFaces.push({ glass, vertices, cull: material.side !== DoubleSide })
+      }
       const ax = p[a],
         ay = p[a + 1],
         az = p[a + 2]
@@ -114,6 +146,7 @@ function checkVolume(zones, x0, x1, z0, z1, height) {
     }
   }
 
+  if (zones.includes('cafe')) checkWarnings(exitFaces)
   for (const { x, y, z, under, sole } of feet) {
     const place = [x, y, z].map((v) => v.toFixed(2)).join(', ')
     assert(y - under < 0.003, 'floating or sunk object at ' + place)
