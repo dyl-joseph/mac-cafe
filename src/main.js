@@ -14,6 +14,7 @@ import { display } from './display.js'
 import { quality } from './quality.js'
 import { nearbyCovers } from './bookTable.js'
 import { places } from './places.js'
+import { protectSwipes } from './turn.js'
 import { roomStream } from './stream.js'
 import { readView } from './views.js'
 import { openZones, zoneAt } from './floor.js'
@@ -173,7 +174,8 @@ async function init() {
   const output = !test && !software ? display(gl, still) : null
   let settings, cleanup
   let firstFrame = true
-  const { fit, canLighten, lighten } = quality(software, full, test, resize)
+  const { fit, canLighten, lighten, touch } = quality(software, full, test, resize)
+  const frameTolerance = touch ? 3.5 : 1
   let viewWidth, viewHeight, density, resolution, resizing
 
   function scheduleResize() {
@@ -339,7 +341,7 @@ async function init() {
   function frame(t) {
     pending = 0
     if (document.hidden || gl.isContextLost()) return
-    if (t < next - 1) return wake()
+    if (t < next - frameTolerance) return wake()
     if (waiting()) {
       last = next = 0
       return
@@ -389,7 +391,7 @@ async function init() {
       try {
         await stream.load([next])
         delay = 3000
-        if (gl.isContextLost()) continue
+        if (gl.isContextLost() || rebuilding) continue
         sunlight()
         // Changing rooms must paint the destination in the same task that reveals it.
         if (!last && software && !document.body.classList.contains('loading')) {
@@ -463,7 +465,8 @@ async function init() {
   }
   canvas.inert = false
   waiting()
-  loadOtherRooms().catch(fail)
+  const stopProtectingSwipes = touch && stream?.missing.length ? protectSwipes(canvas) : undefined
+  return loadOtherRooms().finally(stopProtectingSwipes)
 }
 function fail(error) {
   console.error(error)

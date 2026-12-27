@@ -66,5 +66,5 @@ export function quality(software, full, test, onChange) {
     select.selectedIndex--
     onChange()
   }
-  return { fit, canLighten, lighten }
+  return { fit, canLighten, lighten, touch }
 }

@@ -162,15 +162,15 @@ export function reflections(scene, { room, walls, plan, loaded, mirror: surface 
       gap: gap && flip(gap),
     })),
   )
-  function show(rooms) {
-    const visible = {}
+  function show(inView) {
+    const visibleMeshes = {}
     for (const zone of zones) {
-      const seen = rooms.has(zone) || (zone === 'lobby' && rooms.has('mail'))
-      visible[zone] = seen && (!loaded || loaded.has(zone))
+      const seen = inView.has(zone) || (zone === 'lobby' && inView.has('mail'))
+      visibleMeshes[zone] = seen && (!loaded || loaded.has(zone))
     }
-    for (const mesh of room.children) mesh.visible = visible[mesh.userData.zone]
-    yard.garden.visible = visible.park
-    yard.street.visible = visible.front
+    for (const mesh of room.children) mesh.visible = visibleMeshes[mesh.userData.zone]
+    yard.garden.visible = inView.has('park')
+    yard.street.visible = inView.has('front')
   }
   const screen = grow({ left: -1, right: 1, bottom: -1, top: 1 }, 1 / mirrorZoom - 1)
   const everywhere = new Map(zones.map((zone) => [zone, screen]))

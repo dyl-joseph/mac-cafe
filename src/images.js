@@ -1,10 +1,8 @@
 import * as T from 'three'
-import { turn } from './turn.js'
+import { background, turn, sceneVisible } from './turn.js'
 
 const band = 1 << 19
 
-// Copies about half a million pixels at a time, because sending a 4K image in one
-// call holds up the next frame.
 async function upload(renderer, view, pixels, current, uploaded) {
   const { width, height } = pixels
   const { source, generateMipmaps, mipmaps } = view
@@ -28,7 +26,7 @@ async function upload(renderer, view, pixels, current, uploaded) {
   const gl = renderer.getContext()
   const target = gl.TEXTURE_2D
   const format = new T.WebGLUtils(gl, renderer.extensions).convert(view.format)
-  const rows = Math.max(1, Math.floor(band / width))
+  const rows = sceneVisible() ? Math.max(1, Math.floor(band / width)) : height
   for (let y = 0; y < height && current(); y += rows) {
     const count = Math.min(rows, height - y)
     renderer.state.bindTexture(target, texture)
@@ -60,11 +58,13 @@ export function sceneImage(open) {
     // ImageBitmap ignores the texture's own flipY, so orient the pixels here.
     const [{ flipY }] = views
     if (views.some((view) => view.flipY !== flipY)) throw Error('Mixed orientations of one image')
-    const pixels = await createImageBitmap(file, {
-      imageOrientation: flipY ? 'flipY' : 'none',
-      premultiplyAlpha: 'none',
-      colorSpaceConversion: 'none',
-    })
+    const pixels = await background(() =>
+      createImageBitmap(file, {
+        imageOrientation: flipY ? 'flipY' : 'none',
+        premultiplyAlpha: 'none',
+        colorSpaceConversion: 'none',
+      }),
+    )
     try {
       await turn()
       if (!current()) return
