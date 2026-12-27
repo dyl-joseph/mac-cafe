@@ -7,12 +7,17 @@ const band = 1 << 19
 // call holds up the next frame.
 async function upload(renderer, view, pixels, current, uploaded) {
   const { width, height } = pixels
-  const { source, generateMipmaps } = view
+  const { source, generateMipmaps, mipmaps } = view
   source.data = pixels
   source.dataReady = false
   try {
+    // Three r180 reserves the full chain with generateMipmaps enabled. Supplying
+    // level zero keeps it from building that chain before the bands arrive.
+    if (generateMipmaps) view.mipmaps = [pixels]
     renderer.initTexture(view)
   } finally {
+    view.mipmaps = mipmaps
+    view.generateMipmaps = generateMipmaps
     source.data = null
     source.dataReady = true
   }
