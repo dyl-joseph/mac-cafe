@@ -13,7 +13,12 @@ export function turn() {
 
 async function next() {
   if (performance.now() - started < slice) return
-  if (sceneVisible()) await new Promise((resolve) => requestAnimationFrame(resolve))
-  await new Promise((resolve) => setTimeout(resolve))
+  const visible = sceneVisible()
+  if (!visible && !document.hidden && typeof globalThis.scheduler?.yield === 'function') {
+    await globalThis.scheduler.yield()
+  } else {
+    if (visible) await new Promise((resolve) => requestAnimationFrame(resolve))
+    await new Promise((resolve) => setTimeout(resolve))
+  }
   started = performance.now()
 }
