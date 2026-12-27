@@ -1,4 +1,5 @@
 import { strict as assert } from 'node:assert'
+import { readFileSync } from 'node:fs'
 import { launchBrowser, openScene } from './browser.mjs'
 import { devUrl } from './dev.mjs'
 
@@ -102,8 +103,17 @@ try {
       vertexArray = array
       return bindArray.call(this, array)
     }
-    const setViewport = gl.viewport
     let pixels = 0
+    const staging = (window.staging = { opening: [], indices: [], triangles: 0 })
+    const buffer = gl.bufferData
+    gl.bufferData = function (target, data, ...args) {
+      if (pixels === 1 && target === this.ELEMENT_ARRAY_BUFFER) {
+        if (!window.ready) staging.opening.push(data.length)
+        staging.indices.push(data.length)
+      }
+      return buffer.call(this, target, data, ...args)
+    }
+    const setViewport = gl.viewport
     gl.viewport = function (x, y, w, h) {
       pixels = w * h
       return setViewport.call(this, x, y, w, h)
@@ -120,6 +130,7 @@ try {
         stats.draws++
         const triangles = args[0] === this.TRIANGLES ? args[name === 'drawElements' ? 1 : 2] / 3 : 0
         stats.triangles += triangles
+        if (pixels === 1 && name === 'drawElements') staging.triangles += triangles
         if (screen) {
           stats.frames++
           stats.smallestScene = Math.min(stats.smallestScene, stats.primary)
@@ -145,6 +156,13 @@ try {
   } else await openScene(page, process.env.URL || devUrl)
   const wait = (fn) => page.waitForFunction(fn, null, { polling: 70, timeout: 90000 })
   await wait(() => window.loaded)
+  const room = readFileSync(new URL('../public/room.bin', import.meta.url))
+  const { meshes } = JSON.parse(room.toString('utf8', 4, 4 + room.readUInt32LE(0)))
+  const staged = await page.evaluate(() => window.staging)
+  const counts = (batches) => batches.map((mesh) => mesh.indices).sort()
+  assert.deepEqual(staged.opening.sort(), counts(meshes.filter((mesh) => mesh.zone === 'cafe')))
+  assert.deepEqual(staged.indices.sort(), counts(meshes))
+  assert.equal(staged.triangles, 0, 'mesh upload drew invisible triangles')
   const read = () =>
     page.evaluate(() => ({
       ...window.work,
