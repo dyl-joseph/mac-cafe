@@ -77,6 +77,7 @@ async function init() {
     info = gl.getExtension('WEBGL_debug_renderer_info')
   const software =
     !full && !!info && /swiftshader|llvmpipe|software/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))
+  canvas.inert = true
   document.body.prepend(canvas)
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(66, 1, 0.065, dorm ? 82 : 175)
@@ -393,6 +394,7 @@ async function init() {
     }
     wake()
   }
+  canvas.inert = false
   waiting()
   loadOtherRooms().catch(fail)
 }

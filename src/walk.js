@@ -371,7 +371,7 @@ export function walk(camera, canvas, walls, wake = () => {}, support, navigation
     full.title = full.ariaLabel = document.fullscreenElement ? 'Exit fullscreen (F)' : 'Fullscreen (F)'
   }
   window.addEventListener('keydown', (e) => {
-    if (e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open]')) return
+    if (canvas.inert || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open]')) return
     const k = e.code
     if (e.target === $('quality')) {
       if (!['KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(k)) return

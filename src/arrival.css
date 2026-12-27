@@ -1,5 +1,5 @@
-body:not(:has(> canvas)) #location,
-#hud header:has(#quality:disabled),
+body:not(:has(> canvas)) #hud :is(header, #location),
+canvas[inert] ~ #hud header,
 body:has(#arrivals[open]) #hud {
   visibility: hidden;
 }

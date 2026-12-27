@@ -105,6 +105,8 @@ try {
   const standUp = saved.getByRole('button', { name: 'Stand up' })
   assert(await standUp.isHidden())
   assert(await saved.locator('#hud header').isHidden())
+  await saved.keyboard.press('r')
+  assert.equal(await saved.locator('#location h1').textContent(), 'Smitty')
   loadRoom()
   await arrived(saved, 'Smitty')
   await standUp.click()
@@ -141,10 +143,12 @@ try {
   await late.getByRole('button', { name: 'Open Smitty' }).click()
   await late.evaluate(() => {
     const heading = document.querySelector('#location h1')
+    const reset = document.getElementById('reset')
     window.framesBeforeArrival = []
     function sample() {
       const loading = document.body.classList.contains('loading')
-      window.framesBeforeArrival.push([heading.textContent, !!window.ready, loading])
+      const visible = getComputedStyle(reset).visibility === 'visible' && reset.getClientRects().length > 0
+      window.framesBeforeArrival.push([heading.textContent, !!window.ready, loading, visible])
       if (!window.ready || loading) requestAnimationFrame(sample)
     }
     sample()
@@ -152,11 +156,14 @@ try {
   loadReflections()
   await arrived(late, 'Smitty')
   const frames = await late.evaluate(() => window.framesBeforeArrival)
-  assert.deepEqual(frames[0], ['Smitty', false, true])
-  for (const [name, ready, loading] of frames) {
+  assert.deepEqual(frames[0], ['Smitty', false, true, false])
+  for (const [name, ready, loading, resetVisible] of frames) {
     assert.equal(name, 'Smitty')
     assert(ready || loading)
+    assert(ready || !resetVisible, 'Reset appeared before startup could honor the first click')
   }
+  await late.getByRole('button', { name: 'Reset view' }).click()
+  await arrived(late, 'Mac Café')
   await late.close()
   console.log('Selecting Smitty mid-load kept the right heading and hid the controls until arrival')
 
