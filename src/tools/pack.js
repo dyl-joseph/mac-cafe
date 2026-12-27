@@ -57,56 +57,54 @@ function simplify({ geometry, material, userData }, gi) {
   const { position, normal, uv } = geometry.attributes
   const indices = Uint32Array.from(geometry.index.array)
   const fixed = material.userData.keepDetail || material.transparent || indices.length < 6000
-  const ground = ['pile', 'maple'].includes(material.userData.finish)
-  const wall = material.userData.finish === 'wall'
-  const attributes = new Float32Array(position.count * 6)
   const offset = 3 * userData.start
-  for (let i = 0; i < position.count; i++) {
-    attributes.set(normal.array.subarray(3 * i, 3 * i + 3), 6 * i)
-    attributes.set(uv.array.subarray(2 * i, 2 * i + 2), 6 * i + 3)
-    attributes[6 * i + 5] = gi[offset + 3 * i + 1] / 165
+  let high = indices
+  if (!fixed) {
+    const attributes = new Float32Array(position.count * 6)
+    for (let i = 0; i < position.count; i++) {
+      attributes.set(normal.array.subarray(3 * i, 3 * i + 3), 6 * i)
+      attributes.set(uv.array.subarray(2 * i, 2 * i + 2), 6 * i + 3)
+      attributes[6 * i + 5] = gi[offset + 3 * i + 1] / 165
+    }
+    const ratio = ['pile', 'maple', 'wall'].includes(material.userData.finish) ? 0.4 : 0.66
+    const target = 3 * Math.floor((indices.length * ratio) / 3)
+    const [reduced] = simplifier.simplifyWithAttributes(
+      indices,
+      position.array,
+      3,
+      attributes,
+      6,
+      [0.011, 0.011, 0.011, 0.009, 0.009, 0.095],
+      null,
+      target,
+      0.00058,
+      ['ErrorAbsolute'],
+    )
+    if (reduced.length) high = reduced
   }
-
-  const ratio = ground || wall ? 0.4 : 0.66
-  const target = 3 * Math.floor((indices.length * ratio) / 3)
-  const [reduced] = fixed
-    ? [indices]
-    : simplifier.simplifyWithAttributes(
-        indices,
-        position.array,
-        3,
-        attributes,
-        6,
-        [0.011, 0.011, 0.011, 0.009, 0.009, 0.095],
-        null,
-        target,
-        0.00058,
-        ['ErrorAbsolute'],
-      )
-  const high = reduced.length ? reduced : indices
   const [remap, count] = encoder.reorderMesh(high, true, true)
-  const positions = new Float32Array(count * 3),
-    coords = new Float32Array(count * 2)
+  const mapped = Object.values(material).some((t) => t?.isTexture)
+  const positions = new Float32Array(count * 3)
+  const coords = mapped ? new Float32Array(count * 2) : null
   const normals = new Int8Array(count * 4),
     bounce = new Uint8Array(count * 4)
   for (let i = 0; i < remap.length; i++) {
     const dst = remap[i]
     if (dst === 0xffffffff) continue
     positions.set(position.array.subarray(3 * i, 3 * i + 3), 3 * dst)
-    coords.set(uv.array.subarray(2 * i, 2 * i + 2), 2 * dst)
+    coords?.set(uv.array.subarray(2 * i, 2 * i + 2), 2 * dst)
     for (let c = 0; c < 3; c++) {
       normals[4 * dst + c] = Math.round(normal.array[3 * i + c] * 127)
       bounce[4 * dst + c] = gi[offset + 3 * i + c]
     }
   }
-  const mapped = Object.values(material).some((t) => t?.isTexture)
   const streams = [
     encoder.encodeVertexBuffer(
       encoder.encodeFilterExp(positions, count, 12, 20, 'SharedComponent'),
       count,
       12,
     ),
-    mapped
+    coords
       ? encoder.encodeVertexBuffer(encoder.encodeFilterExp(coords, count, 8, 16, 'SharedComponent'), count, 8)
       : new Uint8Array(),
     encoder.encodeVertexBuffer(new Uint8Array(normals.buffer), count, 4),

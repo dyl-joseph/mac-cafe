@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { canvas, cylinder, easedBox, group, mat, mesh, tex } from './kit.js'
+import { canvas, cylinder, easedBox, group, mat, mesh, parkMiller, revolve, tex } from './kit.js'
 import { enamel, trim } from './facadeStone.js'
 import { steel, stud, tube } from './fixtures.js'
 import { footprint } from './contact.js'
@@ -9,8 +9,7 @@ const { lerp, smoothstep } = T.MathUtils
 const V = (x, y, z) => new T.Vector3(x, y, z)
 
 const film = canvas(1024, 384, (c, w, h) => {
-  let seed = 4211
-  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  const random = parkMiller(4211)
   c.fillStyle = '#fff'
   c.fillRect(0, 0, w, h)
   const low = c.createLinearGradient(0, h, 0, h * 0.63)
@@ -181,11 +180,8 @@ function normalAt({ at, sign }, u, v) {
 const relief = (surface, height) => ({
   sign: surface.sign,
   at(u, v) {
-    const p = surface.at(u, v),
-      { q } = p
-    p.addScaledVector(normalAt(surface, u, v), height(u, v, p))
-    p.q = q
-    return p
+    const p = surface.at(u, v)
+    return p.addScaledVector(normalAt(surface, u, v), height(u, v, p))
   },
 })
 
@@ -284,20 +280,19 @@ function refine(points, tris, field, add) {
       const ring = [a, ab, b, bc, c, ca].filter((i) => i !== null)
       if (ring.length === 6) next.push([ab, bc, ca], [a, ab, ca], [ab, b, bc], [ca, bc, c])
       else if (ring.length === 3) next.push([a, b, c])
-      else {
+      else if (ring.length === 4) {
         const k = ring.findIndex((i) => i === ab || i === bc || i === ca)
         const fan = [...ring.slice(k), ...ring.slice(0, k)]
-        if (ring.length === 4) next.push([fan[0], fan[1], fan[2]], [fan[0], fan[2], fan[3]])
-        else {
-          const lone = [
-            [a, ca, ab],
-            [b, ab, bc],
-            [c, bc, ca],
-          ].find(([, p, q]) => p !== null && q !== null)
-          const at = ring.indexOf(lone[0])
-          const [corner, q, d, e, p] = [0, 1, 2, 3, 4].map((i) => ring[(at + i) % 5])
-          next.push([corner, q, p], [q, d, p], [d, e, p])
-        }
+        next.push([fan[0], fan[1], fan[2]], [fan[0], fan[2], fan[3]])
+      } else {
+        const lone = [
+          [a, ca, ab],
+          [b, ab, bc],
+          [c, bc, ca],
+        ].find(([, p, q]) => p !== null && q !== null)
+        const at = ring.indexOf(lone[0])
+        const [corner, q, d, e, p] = [0, 1, 2, 3, 4].map((i) => ring[(at + i) % 5])
+        next.push([corner, q, p], [q, d, p], [d, e, p])
       }
     }
     if (next.length === tris.length) break
@@ -540,9 +535,9 @@ function flanks(a, s) {
     })
   seam([-1.29, -0.22, 0.36, 1.87], frontDoor)
   seam([-0.31, 0.9, 0.36, 1.87], slider)
-  for (const [f, x0, x1] of [
-    [bumpers[0], -2.36, -1.8],
-    [bumpers[1], 1.42, 2.5],
+  for (const [x0, x1] of [
+    [-2.36, -1.8],
+    [1.42, 2.5],
   ])
     skin(a, hollow, surface, ...grid(x0, x1, waist - 0.03, waist + 0.018, 0.1), {
       cuts: [flank],
@@ -692,46 +687,43 @@ const gate = mirrored(
   ],
   0.03,
 )
+const rearGlassLow = along(2.57, 1.36)
 const rearGlass = mirrored(
   [
     [along(2.465, 1.8), 0.62],
-    [along(2.57, 1.36), 0.66],
+    [rearGlassLow, 0.66],
   ],
   0.055,
 )
-const recess = rect((along(2.62, 0.97) + along(2.63, 0.79)) / 2, 0, 0.2, 0.45, 0.022)
-const plateWell = spread(recess)
+const plateAt = (along(2.62, 0.97) + along(2.63, 0.79)) / 2
+const plateWell = spread(rect(plateAt, 0, 0.2, 0.45, 0.022))
 const lampLow = along(-2.56, 0.765),
   lampHigh = along(-2.475, 0.93)
-const eye = (s) =>
-  spread((t, q) =>
-    signedDistance(
-      [
-        [lampLow + 0.036, 0.6],
-        [lampLow + 0.026, 0.985],
-        [lampHigh + 0.045, 0.985],
-        [lampHigh + 0.012, 0.87],
-        [lampHigh - 0.018, 0.63],
-      ],
-      0.026,
-    )(t, s * q),
-  )
-const headlamps = [eye(-1), eye(1)]
+function pairedLamps(points, radius) {
+  const field = signedDistance(points, radius)
+  return [-1, 1].map((s) => spread((t, q) => field(t, s * q)))
+}
+const headlamps = pairedLamps(
+  [
+    [lampLow + 0.036, 0.6],
+    [lampLow + 0.026, 0.985],
+    [lampHigh + 0.045, 0.985],
+    [lampHigh + 0.012, 0.87],
+    [lampHigh - 0.018, 0.63],
+  ],
+  0.026,
+)
 const tailTop = along(2.555, 1.43),
   tailLow = along(2.622, 0.985)
-const tailField = (s) =>
-  spread((t, q) =>
-    signedDistance(
-      [
-        [tailTop + 0.04, 0.875],
-        [tailLow - 0.03, 0.865],
-        [tailLow - 0.03, 0.985],
-        [tailTop + 0.04, 0.975],
-      ],
-      0.03,
-    )(t, s * q),
-  )
-const taillamps = [tailField(-1), tailField(1)]
+const taillamps = pairedLamps(
+  [
+    [tailTop + 0.04, 0.875],
+    [tailLow - 0.03, 0.865],
+    [tailLow - 0.03, 0.985],
+    [tailTop + 0.04, 0.975],
+  ],
+  0.03,
+)
 const grilleAt = (lampLow + lampHigh) / 2
 const grille = spread(rect(grilleAt, 0, 0.122, 0.96, 0.035))
 const intakeAt = along(-2.615, 0.455)
@@ -915,7 +907,7 @@ function frontFascia(a) {
       mesh(barrel, cone.rotateX(half), steel, 0, 0, 0)
       mesh(barrel, new T.SphereGeometry(0.013, 12, 8), enamel, 0, 0, 0.008)
     }
-    const signal = spread((t, q) => rect(mid + 0.006, 0.93 * s, 0.1, 0.09, 0.02)(t, q))
+    const signal = spread(rect(mid + 0.006, 0.93 * s, 0.1, 0.09, 0.02))
     skin(
       a,
       amber,
@@ -1022,12 +1014,11 @@ function tail(a) {
       lip: 0.004,
     })
   }
-  const at = (along(2.62, 0.97) + along(2.63, 0.79)) / 2
-  skin(a, paint, shell, stations(at - 0.12, at + 0.12, 0.05), across, {
+  skin(a, paint, shell, stations(plateAt - 0.12, plateAt + 0.12, 0.05), across, {
     cuts: [within(plateWell, -0.004)],
     lift: -0.018,
   })
-  const well = spot(at, 0, -0.012)
+  const well = spot(plateAt, 0, -0.012)
   plate(a, well.x, well.y - 0.006, half)
   const pull = spot(along(2.62, 1.0), 0, 0.012)
   const pad = mesh(a, easedBox(0.034, 0.046, 0.56, 0.011), plastic, pull.x, pull.y + 0.018, 0)
@@ -1049,7 +1040,7 @@ function tail(a) {
     lip: 0.005,
   })
 
-  const wiperAt = (z) => along(2.57, 1.36) - 0.02 - 0.03 * Math.abs(z)
+  const wiperAt = (z) => rearGlassLow - 0.02 - 0.03 * Math.abs(z)
   tube(
     a,
     plastic,
@@ -1091,10 +1082,7 @@ function wheel(a, x, s) {
   const w = group(a, x, axleY, s * 0.853, s > 0 ? 0 : Math.PI)
   // Profiles run from the inner bead, across the tread, to the outer bead so they face outward.
   const lathe = (material, points, n = 60) => {
-    const g = new T.LatheGeometry(
-      points.map(([r, z]) => new T.Vector2(r, z)),
-      n,
-    ).rotateX(half)
+    const g = revolve(points, n).rotateX(half)
     if (material !== alloy && points[0][0] > 0.225) {
       const { position } = g.attributes
       for (let i = 0; i < position.count; i++) {
@@ -1142,30 +1130,13 @@ function wheel(a, x, s) {
       [tireRadius, z - 0.0055],
     ])
     if (z < 0.05) {
-      lathe(
-        hollow,
-        [
-          [tireRadius, z - 0.0055],
-          [tireRadius - 0.008, z - 0.003],
-        ],
-        40,
-      )
-      lathe(
-        hollow,
-        [
-          [tireRadius - 0.008, z - 0.003],
-          [tireRadius - 0.008, z + 0.003],
-        ],
-        40,
-      )
-      lathe(
-        hollow,
-        [
-          [tireRadius - 0.008, z + 0.003],
-          [tireRadius, z + 0.0055],
-        ],
-        40,
-      )
+      const groove = [
+        [tireRadius, z - 0.0055],
+        [tireRadius - 0.008, z - 0.003],
+        [tireRadius - 0.008, z + 0.003],
+        [tireRadius, z + 0.0055],
+      ]
+      for (let i = 1; i < groove.length; i++) lathe(hollow, [groove[i - 1], groove[i]], 40)
     }
     edge = z + 0.0055
   }

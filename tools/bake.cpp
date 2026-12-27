@@ -1,5 +1,4 @@
 // Static diffuse light transport, indexed by the deterministic interior mesh.
-// Embree 4, g++ -O3 -march=native -fopenmp -Itools/usr/include
 #include <embree4/rtcore.h>
 #include <cstdio>
 #include <vector>
@@ -156,16 +155,16 @@ int main(int argc,char** argv){
  int samples=argc>1?atoi(argv[1]):1536;
  if(samples<1)return 1;
  FILE* mask=fopen("tools/transmission.raw","rb");
- if(!mask||fread(leaves,1,sizeof(leaves),mask)!=sizeof(leaves))return 2;
- fclose(mask);
+ if(!mask||fread(leaves,1,sizeof(leaves),mask)!=sizeof(leaves)||
+    fgetc(mask)!=EOF||ferror(mask)||fclose(mask))return 2;
  FILE* in=fopen(dorm?"tools/dorm-input.bin":"tools/input.bin","rb");
  unsigned N,M;
  if (!in || fread(&N,4,1,in)!=1 || fread(&M,4,1,in)!=1 || N==0 || M==0) return 3;
- fseek(in,0,SEEK_END);
+ if(fseek(in,0,SEEK_END))return 3;
  const auto bytes=ftell(in);
  const auto geometrySize=8+N*sizeof(Vert)+M*sizeof(Tri);
  unsigned count;
- if(fseek(in,geometrySize,SEEK_SET)||fread(&count,4,1,in)!=1||!count||
+ if(bytes<0||fseek(in,geometrySize,SEEK_SET)||fread(&count,4,1,in)!=1||!count||
     bytes!=geometrySize+4+count*sizeof(Lamp)+(dorm?sizeof(Window):sizeof(Door)+sizeof(Room)+8)){
    fprintf(stderr,"Incomplete scene export. Run %s again.\n",dorm?"npm run bake:dorm":"node tools/export.mjs");return 3;
  }
@@ -180,10 +179,10 @@ int main(int argc,char** argv){
    if(fread(&cafeEnd,4,1,in)!=1||fread(&indoorEnd,4,1,in)!=1||cafeEnd>indoorEnd||indoorEnd>N)return 3;
  }
  const V sun=dorm?opening.sun:V{-1,.42,-.52}.unit();
- fseek(in,8,SEEK_SET);
+ if(fseek(in,8,SEEK_SET))return 3;
  vector<Vert> v(N);vector<Tri> f(M);
  if(fread(v.data(),sizeof(Vert),N,in)!=N||fread(f.data(),sizeof(Tri),M,in)!=M)return 3;
- fclose(in);
+ if(fclose(in))return 3;
  auto dev=rtcNewDevice(nullptr);
  if(!dev)return 4;
  if(indoorEnd<N && !rtcGetDeviceProperty(dev,RTC_DEVICE_PROPERTY_RAY_MASK_SUPPORTED)){
@@ -314,7 +313,9 @@ int main(int argc,char** argv){
  if(!out)return 5;
  for(V c:energy){
   c=c+V{.009,.008,.008};
-  for(float q:{c.x,c.y,c.z})fputc(clamp(int(sqrtf(q)*165+.5f),0,255),out);
+  for(float q:{c.x,c.y,c.z}){
+   if(fputc(clamp(int(sqrtf(q)*165+.5f),0,255),out)==EOF){fclose(out);return 5;}
+  }
  }
- fclose(out);
+ return fclose(out)?5:0;
 }

@@ -1,7 +1,7 @@
 import { kiosk, screen, entrance } from './floor.js'
 import * as T from 'three'
 import { font } from './font.js'
-import { box, canvas, cylinder, easedBox, group, mat, mesh, plane, tex } from './kit.js'
+import { box, canvas, cylinder, easedBox, group, mat, mesh, plane, revolve, tex } from './kit.js'
 import {
   alarm,
   black,
@@ -325,17 +325,7 @@ function cup(p, x, y, z, size, metal) {
     [0.051, 0.225],
     [0, 0.211],
   ]
-  mesh(
-    a,
-    new T.LatheGeometry(
-      silhouette.map(([r, h]) => new T.Vector2(r, h)),
-      40,
-    ),
-    metal,
-    0,
-    0,
-    0,
-  )
+  mesh(a, revolve(silhouette, 40), metal, 0, 0, 0)
   for (const [y, r] of [
     [0.165, 0.031],
     [0.303, 0.091],

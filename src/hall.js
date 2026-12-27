@@ -39,7 +39,7 @@ function windowBay(p, i) {
     glassZ = -0.17
   if (door) box(p, blue, 0, (2.94 + t) / 2, -0.15, w, 2.94 - t, 0.3)
   if (!door) {
-    trimWindow(p, w, b, t, i)
+    trimWindow(p, w, b, t)
     box(p, sand, 0, b / 2, -0.1295, w + 0.03, b, 0.33)
     box(p, oak, 0, b - 0.02, -0.055, w + 0.07, 0.046, 0.277)
     box(p, rubber, 0, 0.052, 0.039, w + 0.03, 0.104, 0.014)
@@ -109,17 +109,9 @@ function speaker(parent, x, y, z, ry) {
   cab.rotation.x = -0.155
   box(cab, black, 0, 0, 0, 0.465, 0.748, 0.356, 0.036)
   box(cab, rubber, 0, 0, 0.176, 0.428, 0.697, 0.025, 0.011)
-  for (let r of [0.168, 0.145, 0.056])
-    cylinder(
-      cab,
-      r === 0.145 ? black : rubber,
-      0,
-      -0.119,
-      r === 0.168 ? 0.196 : r === 0.145 ? 0.199 : 0.202,
-      r,
-      0.018,
-      32,
-    ).rotation.x = PI / 2
+  stud(cab, rubber, 0, -0.119, 0.196, 0.168, 0.018, 32)
+  stud(cab, black, 0, -0.119, 0.199, 0.145, 0.018, 32)
+  stud(cab, rubber, 0, -0.119, 0.202, 0.056, 0.018, 32)
   box(cab, black, 0, 0.187, 0.195, 0.347, 0.17, 0.027, 0.011)
   const map = canvas(64, 64, (c) => {
     c.fillStyle = '#333234'

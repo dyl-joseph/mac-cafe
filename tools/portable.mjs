@@ -11,6 +11,7 @@ const type = {
 }
 const prefix = (path) => 'data:' + type[extname(path)] + ';base64,'
 const dorm = process.argv.includes('--dorm')
+const dir = dorm ? '.build/dorm' : '.build/portable'
 const full = !dorm && process.argv.includes('--full')
 const dormAssets = new Set(
   [
@@ -26,7 +27,7 @@ const dormAssets = new Set(
   ].map(compactPath),
 )
 const assets = []
-for (const entry of readdirSync('dist', { recursive: true })) {
+for (const entry of readdirSync(dir, { recursive: true })) {
   const name = entry.split(sep).join('/')
   if (dorm && !dormAssets.has(name) && !/^(compact\/)?outside\/|^assets\/.*\.bin$/.test(name)) continue
   if (!type[extname(name)] || name.startsWith('font/') || name === 'welcome.jpg') continue
@@ -34,17 +35,17 @@ for (const entry of readdirSync('dist', { recursive: true })) {
   assets.push('/' + name)
 }
 let code = ''
-let page = read('dist/index.html', 'utf8')
+let page = read(dir + '/index.html', 'utf8')
   .replace(/<script type="module" crossorigin src="([^"]+)"><\/script>/, (_, path) => {
-    code = read('dist' + path, 'utf8').replaceAll('</script', '<\\/script')
+    code = read(dir + path, 'utf8').replaceAll('</script', '<\\/script')
     return ''
   })
   .replace(
     /<link rel="stylesheet" crossorigin href="([^"]+)">/,
     (_, path) =>
       '<style>' +
-      read('dist' + path, 'utf8').replace(/url\(["']?(\/[^"')]+)["']?\)/g, (_, asset) =>
-        dorm && asset === '/welcome.jpg' ? 'none' : 'url(' + prefix(asset) + read('dist' + asset).toString('base64') + ')',
+      read(dir + path, 'utf8').replace(/url\(["']?(\/[^"')]+)["']?\)/g, (_, asset) =>
+        dorm && asset === '/welcome.jpg' ? 'none' : 'url(' + prefix(asset) + read(dir + asset).toString('base64') + ')',
       ) +
       '</style>',
   )
@@ -61,12 +62,12 @@ const license = [
   .join('\n')
 async function* html() {
   const end = page.indexOf('</body>')
-  if (end < 0) throw Error('Missing </body> in dist/index.html')
+  if (end < 0) throw Error('Missing </body> in ' + dir + '/index.html')
   yield page.slice(0, end)
   for (const [i, path] of assets.entries()) {
     if (i) yield '\n'
     yield `<script type="application/octet-stream" data-asset="${path}">${prefix(path)}`
-    yield* createReadStream('dist' + path, { encoding: 'base64' })
+    yield* createReadStream(dir + path, { encoding: 'base64' })
     yield '</script>'
   }
   yield `<script type="module">

@@ -1,4 +1,4 @@
-import { existsSync, renameSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { chromium } from 'playwright-core'
 
 export function launchBrowser(args = [], { graphics = false } = {}) {
@@ -51,7 +51,7 @@ export async function openScene(page, url, { navigationTimeout = 90000, readyTim
   await enterCafe(page)
 }
 
-export async function downloadScene(page, url, target) {
+export async function downloadScene(page, url, target, stats) {
   await page.addInitScript(() => {
     window.download = (blob) => {
       const link = document.createElement('a')
@@ -60,14 +60,18 @@ export async function downloadScene(page, url, target) {
       link.click()
     }
   })
+  const folder = mkdtempSync(target + '.tmp-')
+  const scene = folder + '/scene.bin'
   try {
+    if (stats) await page.exposeFunction('stats', (rows) => writeFileSync(folder + '/stats.json', JSON.stringify(rows)))
     const [download] = await Promise.race([
       new Promise((_, reject) => page.once('pageerror', reject)),
       Promise.all([page.waitForEvent('download', { timeout: 90000 }), page.goto(url)]),
     ])
-    await download.saveAs(target + '.tmp')
-    renameSync(target + '.tmp', target)
+    await download.saveAs(scene)
+    renameSync(scene, target)
+    if (stats) renameSync(folder + '/stats.json', stats)
   } finally {
-    rmSync(target + '.tmp', { force: true })
+    rmSync(folder, { recursive: true, force: true })
   }
 }

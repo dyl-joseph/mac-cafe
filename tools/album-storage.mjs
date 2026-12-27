@@ -15,7 +15,7 @@ async function check(schema) {
   await context.route(url, (route) =>
     route.fulfill({
       contentType: 'text/html',
-      body: '<button id="album" hidden><img id="latest"></button>',
+      body: '<button id="album" hidden><img id="latest" alt=""></button>',
     }),
   )
   await page.goto(url)
@@ -138,6 +138,23 @@ async function check(schema) {
   assert(await picture.evaluate((img) => img.isConnected), 'returning to the list replaced a photo')
   await start()
   await badge(3, 1)
+  const read = (id) => other.evaluate(async (id) => (await import('/film.js')).film.get(id), id)
+  async function removedElsewhere(id) {
+    await other.evaluate(async (id) => (await import('/film.js')).film.remove(id), id)
+    await page.locator('#album-caption').fill('Stale edit')
+    await page
+      .locator('[data-part=unsaved]')
+      .filter({ hasText: /removed/ })
+      .waitFor()
+    await page.locator('[data-do=back]').click()
+    assert.equal(await page.locator(`[data-id="${id}"]`).count(), 0)
+    assert.equal(await read(id), undefined)
+  }
+  if (schema === 'legacy') {
+    await page.locator('#album').click()
+    await tile.click()
+    await removedElsewhere('extra')
+  }
   if (schema === 'new') {
     await other.evaluate(async () => {
       const { film } = await import('/film.js')
@@ -186,8 +203,75 @@ async function check(schema) {
     await prints.first().press('Enter')
     assert.deepEqual(await exported(), initial)
     assert.equal(await page.evaluate(() => window.exports), 1, 'reopening encoded the same photo twice')
+    await page.evaluate(() => {
+      const put = IDBObjectStore.prototype.put
+      IDBObjectStore.prototype.put = function (record) {
+        if (record.blob) throw new DOMException('Bytes only', 'DataCloneError')
+        return put.call(this, record)
+      }
+    })
     await page.locator('#album-caption').fill('Edited again')
     assert.notDeepEqual(await exported(), initial)
+
+    const year = page.locator('[name=year]')
+    await year.fill('1889')
+    assert.equal(await year.getAttribute('aria-invalid'), 'true')
+    await year.fill('')
+    assert.equal(await year.getAttribute('aria-invalid'), 'false')
+    await year.fill('202x')
+    assert(await page.locator('#album-year-help').isVisible())
+
+    const id = await prints.first().getAttribute('data-id')
+    assert.equal((await read(id)).caption, 'Edited again')
+    await removedElsewhere(id)
+
+    const next = await prints.first().getAttribute('data-id')
+    await prints.first().click()
+    await page.evaluate(async () => {
+      const { film } = await import('/film.js')
+      const remove = film.remove
+      film.remove = async (id) => {
+        await new Promise((resolve) => (window.resume = resolve))
+        await remove(id)
+      }
+    })
+    await page.locator('[data-do=ask]').click()
+    await page.locator('[data-do=remove]').click()
+    for (const selector of ['[data-do=keep]', '#album-caption', '[name=year]'])
+      assert(await page.locator(selector).isDisabled())
+    await page.locator('[data-do=back]').click()
+    assert(await prints.first().isDisabled())
+    await page.evaluate(() => window.resume())
+    await page.locator(`[data-id="${next}"]`).waitFor({ state: 'detached' })
+    await prints.first().click()
+    const caption = page.locator('#album-caption')
+    assert(await caption.isEnabled())
+    const last = await prints.first().getAttribute('data-id')
+    await page.evaluate(async () => {
+      const { film } = await import('/film.js')
+      const put = film.put
+      film.put = async (...args) => {
+        film.put = put
+        const id = await put(...args)
+        await new Promise((resolve) => (window.finishWrite = resolve))
+        return id
+      }
+      film.remove = async () => {
+        throw Error('Delete failed')
+      }
+    })
+    await caption.fill('Part')
+    await page.waitForFunction(() => window.finishWrite)
+    await caption.fill('Part two')
+    await page.locator('[data-do=ask]').click()
+    await page.locator('[data-do=remove]').click()
+    await page.evaluate(() => window.finishWrite())
+    await page
+      .locator('[data-part=status]')
+      .filter({ hasText: /couldn’t be removed/ })
+      .waitFor()
+    assert.equal((await read(last)).caption, 'Part two')
+    assert(await caption.isEnabled())
   }
   await context.close()
 }

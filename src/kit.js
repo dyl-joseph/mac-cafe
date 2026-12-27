@@ -105,6 +105,18 @@ export function mesh(p, g, m, x, y, z) {
 export function box(p, m, x, y, z, w, h, d, r = 0) {
   return mesh(p, r ? new RoundedBoxGeometry(w, h, d, 2, r) : new T.BoxGeometry(w, h, d), m, x, y, z)
 }
+export function geometry(xyz, uv, indices) {
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(xyz, 3))
+  g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+  g.setIndex(indices)
+  g.computeVertexNormals()
+  return g
+}
+export function revolve(points, segments, start, length) {
+  const profile = points.map(([r, y]) => new T.Vector2(r, y))
+  return new T.LatheGeometry(profile, segments, start, length)
+}
 export function easedBox(w, h, d, r, step = 0.095) {
   const size = [w, h, d]
   const steps = size.map((side) => Math.ceil(side / step) + 2)
@@ -146,6 +158,12 @@ export function plane(p, m, x, y, z, w, h, ry = 0, rx = 0, step = 0.1) {
   const a = mesh(p, new T.PlaneGeometry(w, h, Math.ceil(w / step), Math.ceil(h / step)), m, x, y, z)
   a.rotation.set(rx, ry, 0, 'YXZ')
   return a
+}
+export function randomStream(seed) {
+  return () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+}
+export function parkMiller(seed) {
+  return () => (seed = (seed * 16807) % 2147483647) / 2147483647
 }
 export function canvas(w, h, draw) {
   const c = document.createElement('canvas')

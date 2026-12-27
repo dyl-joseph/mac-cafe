@@ -1,7 +1,8 @@
 import * as T from 'three'
-import { box, cylinder, easedBox, group, mat, mesh, plane, tex } from './kit.js'
+import { box, cylinder, easedBox, group, mat, mesh, plane, revolve, tex } from './kit.js'
 import { black, matte, power, rubber, steel, tube } from './fixtures.js'
 import { bolster, weave } from './lounge.js'
+import { sectionalRows, ottomans } from './furniture.js'
 import { footprint } from './contact.js'
 
 const half = Math.PI / 2
@@ -14,10 +15,7 @@ function ottoman(p, fabric, seat) {
       footprint(p, s * 0.168, 0, d * 0.168, 0.044)
     }
   const shape = (m, section) => {
-    const g = new T.LatheGeometry(
-      section.map(([x, y]) => new T.Vector2(x, y)),
-      40,
-    )
+    const g = revolve(section, 40)
     const { position, uv } = g.attributes
     for (let i = 0; i < position.count; i++) {
       const x = position.getX(i),
@@ -203,7 +201,7 @@ export function seating(p, block) {
   seat.userData.albedo = [0.234, 0.222, 0.212]
   seat.sheenColor.set(0xc4bfb6)
   let position = 0
-  const row = (x, z, yaw, n) => {
+  for (const [, x, z, yaw, n] of sectionalRows) {
     const g = group(p, x, 0, z, yaw)
     const length = n * 0.737
     const side = Math.abs(Math.sin(yaw)) > 0.5
@@ -229,15 +227,7 @@ export function seating(p, block) {
       back.rotation.y = 0.017 * Math.sin(3.52 * position)
     }
   }
-  row(3.216, 32.598, half, 3)
-  row(4.804, 33.942, Math.PI, 3)
-  row(6.804, 32.956, -half, 2)
-  row(4.82, 26.902, 0, 4)
-  for (const [x, z] of [
-    [4.514, 32.45],
-    [5.277, 32.62],
-    [4.963, 31.862],
-  ]) {
+  for (const [, x, z] of ottomans) {
     ottoman(group(p, x, 0, z), fabric, seat)
     block(x, z, 0.56, 0.56)
   }

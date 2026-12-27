@@ -71,7 +71,6 @@ function drawPaper(ctx) {
   base.addColorStop(1, '#ece5d5')
   ctx.fillStyle = base
   ctx.fillRect(0, 0, width, height)
-  ctx.imageSmoothingEnabled = true
   ctx.drawImage(speckle(22, 27, 7, 7), 0, 0, width, height)
 
   ctx.save()

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { box, canvas, cylinder, easedBox, group, mat, mesh, plane, tex } from './kit.js'
+import { box, canvas, cylinder, easedBox, group, mat, mesh, plane, randomStream, tex } from './kit.js'
 import { black, bronze, matte, rubber, steel, stud, tube, white } from './fixtures.js'
 import { footprint } from './contact.js'
 import { bottledDrink, sodaCan } from './drinks.js'
@@ -201,8 +201,7 @@ function dispenser(p) {
     c.bezierCurveTo(152, 664, 345, 932, 540, 545)
     c.bezierCurveTo(398, 1032, 194, 661, -38, 1022)
     c.fill()
-    let seed = 138
-    const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+    const rand = randomStream(138)
     for (let i = 0; i < 500; i++) {
       const x = rand() * 512,
         y = rand() * 1008,

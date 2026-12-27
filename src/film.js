@@ -1,8 +1,13 @@
 let database,
   needsBytes = false
 
+function invalidate(opening) {
+  if (database === opening) database = null
+}
+
 function connect() {
-  database ??= new Promise((resolve, reject) => {
+  if (database) return database
+  const opening = new Promise((resolve, reject) => {
     const request = indexedDB.open('mac-cafe-album', 1)
     request.onupgradeneeded = () => {
       const photos = request.result.createObjectStore('photos', { keyPath: 'id' })
@@ -10,27 +15,29 @@ function connect() {
     }
     request.onsuccess = () => {
       const db = request.result
-      db.onclose = () => (database = null)
+      db.onclose = () => invalidate(opening)
       db.onversionchange = () => {
         db.close()
-        database = null
+        invalidate(opening)
       }
       resolve(db)
     }
     request.onerror = () => reject(request.error)
   }).catch((error) => {
-    database = null
+    invalidate(opening)
     throw error
   })
-  return database
+  database = opening
+  return opening
 }
 
 async function run(mode, act, again = true) {
-  const db = await connect()
+  const opening = connect()
+  const db = await opening
   try {
     return await new Promise((resolve, reject) => {
       const work = db.transaction('photos', mode)
-      const request = act(work.objectStore('photos'))
+      const request = act(work.objectStore('photos'), reject)
       // A quota failure can arrive after the request itself has succeeded.
       work.oncomplete = () => resolve(request.result)
       work.onabort = () => reject(work.error || request.error)
@@ -39,15 +46,31 @@ async function run(mode, act, again = true) {
     // Safari can drop the connection while the page is in the background.
     if (!again || !['InvalidStateError', 'UnknownError'].includes(error?.name)) throw error
     db.close()
-    database = null
+    invalidate(opening)
     return run(mode, act, false)
   }
 }
 
-async function put(photo) {
+async function put(photo, { updateIfPresent = false } = {}) {
+  function save(record) {
+    return run('readwrite', (photos, reject) => {
+      if (!updateIfPresent) return photos.put(record)
+      const key = photos.getKey(record.id)
+      key.onsuccess = () => {
+        if (key.result === undefined) return
+        try {
+          photos.put(record)
+        } catch (error) {
+          reject(error)
+        }
+      }
+      return key
+    })
+  }
+
   if (!needsBytes) {
     try {
-      return await run('readwrite', (photos) => photos.put(photo))
+      return await save(photo)
     } catch (error) {
       // Temporary WebKit profiles can store bytes but reject Blob values.
       if (!['UnknownError', 'DataCloneError'].includes(error.name)) throw error
@@ -55,8 +78,9 @@ async function put(photo) {
   }
   const { blob, ...fields } = photo
   const bytes = await blob.arrayBuffer()
-  await run('readwrite', (photos) => photos.put({ ...fields, bytes }))
+  const id = await save({ ...fields, bytes })
   needsBytes = true
+  return id
 }
 
 function decode({ bytes, ...photo }) {

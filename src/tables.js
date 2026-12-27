@@ -4,7 +4,7 @@ import { font } from './font.js'
 import { footprint } from './contact.js'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { wood, canvas } from './kit.js'
+import { wood, canvas, revolve, randomStream } from './kit.js'
 import { floorHeight } from './floor.js'
 
 const put = (group, mesh, x = 0, y = 0, z = 0) => {
@@ -418,7 +418,6 @@ function deskObjects(materials) {
       }
   })
   print(laptop, keyboard, 0.304, 0.105, 0, 0.0165, -0.042).rotation.x = -Math.PI / 2
-  // Raised, individually labelled keys. Each long key spans several columns.
   const rows = [
     'esc · · · · · · · · · · · · · ⏻',
     '` 1 2 3 4 5 6 7 8 9 0 - + delete',
@@ -611,24 +610,12 @@ function deskObjects(materials) {
   cylinder(shaft, iron, 0, 0.002, 0, 0.001, 0, 0.004, 6)
   shaft.rotation.z = Math.PI / 2
 
-  function cord(parent, material, points, r, segments = 24, closed = false) {
-    const curve = new T.CatmullRomCurve3(
-      points.map((p) => new T.Vector3(...p)),
-      closed,
-    )
-    return put(parent, new T.Mesh(new T.TubeGeometry(curve, segments, r, 7, closed), material))
+  function cord(parent, material, points, r, segments = 24) {
+    const curve = new T.CatmullRomCurve3(points.map((p) => new T.Vector3(...p)))
+    return put(parent, new T.Mesh(new T.TubeGeometry(curve, segments, r, 7), material))
   }
   function turned(parent, material, profile) {
-    return put(
-      parent,
-      new T.Mesh(
-        new T.LatheGeometry(
-          profile.map((p) => new T.Vector2(...p)),
-          56,
-        ),
-        material,
-      ),
-    )
+    return put(parent, new T.Mesh(revolve(profile, 56), material))
   }
 
   // A double-wall flask with a turned stainless lip, wide cap and folding bail.
@@ -700,7 +687,6 @@ function deskObjects(materials) {
   sticker.map = badge
   const wrap = new T.CylinderGeometry(0.04418, 0.04418, 0.033, 16, 1, true, -0.375, 0.75)
   put(flask, new T.Mesh(wrap, sticker), 0, 0.136, 0)
-  // Slightly curved pages on a laid-open lab notebook.
   const pages = new T.Group()
   box(pages, green, 0, 0.003, 0, 0.354, 0.005, 0.237, 0.002)
   const sheet = canvas(1440, 960, (c) => {
@@ -1137,8 +1123,7 @@ export function tables(scene, block) {
   }
   // Tiny scratches and worn clear coat break up window highlights.
   const scuffs = canvas(1024, 1024, (c) => {
-    let seed = 7384
-    const rand = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
+    const rand = randomStream(7384)
     c.fillStyle = '#bbbbbb'
     c.fillRect(0, 0, 1024, 1024)
     for (let i = 0; i < 5600; i++) {
@@ -1188,7 +1173,6 @@ export function tables(scene, block) {
       p.rotation.y = a
       if (!h && obj === 'notebook') footprint(p, 0, 0, 0, 0.156, 0.218, 0.003)
       if (obj === 'pencil' && h === 0.004) footprint(p, -0.095, -h, 0, 0.177, 0.008, 0.004)
-      return p
     }
     if (id === 0) {
       place('laptop', 0.355, 0.124, 0)

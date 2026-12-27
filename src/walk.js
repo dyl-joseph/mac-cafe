@@ -188,6 +188,7 @@ export function walk(camera, canvas, walls, wake = () => {}, support, navigation
     return Math.min(0, (roof - headroom - state.feet - start[1] - 0.28) / 2)
   }
   function clear(x, z, feet, restoring = false) {
+    const head = feet + minHeight - 1e-7
     if (
       x < bounds.left ||
       x > bounds.right ||
@@ -195,7 +196,7 @@ export function walk(camera, canvas, walls, wake = () => {}, support, navigation
       z > bounds.front ||
       !isOpen(x, z) ||
       feet + 0.00001 < floorHeight(x, z) ||
-      feet > ceiling - minHeight
+      head > ceiling
     )
       return false
     for (const [x0, z0, x1, z1, permanent] of walls) {
@@ -204,7 +205,7 @@ export function walk(camera, canvas, walls, wake = () => {}, support, navigation
     }
     if (!field) return true
     const hit = field.contact(x, z, feet, true)
-    if (!hit || hit.roof - feet < minHeight) return false
+    if (!hit || head > hit.roof) return false
     return restoring || Math.hypot(hit.dx, hit.dz) < 0.0001
   }
   function restore(view, ease = false) {

@@ -11,8 +11,7 @@
     400 15px/1.45 'Instrument Sans',
     sans-serif;
 }
-.album [hidden],
-.album-tray [hidden] {
+.album [hidden] {
   display: none !important;
 }
 
@@ -306,7 +305,6 @@
   transform: rotate(-0.5deg);
 }
 .album-pages li button:is(:hover, :focus-visible) {
-  background: none;
   transform: translateY(-4px);
 }
 .album-pages li button:focus-visible {
@@ -471,7 +469,6 @@
 }
 .album .album-main {
   display: flex;
-  flex: 1;
   align-items: center;
   justify-content: center;
   gap: 8px;
@@ -592,14 +589,11 @@
   .album-photo {
     overflow-y: auto;
     overscroll-behavior: contain;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
   }
   .album-panel {
     display: contents;
-  }
-  .album-photo {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    align-content: start;
   }
   .album .album-panel > * {
     margin-inline: max(20px, env(safe-area-inset-left)) max(20px, env(safe-area-inset-right));

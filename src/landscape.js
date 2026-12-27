@@ -1,7 +1,7 @@
 import { mailBay } from './floor.js'
 import { courtTrees, parkTrees, frontTrees, gardenShrubs, picnicSites } from './planting.js'
 import * as T from 'three'
-import { mat, plane, tex, cylinder, group, box } from './kit.js'
+import { mat, plane, tex, cylinder, group, box, parkMiller } from './kit.js'
 import { aged, iron, trim, verdigris } from './facadeStone.js'
 import { footprint } from './contact.js'
 
@@ -300,8 +300,7 @@ function construction(p) {
 }
 
 function details(p, front) {
-  let seed = 231017
-  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  const random = parkMiller(231017)
   const positions = [],
     normals = [],
     uv = []

@@ -1,10 +1,38 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { launchBrowser, openScene } from './browser.mjs'
+import { downloadScene, launchBrowser, openScene } from './browser.mjs'
+
+test('overlapping downloads use separate files and a failed download preserves the previous export', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'mac-cafe-scenes-'))
+  t.after(() => rmSync(dir, { recursive: true }))
+  const target = join(dir, 'input.bin')
+  const stats = join(dir, 'stats.json')
+  const page = (data) => ({
+    addInitScript() {},
+    once() {},
+    goto() {},
+    exposeFunction: (_, report) => report([data]),
+    waitForEvent: () => ({
+      async saveAs(path) {
+        writeFileSync(path, data)
+        if (data === 'partial') throw Error('interrupted')
+      },
+    }),
+  })
+  const save = (data) => downloadScene(page(data), 'about:blank', target, stats)
+  await Promise.all([save('first'), save('second')])
+  const scene = readFileSync(target, 'utf8')
+  assert.ok(['first', 'second'].includes(scene))
+  assert.deepEqual(JSON.parse(readFileSync(stats)), [scene])
+  await assert.rejects(save('partial'), /interrupted/)
+  assert.equal(readFileSync(target, 'utf8'), scene)
+  assert.deepEqual(JSON.parse(readFileSync(stats)), [scene])
+  assert.deepEqual(readdirSync(dir).sort(), ['input.bin', 'stats.json'])
+})
 
 test('scene startup reports broken modules and waits for a working scene', async (t) => {
   const browser = await launchBrowser()

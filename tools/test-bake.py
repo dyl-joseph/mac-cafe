@@ -1,9 +1,13 @@
 import os
+import resource
 import shutil
+import signal
 import subprocess
 from pathlib import Path
 from struct import pack
 from tempfile import TemporaryDirectory
+
+from PIL import Image
 
 
 def triangle(lamp_area, *, canopy=None):
@@ -35,6 +39,34 @@ def bake(root, *, reused=False, status=0, threads='2'):
     assert result.returncode == status, result.stderr
     assert ('Reusing' in result.stdout) == reused, result.stdout
     return (root / 'public/gi.bin').read_bytes()
+
+
+def check_io(root, original):
+    def limit_output():
+        signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+        resource.setrlimit(resource.RLIMIT_FSIZE, (3, 3))
+
+    solver = ['tools/bake', '32']
+
+    raw = root / 'tools/transmission.raw'
+    data = raw.read_bytes()
+    for invalid in (data[:-1], data + b'\0'):
+        raw.write_bytes(invalid)
+        assert subprocess.run(solver, cwd=root).returncode == 2
+
+    mask = root / 'public/transmission.png'
+    png = mask.read_bytes()
+    with Image.open(mask) as image:
+        black = Image.new('L', image.size)
+        Image.merge('RGB', (image.getchannel(0), black, black)).save(mask)
+        assert bake(root, reused=True) == original
+        image.transpose(Image.Transpose.TRANSPOSE).save(mask)
+        assert bake(root, status=1) == original
+        image.convert('LA').save(mask)
+        assert bake(root, status=1) == original
+    mask.write_bytes(png)
+    limited = subprocess.run(solver, cwd=root, preexec_fn=limit_output, capture_output=True)
+    assert limited.returncode == 5, limited.stderr
 
 
 def check_resume(root, expected):
@@ -76,8 +108,13 @@ with TemporaryDirectory() as folder:
     (root / 'public/gi.bin').unlink()
     assert bake(root, reused=True, threads='3') == original
 
+    check_io(root, original)
+    previous = root / 'previous.bin'
+    os.link(root / 'public/gi.bin', previous)
     scene.write_bytes(triangle(6))
     changed = bake(root)
+    assert previous.read_bytes() == original
+    print('Mask validation, short writes and atomic publication passed')
     assert len(original) == len(changed) == 9 and changed != original
     (root / 'tools/gi.bin').write_bytes(bytes(9))
     assert bake(root) == changed

@@ -7,7 +7,7 @@ const PI = Math.PI
 const paint = (c) => mat(c, 0.8, 0, { bumpMap: tex('paint.jpg', 4, 2, false), bumpScale: 0.00072 })
 const blue = paint(0x527d92),
   butter = paint(0xf3d7a4),
-  sand = paint(0xd3b582),
+  sand = paint(0xf2d5a3),
   ivory = paint(0xf5ebd2)
 const edge = wood(0xbe7a42),
   oak = wood(0xe4a768),
@@ -19,7 +19,6 @@ const bronze = mat(0x55402e, 0.38, 0.45),
   black = mat(0x1e1d20, 0.48, 0.25)
 const caulk = mat(0x715b42, 0.68)
 sand.map = tex('weave.jpg', 2.15, 1.75)
-sand.color.set(0xf2d5a3)
 for (const m of [sand, blue, butter, ivory]) m.userData.finish = 'wall'
 const alarm = mat(0xc52d19),
   porcelain = mat(0xe8dbbf)

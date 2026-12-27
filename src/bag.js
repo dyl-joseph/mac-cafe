@@ -1,8 +1,8 @@
 import { footprint } from './contact.js'
 import * as T from 'three'
-import { box, canvas, group, mat, mesh } from './kit.js'
+import { box, canvas, geometry, group, mat, mesh } from './kit.js'
 
-const { cos, sin, PI, exp, max, abs } = Math
+const { cos, sin, PI, max, abs } = Math
 const V = (x, y, z) => new T.Vector3(x, y, z)
 const signed = (x, p) => Math.sign(x) * abs(x) ** p
 const build = (p, m, geometry) => mesh(p, geometry, m, 0, 0, 0)
@@ -44,12 +44,7 @@ function panel(p, m, rows, cols, sample, w, h, flip = true) {
       }
     }
   }
-  const g = new T.BufferGeometry()
-  g.setAttribute('position', new T.Float32BufferAttribute(points, 3))
-  g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
-  g.setIndex(indices)
-  g.computeVertexNormals()
-  return build(p, m, g)
+  return build(p, m, geometry(points, uv, indices))
 }
 
 function tube(p, m, r, n, fn, end = 1, start = 0) {
@@ -228,20 +223,12 @@ export function bag(scene, block) {
       tube(p, binding, 0.0026, 152, (a) => f(a, t, 0.0015), PI, -PI)
     }
     const reach = front ? 1.52 : 1.92
-    for (const [t, size, m] of [
-      [0.04, 0.012, binding],
-      [0.04, 0.004, black],
-      [0.04, 0.0018, steel],
+    for (const [size, material, offset] of [
+      [0.012, binding, -0.008],
+      [0.004, black, 0.001],
+      [0.0018, steel, 0.004],
     ]) {
-      tube(
-        p,
-        m,
-        size,
-        114,
-        (a) => f(a, t, 0.001 + (m === binding ? -0.008 : m === black ? 0.001 : 0.004)),
-        reach,
-        -reach,
-      )
+      tube(p, material, size, 114, (a) => f(a, 0.04, 0.001 + offset), reach, -reach)
     }
     for (const t of [-0.084, 0.179]) {
       tube(p, indigo, 0.002, 110, (a) => f(a, t, 0.001), reach, -reach)

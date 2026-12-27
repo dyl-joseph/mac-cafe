@@ -1,3 +1,4 @@
+import { assertInViewport } from './browser-checks.mjs'
 import { devUrl } from './dev.mjs'
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
@@ -9,26 +10,32 @@ const page = await browser.newPage({ viewport: { width: 1120, height: 700 } })
 const start = Date.now()
 const ts = () => Date.now() - start
 const errors = []
-page.on('console', (msg) => {
-  console.log(ts(), msg.text().slice(0, 600))
-  if (msg.type() === 'error') errors.push(msg.text())
-})
-page.on('pageerror', (e) => {
-  console.log(e.stack)
-  errors.push(e.message)
-})
-async function shot(name) {
-  await page.screenshot({ path: output + '/' + name + '.jpg', quality: 90 })
-  console.log(name, ts())
-}
-try {
+async function open(page, url, options) {
+  page.on('console', (msg) => {
+    console.log(ts(), msg.text().slice(0, 600))
+    if (msg.type() === 'error') errors.push(msg.text())
+  })
+  page.on('pageerror', (e) => {
+    console.log(e.stack)
+    errors.push(e.message)
+  })
   if (process.env.OFFLINE) {
     await page.context().setOffline(true)
     page.on('request', (request) => {
       if (/^https?:/.test(request.url())) errors.push('Unexpected network request ' + request.url())
     })
-    await openScene(page, new URL('../release/Mac-Cafe.html', import.meta.url).href)
-  } else await openScene(page, process.env.URL || devUrl)
+  }
+  await openScene(page, url, options)
+}
+async function shot(name) {
+  await page.screenshot({ path: output + '/' + name + '.jpg', quality: 90 })
+  console.log(name, ts())
+}
+try {
+  const url = process.env.OFFLINE
+    ? new URL('../release/Mac-Cafe.html', import.meta.url).href
+    : process.env.URL || devUrl
+  await open(page, url)
   console.log(ts(), 'ready')
   await page.waitForTimeout(700)
   assert.doesNotMatch(await page.locator('body').innerText(), /\bREC\b/)
@@ -88,12 +95,11 @@ try {
     isMobile: true,
   })
   if (process.env.OFFLINE) {
-    await touch.context().setOffline(true)
     await touch.addInitScript(() => {
       delete Uint8Array.fromBase64
     })
   }
-  await openScene(touch, page.url(), { navigationTimeout: 30000 })
+  await open(touch, page.url(), { navigationTimeout: 30000 })
   for (const [width, height] of [
     [820, 1180],
     [1180, 820],
@@ -102,10 +108,7 @@ try {
     await touch.setViewportSize({ width, height })
     for (const selector of ['nav', '#pad', '#jump', '#location', '.touch-tip']) {
       const box = await touch.locator(selector).boundingBox()
-      assert(
-        box && box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height,
-        `${selector} must fit at ${width} × ${height}`,
-      )
+      assertInViewport(box, width, height, `${selector} must fit at ${width} × ${height}`)
     }
     await touch.getByRole('button', { name: 'Jump' }).tap()
     await touch.waitForFunction(() => document.body.classList.contains('moving'))

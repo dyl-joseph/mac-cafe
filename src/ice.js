@@ -1,10 +1,9 @@
 import { font } from './font.js'
 import * as T from 'three'
-import { box, canvas, cylinder, easedBox, mat, mesh, plane } from './kit.js'
+import { box, canvas, cylinder, easedBox, mat, mesh, plane, randomStream } from './kit.js'
 
 function brushedSteel() {
-  let seed = 1984
-  const random = () => (seed = (1664525 * seed + 1013904223) >>> 0) / 4294967296
+  const random = randomStream(1984)
   const grain = canvas(512, 1024, (c, w, h) => {
     c.fillStyle = '#f2f2f2'
     c.fillRect(0, 0, w, h)
@@ -254,9 +253,8 @@ function rubberMat(p) {
   casework(p, rubber, 0.61, 0, 0.009, 0.915, 1.725, 0.003)
 }
 
-export function iceMachine(parent) {
-  const p = parent,
-    steel = brushedSteel(),
+export function iceMachine(p) {
+  const steel = brushedSteel(),
     trim = mat(0xc9d1d5, 0.23, 0.65),
     charcoal = mat(0x404447, 0.39, 0.06),
     dark = mat(0x1e2124, 0.43),

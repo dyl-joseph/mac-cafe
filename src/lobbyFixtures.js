@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { box, canvas, cylinder, easedBox, group, mat, mesh, plane, tex, wood } from './kit.js'
+import { box, canvas, cylinder, easedBox, group, mat, mesh, plane, revolve, tex, wood } from './kit.js'
 import { alarm, black, bronze, edge, matte, porcelain, rubber, steel, stud, tube, white } from './fixtures.js'
 import { footprint } from './contact.js'
 import { font } from './font.js'
@@ -401,18 +401,7 @@ export function convex(p, yaw, r = 0.237, probe) {
 
 export function bin(p, block, x, z, angle = 0) {
   const a = group(p, x, 0, z, angle)
-  const lathe = (m, points) =>
-    mesh(
-      a,
-      new T.LatheGeometry(
-        points.map(([u, v]) => new T.Vector2(u, v)),
-        32,
-      ),
-      m,
-      0,
-      0,
-      0,
-    )
+  const lathe = (m, points) => mesh(a, revolve(points, 32), m, 0, 0, 0)
   lathe(taupe, [
     [0.17, 0.01],
     [0.183, 0.035],
@@ -568,7 +557,6 @@ export function flyer(p, x, y, z, index, w = 0.215, angle = 0) {
     c.fillStyle = accent
     c.lineWidth = 2.4
     if (n === 1 || n === 3) {
-      c.beginPath()
       for (let i = 0; i < 23; i++) {
         const x = (i - 11) * 4
         const h = 4 + Math.abs(Math.sin(2 * i + 0.7 * n) * Math.sin(i * 0.39)) * 29

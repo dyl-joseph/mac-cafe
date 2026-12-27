@@ -1,6 +1,5 @@
-import * as T from 'three'
 import { shadeTop } from './shades.js'
-import { group, box, mat, cylinder, easedBox, mesh, wood, tex } from './kit.js'
+import { box, mat, cylinder, easedBox, mesh, wood, tex, geometry } from './kit.js'
 
 const lacquer = wood(0xd6975c),
   returnWood = wood(0xa56a3f),
@@ -100,12 +99,7 @@ export function profile(parent, x, y, z, length, section, finish) {
     }
     offset += l * 2.6
   }
-  const geo = new T.BufferGeometry()
-  geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
-  geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
-  geo.setIndex(idx)
-  geo.computeVertexNormals()
-  return mesh(parent, geo, finish, x, y, z)
+  return mesh(parent, geometry(pos, uv, idx), finish, x, y, z)
 }
 export function cap(parent, x, y, z, w) {
   profile(
@@ -149,8 +143,7 @@ export function cap(parent, x, y, z, w) {
     ).rotation.x = Math.PI * 0.5
   }
 }
-export function trimWindow(p, w, b, t, index, drop) {
-  const g = group(p, 0, 0, 0)
+export function trimWindow(g, w, b, t) {
   for (let sign of [-1, 1]) {
     const cx = sign * w * 0.25,
       x = sign * (w * 0.5 - 0.012)
@@ -188,7 +181,7 @@ export function trimWindow(p, w, b, t, index, drop) {
       biscuit,
     )
     box(g, nickel, cx, 1.873, -0.089, 0.09, 0.014, 0.041, 0.006)
-    const hook = cylinder(g, nickel, cx, 1.886, -0.09, 0.018, 0.021, 16)
+    cylinder(g, nickel, cx, 1.886, -0.09, 0.018, 0.021, 16)
     box(g, tarnished, cx + 0.019, 1.9, -0.077, 0.075, 0.012, 0.018, 0.005).rotation.y = 0.28
     for (let j of [-1, 1]) {
       const ax = cx + 0.277 * j
@@ -201,7 +194,7 @@ export function trimWindow(p, w, b, t, index, drop) {
   }
   // Rail nosing, apron and MDF reveal.
   profile(
-    p,
+    g,
     0,
     b,
     0,
@@ -222,7 +215,7 @@ export function trimWindow(p, w, b, t, index, drop) {
     ],
     lip,
   )
-  box(p, returnWood, 0, b - 0.092, 0.046, w + 0.042, 0.012, 0.015)
+  box(g, returnWood, 0, b - 0.092, 0.046, w + 0.042, 0.012, 0.015)
 }
 export function shade(p, w, i, drop) {
   box(p, screen, 0, shadeTop - drop / 2, 0.032, w + 0.034, drop, 0.018)

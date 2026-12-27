@@ -3,7 +3,7 @@ import { barkLength, gardenShrubs } from './planting.js'
 import { font } from './font.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { canvas, fileTexture, group, mesh } from './kit.js'
+import { canvas, fileTexture, group, mesh, parkMiller } from './kit.js'
 
 const trees = [
   // Depth into the lawn, position along the wall, crown height
@@ -287,8 +287,7 @@ function nearTrees(parent, breeze, trees, hedge = false) {
   const V = T.Vector3
   const v = (x, y, z) => new V(x, y, z)
   const sun = v(-1, 0.42, -0.52).normalize()
-  let state = 17639
-  const random = () => (state = (state * 16807) % 2147483647) / 2147483647
+  const random = parkMiller(17639)
   const grove = trees ?? [
     [-6.78, -6.53, 1.08],
     [-5.96, 2.62, 0.92],

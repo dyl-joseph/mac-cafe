@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
 import { enterCafe, launchBrowser, measurePhoto } from './browser.mjs'
+import { assertInViewport, changeHash } from './browser-checks.mjs'
 import { devUrl } from './dev.mjs'
 
 const browser = await launchBrowser(['--enable-unsafe-swiftshader'], { graphics: true })
@@ -217,17 +218,7 @@ async function books(page) {
   page.on('request', (r) => {
     if (r.url().startsWith(archive)) images.push(r.url())
   })
-  const visit = (spot) =>
-    page.evaluate(
-      (hash) =>
-        new Promise((resolve) => {
-          addEventListener('hashchange', () => requestAnimationFrame(() => requestAnimationFrame(resolve)), {
-            once: true,
-          })
-          location.hash = hash
-        }),
-      spot,
-    )
+  const visit = (spot) => page.evaluate(changeHash, spot)
   await visit(table)
   if (!offline && !process.env.LIVE_UNT) {
     await page.waitForFunction(() => getComputedStyle(document.querySelector('#still')).opacity === '0')
@@ -264,6 +255,10 @@ async function books(page) {
   assert.equal(await cover.evaluate((img) => img.naturalWidth), 1500)
   await control('larger').click()
   await control('fit').click()
+  await cover.dblclick()
+  assert.equal(await control('fit').textContent(), '200%')
+  await cover.dblclick()
+  assert.equal(await control('fit').textContent(), '100%')
   assert.equal(images.length, 0, 'Opening or zooming the cover must not contact UNT')
   await page.keyboard.press('ArrowRight')
   await at('.source[href$="/m1/2/"]').waitFor()
@@ -322,8 +317,13 @@ async function books(page) {
   await at('.source[href$="/metadc179651/m1/1/"]').waitFor()
   assert.equal(await at('.heading').innerText(), 'Class of 1993')
   await at('.sheet[data-state="ready"] img').waitFor()
+  assert.equal(await at('.scrub').getAttribute('aria-valuetext'), 'Scan 1 of 80, Front cover')
+  await control('next').click()
+  assert.equal(await at('.scrub').getAttribute('aria-valuetext'), 'Scan 2 of 80')
   assert(!images.some((url) => url.includes('/m1/1/')), 'Cover links must also be local')
   await control('panel').click()
+  await search.fill('Parents’')
+  assert.match(await at('.found .row').innerText(), /Parents' pride/)
   await search.fill('mac cafe')
   assert.match(await at('.found .row').first().innerText(), /Mac Café photo/)
   await search.fill('page 48')
@@ -385,9 +385,22 @@ async function scanLoading(page) {
   denyDetail = false
   await retry.click()
   await reader.locator('.spread > .sheet[data-state=ready] img[src*="/full/max/"]').nth(1).waitFor()
+  const prefetched = [52, 53].map((n) =>
+    page.waitForEvent('requestfinished', (r) => r.url().includes('/m1/' + n + '/med_res/')),
+  )
+  await page.evaluate(() => (location.hash = 'book=2025.50'))
+  await Promise.all(prefetched)
+  await page.context().setOffline(true)
+  await page.keyboard.press('ArrowRight')
+  for (const n of [52, 53]) await reader.locator(`.spread > .sheet img[src*="/m1/${n}/"]`).waitFor()
+  await page.keyboard.press('ArrowRight')
+  await reader.locator('.spread > .sheet[data-state=failed]').nth(1).waitFor()
+  assert.match(await reader.locator('.spread').innerText(), /offline\. Scan 54/)
+  await page.context().setOffline(false)
+  await reader.locator('.spread > .sheet[data-state=ready]').nth(1).waitFor()
   await reader.locator('[data-do=close]').click()
   await page.unroute(archive + '**')
-  console.log('Verified scan progress, in-flight page turns and retrying detail over a readable preview')
+  console.log('Verified loading, retrying detail, turning pages offline and reconnecting')
 }
 
 async function slowScans(page) {
@@ -415,6 +428,8 @@ async function slowScans(page) {
     await page.setViewportSize({ width: 1920, height: 1260 })
     const readable = reader.locator('.sheet[aria-busy=true] img[src*="/med_res/"]')
     await readable.nth(1).waitFor({ timeout: 5000 })
+    const badge = reader.locator('.sheet[data-state=refining] .note').first()
+    assert.equal(await badge.evaluate((n) => getComputedStyle(n, '::before').width), '15px')
     fallback.resolve()
     await page.clock.fastForward(9000)
     assert.equal(await readable.count(), 2, 'The preview stays visible while higher detail is slow')
@@ -471,10 +486,7 @@ async function touch(seat, book) {
     await page.setViewportSize({ width, height })
     for (const button of await at('#hud nav button:visible, #seatActions button:visible').all()) {
       const box = await button.boundingBox()
-      assert(
-        box && box.x >= 0 && box.x + box.width <= width && box.y >= 0 && box.y + box.height <= height,
-        'Control outside viewport at ' + width,
-      )
+      assertInViewport(box, width, height, 'Control outside viewport at ' + width)
     }
   }
   await at('#stand').tap()
@@ -490,6 +502,7 @@ async function touch(seat, book) {
 
 async function directShelf() {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true })
+  page.on('pageerror', (error) => errors.push(error.message))
   const requests = []
   page.on('request', (request) => {
     if (request.url().startsWith(archive) || /\.bin\b|\/welcome\.jpg/.test(request.url()))

@@ -20,8 +20,3 @@ fi
 threads=$(($(getconf _NPROCESSORS_ONLN) - 2))
 ((threads >= 4)) || threads=4
 OMP_NUM_THREADS="${OMP_NUM_THREADS:-$threads}" python3 tools/solve.py "$@"
-if [[ "${2:-}" == --dorm ]]; then
-  cp tools/dorm-gi.bin src/dorm/gi.bin
-else
-  cp tools/gi.bin public/gi.bin
-fi

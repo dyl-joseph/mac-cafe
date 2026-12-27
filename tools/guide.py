@@ -1,6 +1,7 @@
 import base64
 import json
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from zipfile import ZipFile, ZIP_DEFLATED, ZIP_STORED
 
 from PIL import Image
@@ -68,7 +69,10 @@ html = html.replace('TOUR_DATA', json.dumps([(*row, links[row[0]]) for row in to
 index = gallery / 'index.html'
 index.write_text(html)
 files.append(index)
-with ZipFile(release / 'McConnell-Interiors.zip', 'w') as archive:
-    for file in files:
-        archive.write(file, file.relative_to(release), ZIP_STORED if file.suffix == '.jpg' else ZIP_DEFLATED)
+with TemporaryDirectory(dir=release) as folder:
+    package = Path(folder) / 'McConnell-Interiors.zip'
+    with ZipFile(package, 'w') as archive:
+        for file in files:
+            archive.write(file, file.relative_to(release), ZIP_STORED if file.suffix == '.jpg' else ZIP_DEFLATED)
+    package.replace(release / package.name)
 print(f'Packaged {len(tour)} full-resolution indoor views, the guide and the portable walkthrough.')

@@ -1,6 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { readFileSync } from 'node:fs'
 import { launchBrowser, openScene } from './browser.mjs'
+import { deviceProfile } from './browser-checks.mjs'
 import { devUrl } from './dev.mjs'
 
 const browser = await launchBrowser(['--enable-unsafe-swiftshader'], { graphics: true })
@@ -154,20 +155,23 @@ try {
       if (target !== this.READ_FRAMEBUFFER) screen = !frame
       return bind.call(this, target, frame)
     }
-    for (const name of ['drawElements', 'drawArrays']) {
+    for (const name of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) {
+      const indexed = name.startsWith('drawElements')
+      const instanced = name.endsWith('Instanced')
       const draw = gl[name]
       gl[name] = function (...args) {
         stats.draws++
-        const triangles = args[0] === this.TRIANGLES ? args[name === 'drawElements' ? 1 : 2] / 3 : 0
+        const instances = instanced ? args.at(-1) : 1
+        const triangles = args[0] === this.TRIANGLES ? (args[indexed ? 1 : 2] / 3) * instances : 0
         stats.triangles += triangles
-        if (pixels === 1 && name === 'drawElements') staging.triangles += triangles
+        if (pixels === 1 && indexed) staging.triangles += triangles
         if (screen) {
           stats.frames++
           stats.smallestScene = Math.min(stats.smallestScene, stats.primary)
           stats.largestScene = Math.max(stats.largestScene, stats.primary)
           stats.primary = 0
         } else if (pixels === this.drawingBufferWidth * this.drawingBufferHeight) {
-          if (vertexArray && name === 'drawElements') {
+          if (vertexArray && indexed) {
             if (!triangleCounts.has(vertexArray)) triangleCounts.set(vertexArray, triangles)
             else if (triangleCounts.get(vertexArray) !== triangles) stats.changedMeshes++
           }
@@ -219,14 +223,7 @@ try {
   }
   await checkImages()
   await page.waitForTimeout(450)
-  const { software, compact } = await page.evaluate(() => {
-    const gl = document.querySelector('canvas').getContext('webgl2')
-    const ext = gl.getExtension('WEBGL_debug_renderer_info')
-    return {
-      software: ext && /swiftshader|llvmpipe|software/i.test(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)),
-      compact: matchMedia('(pointer: coarse)').matches || navigator.deviceMemory <= 4,
-    }
-  })
+  const { software, compact } = await page.evaluate(deviceProfile)
   const quality = page.getByLabel('Rendering quality')
   assert.equal(await quality.inputValue(), 'fine')
   assert((await read()).frames > 0, 'the room must draw before it goes idle')

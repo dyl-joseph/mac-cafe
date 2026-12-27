@@ -2,7 +2,6 @@ import { launchBrowser, openScene } from './browser.mjs'
 import { devUrl } from './dev.mjs'
 import fs from 'node:fs'
 import { gzipSync } from 'node:zlib'
-fs.mkdirSync('research', { recursive: true })
 const destination = process.env.SHOTS || 'research'
 fs.mkdirSync(destination, { recursive: true })
 const probe = process.argv[2] === 'probe'

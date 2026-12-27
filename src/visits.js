@@ -49,12 +49,11 @@ export function visits({ controls, camera, canvas, targets, capture }) {
     if (hash === '#cafe') controls.reset()
     else if (!view || !controls.restore(view)) {
       notify('This spot is unavailable.')
-      return false
+      return
     }
     dismissNotice()
     clearAim()
     if (view?.seat && !modal()) seatHint()
-    return true
   }
   const photos = album({ show, copy, visit, capture })
   const open = yearbooks({ show, copy })
