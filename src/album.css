@@ -188,6 +188,7 @@
 .album h2 {
   margin: 0;
   font-size: 25px;
+  font-family: var(--bold-font);
   font-weight: 600;
   line-height: 1.15;
   letter-spacing: -0.02em;
@@ -458,6 +459,7 @@
   border-color: var(--pine);
   background: #14392b1f;
   color: var(--pine);
+  font-family: var(--bold-font);
   font-weight: 600;
 }
 .album-actions {

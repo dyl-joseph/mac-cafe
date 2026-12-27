@@ -259,6 +259,7 @@ async function books(page) {
   await at('[data-year="2025"]').click()
   const cover = at('.sheet[data-state="ready"] img')
   await cover.waitFor()
+  assert.equal(await at('.heading').innerText(), 'Class of 2025')
   assert.match(await at('.source').getAttribute('href'), /metadc2476437\/m1\/1\//)
   assert.equal(await cover.evaluate((img) => img.naturalWidth), 1500)
   await control('larger').click()
@@ -299,7 +300,7 @@ async function books(page) {
   if (other) {
     const second = at('.saved .row').nth(1)
     await second.waitFor()
-    assert.match(await second.innerText(), /1993, scan 52/)
+    assert.match(await second.innerText(), /Class of 1993, scan 52/)
     await other.locator('.yearbooks [data-do=bookmark]').click()
     await second.waitFor({ state: 'hidden' })
     await other.close()
@@ -308,16 +309,18 @@ async function books(page) {
   await at('.source[href$="/m1/11/"]').waitFor()
   await control('shelf').click()
   await at('[data-year="2026"]').click()
-  assert.match(await at('.subtitle').innerText(), /2026.*junior/i)
+  assert.match(await at('.heading').innerText(), /^Class of 2026\s+Junior pages only$/)
   assert.match(await at('.source').getAttribute('href'), /metadc2476437\/m1\/11\/$/)
   await control('shelf').click()
+  assert.match(await at('.subtitle').innerText(), /from the UNT Digital Library/)
   await at('[data-year="2021"]').click()
-  assert.match(await at('.subtitle').innerText(), /2021.*junior/i)
+  assert.match(await at('.heading').innerText(), /^Class of 2021\s+Junior pages only$/)
   assert.match(await at('.source').getAttribute('href'), /\/m1\/12\/$/)
   await page.evaluate(() => {
     location.hash = 'book=1993.1'
   })
   await at('.source[href$="/metadc179651/m1/1/"]').waitFor()
+  assert.equal(await at('.heading').innerText(), 'Class of 1993')
   await at('.sheet[data-state="ready"] img').waitFor()
   assert(!images.some((url) => url.includes('/m1/1/')), 'Cover links must also be local')
   await control('panel').click()
@@ -496,8 +499,19 @@ async function directShelf() {
   await page.goto(new URL('/yearbooks', url).href)
   assert.equal(await page.title(), 'TAMS yearbooks · Mac Café')
   const shelf = page.locator('.yearbooks .covers')
-  await shelf.locator('[data-year="2025"]').tap()
+  const family = (el) => getComputedStyle(el).fontFamily
+  const card = shelf.locator('[data-year="2025"]')
+  assert.match(await card.locator('strong').evaluate(family), /^"?Rethink Sans/)
+  assert.match(await card.locator('small').evaluate(family), /^"?Instrument Sans/)
+  await card.tap()
   await page.locator('.sheet[data-state="ready"] img').waitFor()
+  assert.match(await page.locator('#yearbooks-title').evaluate(family), /^"?Rethink Sans/)
+  assert(
+    await page.evaluate(async () => {
+      await document.fonts.ready
+      return [...document.fonts].some((face) => face.family === 'Rethink Sans' && face.status === 'loaded')
+    }),
+  )
   assert.equal(new URL(page.url()).hash, '#book=2025.1')
   await page.reload()
   await page.locator('.sheet[data-state="ready"] img').waitFor()
@@ -526,6 +540,24 @@ async function directShelf() {
   assert(await shelf.isVisible(), 'Escape on the class picker must not close the page')
   assert.equal(await page.locator('canvas').count(), 0)
   assert.deepEqual(requests, [], 'The class picker should open without the room or the archive')
+  await page.route(archive + '**', (route) => route.fulfill({ path: sample }))
+  for (const [year, scan] of [[2021, 12], [2026, 11]]) {
+    await shelf.locator(`[data-year="${year}"]`).tap()
+    const label = `Class of ${year}, scan ${scan}`
+    const source = await page.locator('.source').getAttribute('href')
+    await page.locator('[data-do=bookmark]').tap()
+    await page.locator('[data-do=shelf]').tap()
+    const saved = page.locator('.saved .row')
+    assert.equal(await saved.locator('span').textContent(), label)
+    assert.equal(await page.locator('.saved .remove').getAttribute('aria-label'), 'Remove bookmark, ' + label)
+    await saved.tap()
+    assert.equal(await page.locator('#yearbooks-title').textContent(), `Class of ${year}`)
+    assert.equal(await page.locator('.source').getAttribute('href'), source)
+    await page.locator('.sheet img').first().waitFor()
+    assert((await page.locator('.sheet img').first().getAttribute('alt')).startsWith(label))
+    await page.locator('[data-do=bookmark]').tap()
+    await page.locator('[data-do=shelf]').tap()
+  }
   await shelf.locator('[data-year="2025"]').tap()
   const toast = page.locator('.yearbooks .toast')
   for (const [width, height, control] of [

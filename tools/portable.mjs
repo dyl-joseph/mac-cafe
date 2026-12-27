@@ -52,6 +52,7 @@ const license = [
   'node_modules/three/LICENSE',
   'node_modules/meshoptimizer/LICENSE.md',
   'public/font/instrumentsans.txt',
+  'public/font/rethinksans.txt',
   'public/font/caveat.txt',
   'public/outside/SOURCES.md',
   ...(dorm ? [] : ['public/covers/SOURCES.md']),

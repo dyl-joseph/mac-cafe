@@ -85,9 +85,7 @@
   outline-offset: 2px;
 }
 .yearbooks h3 {
-  font:
-    600 13px/1.3 'Instrument Sans',
-    sans-serif;
+  font: 600 13px/1.3 var(--bold-font);
   color: var(--soft);
 }
 
@@ -145,6 +143,7 @@
 .yearbooks h2 {
   font-size: 22px;
   line-height: 1.16;
+  font-family: var(--bold-font);
   font-weight: 650;
   letter-spacing: -0.028em;
 }
@@ -157,8 +156,12 @@
   font-size: 13px;
   color: var(--soft);
 }
-.yearbooks .subtitle.junior {
+.yearbooks .subtitle:empty {
+  display: none;
+}
+.yearbooks [data-view='book'] .subtitle {
   color: var(--amber);
+  font-family: var(--bold-font);
   font-weight: 600;
 }
 
@@ -176,6 +179,7 @@
 }
 .yearbooks .missing {
   margin-bottom: 22px;
+  font-family: var(--bold-font);
   font-weight: 600;
   color: var(--amber);
 }
@@ -233,6 +237,7 @@
 .yearbooks .unavailable {
   place-items: center;
   color: var(--soft);
+  font-family: var(--bold-font);
   font-weight: 600;
 }
 .yearbooks .junior .board {
@@ -349,6 +354,7 @@
 .yearbooks .row[aria-current] {
   background: #0c46301c;
   color: var(--pine);
+  font-family: var(--bold-font);
   font-weight: 600;
 }
 .yearbooks .remove {
@@ -538,6 +544,7 @@
   border-radius: 8px;
   background: var(--pine);
   color: #fffdf8;
+  font-family: var(--bold-font);
   font-weight: 600;
 }
 .yearbooks .plain:is(:hover, :focus-visible) {
@@ -663,6 +670,7 @@
   line-height: 1.35;
 }
 .yearbooks .source {
+  font-family: var(--bold-font);
   font-weight: 600;
 }
 
@@ -765,13 +773,13 @@
   }
 }
 @media (max-width: 379px) {
-  .yearbooks [data-view='book'] .heading > * {
+  .yearbooks [data-view='book'] .subtitle {
     white-space: normal;
     font-size: 12px;
     line-height: 1.15;
   }
   .yearbooks [data-view='book'] h2 {
-    font-size: 16px;
+    font-size: min(16px, 4.4vw);
   }
 }
 @media (hover: none) {

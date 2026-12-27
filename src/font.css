@@ -12,6 +12,19 @@
   font-display: swap;
 }
 @font-face {
+  font-family: 'Rethink Sans';
+  src: url(/font/rethinksans.ttf) format('truetype');
+  font-weight: 400 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Rethink Sans';
+  src: url(/font/rethinksans-italic.ttf) format('truetype');
+  font-weight: 400 800;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
   font-family: 'Caveat';
   src: url(/font/caveat.ttf) format('truetype');
   font-weight: 600;

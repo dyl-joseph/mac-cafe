@@ -32,7 +32,10 @@ try {
   console.log(ts(), 'ready')
   await page.waitForTimeout(700)
   assert.doesNotMatch(await page.locator('body').innerText(), /\bREC\b/)
-  assert.match(await page.locator('h1').evaluate((el) => getComputedStyle(el).fontFamily), /Instrument Sans/)
+  const family = (el) => getComputedStyle(el).fontFamily
+  assert.match(await page.locator('h1').evaluate(family), /^"?Instrument Sans/)
+  assert.match(await page.locator('#camera').evaluate(family), /^"?Rethink Sans/)
+  assert.match(await page.locator('#chooseRoom').evaluate(family), /^"?Rethink Sans/)
   assert(
     await page.evaluate(() =>
       [...document.fonts].some((face) => face.family.includes('Instrument Sans') && face.status === 'loaded'),

@@ -50,7 +50,7 @@ export async function loadIrradiance(model, path) {
 }
 
 async function wholeRoom() {
-  const url = window.macAssets?.['/room.bin'] || '/room.bin?rev=hall-4'
+  const url = window.macAssets?.['/room.bin'] || '/room.bin?rev=hall-5'
   const room = await loadBinary(url, 'Unable to load the room')
   return async (start, end) => new Uint8Array(room, start, end - start)
 }
