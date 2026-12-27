@@ -35,6 +35,7 @@ const room = extract(({ document, window, lastAction }) => {
     width,
     height,
     clipped,
+    resetFocused: document.activeElement?.id === 'reset',
     menuFocused: quality === document.activeElement,
     pressed:
       lastAction && typeof lastAction === 'object' && 'PressKey' in lastAction ? lastAction.PressKey.code : 0,
@@ -53,6 +54,9 @@ const room = extract(({ document, window, lastAction }) => {
         ? [...quality.options].map((option) => option.text.split('·')[0].trim())
         : [],
     mode: quality?.value ?? '',
+    selectedIndex: quality?.selectedIndex ?? -1,
+    selectedSize: quality?.selectedOptions[0]?.text.split('·')[1]?.trim() ?? '',
+    canvasSize: canvas ? `${canvas.width} × ${canvas.height}` : '',
     hiddenFocus: !!document.activeElement?.closest('[inert]'),
     hiddenInput:
       !!hud?.hasAttribute('inert') &&
@@ -94,11 +98,17 @@ export const shortcutsTakeEffect = always(() => {
     return true
   })
 })
+export const qualityReleasesFocus = always(() => {
+  const { menuFocused, mode } = room.current
+  return !menuFocused || next(() => room.current.mode === mode || !room.current.menuFocused)
+})
 export const qualityChoices = always(() => {
-  const { ready, modes, mode } = room.current
+  const { ready, modes, mode, selectedSize, canvasSize } = room.current
   return (
     !ready ||
-    (modes.join(',') === 'Power saver,Balanced,High detail' && ['saver', 'balanced', 'fine'].includes(mode))
+    (modes.join(',') === 'Power saver,Balanced,High detail' &&
+      ['saver', 'balanced', 'fine'].includes(mode) &&
+      selectedSize === canvasSize)
   )
 })
 
@@ -146,6 +156,15 @@ const albumButtons = clicks.filter((action) => {
       ['Close album', 'All photos', 'Go to this spot', 'Remove photo', 'Keep', 'Remove'].includes(name))
   )
 })
+const tab = actions(() => [{ PressKey: { code: 9 } }])
+const presets = actions(() => {
+  const { resetFocused, menuFocused, modes, selectedIndex } = room.current
+  if (resetFocused) return [{ PressKey: { code: 9, shift: true } }]
+  if (!menuFocused) return []
+  return modes
+    .filter((_, i) => i !== selectedIndex)
+    .map((name) => ({ PressKey: { code: name.charCodeAt(0) } }))
+})
 const keys = actions(() =>
   [9, 27, 32, 37, 38, 39, 40, 65, 68, 70, 72, 82, 83, 87].map((code) => ({ PressKey: { code } })),
 )
@@ -189,6 +208,8 @@ const destinations = clicks.filter(
 )
 const playing = () => room.current.ready && !room.current.modal
 export const play = weighted([
+  [3, tab.when(() => playing() && !room.current.hidden)],
+  [16, presets.when(playing)],
   [5, keys.when(playing)],
   [1, visits.when(playing)],
   [3, toolbar.when(playing)],
