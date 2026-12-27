@@ -111,6 +111,8 @@ const localScans = {
 }
 
 async function checkBuild(kind = 'game') {
+  // The source route server leaves Vite in development mode, which loads remote debug analytics.
+  process.env.NODE_ENV = 'production'
   const shelf = kind === 'shelf'
   const packed = kind === 'entry'
   const outDir = mkdtempSync(join(tmpdir(), 'mac-cafe-'))
