@@ -45,13 +45,12 @@ try {
   if (packed) {
     const stalled = await browser.newPage()
     const held = Promise.withResolvers()
-    const seen = new Set()
-    await stalled.route(/\.(js|dat|webp)$/, async (route) => {
+    const attempts = new Map()
+    await stalled.route(/\.(js|dat|webp|ttf|jpg)$/, async (route) => {
       const url = route.request().url()
-      if (!seen.has(url)) {
-        seen.add(url)
-        await held.promise
-      }
+      const attempt = (attempts.get(url) ?? 0) + 1
+      attempts.set(url, attempt)
+      if (attempt !== 2) await held.promise
       await route.continue()
     })
     try {
@@ -65,11 +64,23 @@ try {
       await stalled.locator('body.moving > canvas').waitFor({ timeout: 3000 })
       await stalled.keyboard.up('ArrowRight')
       assert.equal(await stalled.locator('body > canvas').count(), 1)
+      await stalled.waitForFunction(
+        () =>
+          getComputedStyle(document.querySelector('#still')).backgroundImage !== 'none' &&
+          ['Instrument Sans', 'Rethink Sans'].every((family) =>
+            [...document.fonts].some(
+              (font) => font.family === family && font.style === 'normal' && font.status === 'loaded',
+            ),
+          ),
+        null,
+        { timeout: 7000 },
+      )
+      assert(![...attempts.keys()].some((url) => url.endsWith('-italic.ttf')))
     } finally {
       held.resolve()
       await stalled.close()
     }
-    console.log('Entered and turned in the café while the original downloads were still stalled')
+    console.log('Entered and turned in the café with only one successful download per file')
   }
 
   for (const path of ['/?quality=fine', '/yearbooks#book=2025.1']) {

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { posix, resolve } from 'node:path'
 import { gunzipSync, gzipSync } from 'node:zlib'
 import { defineConfig } from 'vite'
 import { openZones } from './src/floor.js'
@@ -33,21 +33,64 @@ function roomBoundaries(room) {
   return [...new Set([...cuts, room.length])]
 }
 
-function startScene(modules) {
+async function startScene(modules, styles) {
   window.sceneFile = sceneDownloads()
-  Promise.all(modules.map((url) => window.sceneFile(url)))
-    .then(() => import(modules[0]))
-    .catch(() => {
-      document.getElementById('arrivals').close()
-      document.documentElement.classList.add('unavailable')
-      document.querySelector('#retry button').focus()
-    })
+  const urls = []
+  function apply(rule) {
+    const style = document.createElement('style')
+    style.textContent = rule
+    document.head.append(style)
+  }
+  function local(file) {
+    const url = URL.createObjectURL(file)
+    urls.push(url)
+    return url
+  }
+  try {
+    const search = new URLSearchParams(location.search)
+    if (search.has('full') || search.has('probe')) {
+      for (const [, rule] of styles) apply(rule)
+      return await import(modules[0].url)
+    }
+
+    const files = modules.map(({ url, integrity }) => window.sceneFile(url, integrity))
+    for (const [url, rule] of styles) {
+      window.sceneFile(url).then(
+        (file) => apply(rule.replace(url, URL.createObjectURL(file))),
+        () => apply(rule),
+      )
+    }
+    const [entry, ...dependencies] = await Promise.all(files)
+    let code = await entry.text()
+    for (const [i, file] of dependencies.entries()) {
+      code = code.replace(modules[i + 1].specifier, JSON.stringify(local(file)))
+    }
+    await import(local(new Blob([code], { type: 'text/javascript' })))
+  } catch {
+    document.getElementById('arrivals').close()
+    document.documentElement.classList.add('unavailable')
+    document.querySelector('#retry button').focus()
+  } finally {
+    for (const url of urls) URL.revokeObjectURL(url)
+  }
 }
 
-function sceneEntry(html, { path, bundle }) {
-  if (path !== '/index.html') return
+function sceneEntry(_, bundle) {
+  const html = bundle['index.html']
   const modules = []
-  const page = html
+  const styles = new Map()
+  function inlineStyle(_, path) {
+    const css = bundle[path.slice(1)].source
+    const startup =
+      /[^{}]*\{[^{}]*url\((\/welcome\.jpg|\/font\/(?:instrument|rethink)sans(?:-italic)?\.ttf)\)[^{}]*\}/g
+    const rest = css.replace(startup, (rule, url) => {
+      const regular = url.replace('-italic.ttf', '.ttf')
+      styles.set(regular, (styles.get(regular) ?? '') + rule)
+      return ''
+    })
+    return '<style>' + rest + '</style>'
+  }
+  const page = html.source
     .replace(/<script type="module" crossorigin src="([^"]+)"><\/script>/, (_, url) => {
       modules.push(url)
       return ''
@@ -56,22 +99,24 @@ function sceneEntry(html, { path, bundle }) {
       modules.push(url)
       return ''
     })
-    .replace(
-      /<link rel="stylesheet" crossorigin href="([^"]+)">/g,
-      (_, url) => '<style>' + bundle[url.slice(1)].source + '</style>',
-    )
-  if (!modules.length || !bundle[modules[0].slice(1)].isEntry) throw Error('Missing scene entry module')
-  return {
-    html: page,
-    tags: [
-      {
-        tag: 'script',
-        attrs: { type: 'module' },
-        children: [sceneDownloads, startScene, 'startScene(' + JSON.stringify(modules) + ')'].join('\n'),
-        injectTo: 'head',
-      },
-    ],
-  }
+    .replace(/<link rel="stylesheet" crossorigin href="([^"]+)">/g, inlineStyle)
+  const entry = bundle[modules[0]?.slice(1)]
+  if (!entry?.isEntry) throw Error('Missing scene entry module')
+  const scripts = modules.map((url) => {
+    const chunk = bundle[url.slice(1)]
+    const integrity = 'sha256-' + createHash('sha256').update(chunk.code).digest('base64')
+    if (chunk === entry) return { url, integrity }
+    const specifier = JSON.stringify('./' + posix.relative(posix.dirname(modules[0]), url))
+    if (chunk.imports.length || chunk.dynamicImports.length || entry.code.split(specifier).length !== 2)
+      throw Error('Expected a direct scene dependency with one import: ' + url)
+    return { url, integrity, specifier }
+  })
+  const loader = [
+    sceneDownloads,
+    startScene,
+    'startScene(' + JSON.stringify(scripts) + ',' + JSON.stringify([...styles]) + ')',
+  ].join('\n')
+  html.source = page.replace('</head>', () => '<script type="module">' + loader + '</script></head>')
 }
 
 function roomParts() {
@@ -106,7 +151,7 @@ function roomParts() {
   if (start !== pixels.length) throw Error('Rebake reflections for updated probe sizes')
   return {
     name: 'room-parts',
-    transformIndexHtml: sceneEntry,
+    generateBundle: { order: 'post', handler: sceneEntry },
     config: () => ({
       define: {
         'import.meta.env.ROOM_PARTS': JSON.stringify({ size: room.length, parts }),
