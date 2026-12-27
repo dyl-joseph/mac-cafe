@@ -1,3 +1,4 @@
+body:not(:has(> canvas)) #hud :is(header, #location),
 body:has(#arrivals[open]) #hud {
   visibility: hidden;
 }

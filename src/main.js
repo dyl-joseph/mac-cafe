@@ -48,11 +48,11 @@ async function init() {
     document.getElementById('destination').hidden = !!window.macAssets
   } else if (!test && !full && !search.has('room') && openZones.includes('lobby')) {
     const heading = document.querySelector('#location h1')
-    const buttons = arrivals.querySelectorAll('.destinations button')
-    for (const button of buttons) {
-      if (button.value === location.hash) heading.textContent = button.textContent
-    }
-    if (!location.hash) {
+    if (location.hash) {
+      const rooms = arrivals.querySelectorAll('.destinations button')
+      const room = Array.from(rooms).find((button) => button.value === location.hash)
+      heading.textContent = room?.textContent ?? ''
+    } else {
       arrivals.onsubmit = ({ submitter }) => {
         if (submitter.value !== '#yearbooks') heading.textContent = submitter.textContent
       }
@@ -116,7 +116,6 @@ async function init() {
     // The native dialog also accepts a destination while the model downloads.
     const opening = !test && targets && readView(location.hash || arrivals.returnValue, targets.seats)
     if (opening) controls.restore(opening)
-    // Apply the initial pose before loading its room. A later choice owns the heading until visits takes over.
     controls.update(0)
     const { x, z } = camera.position
     if (stream) await stream.load(test ? stream.missing : [zoneAt(x, z) ?? 'cafe'])
@@ -141,9 +140,11 @@ async function init() {
   })
   async function waitForGraphics() {
     if (!gl.isContextLost()) return
+    const choosing = arrivals.open
     retry('Graphics were interrupted. Wait for them to return or reload the page.')
     await new Promise((resolve) => canvas.addEventListener('webglcontextrestored', resolve, { once: true }))
     document.documentElement.classList.remove('unavailable')
+    if (choosing) arrivals.showModal()
   }
   const [{ model, sunlight, post, mirrors, targets, stream, controls }] = await Promise.all([
     loadScene(),

@@ -4,6 +4,16 @@ import { launchBrowser } from './browser.mjs'
 const origin = process.env.URL
 const rooms = ['Mac Café', 'Lobby', 'Smitty', 'Mail Alcove', 'Foyer']
 const browser = await launchBrowser(['--enable-unsafe-swiftshader'], { graphics: true })
+const model = /\/(room\.bin|assets\/room-.*\.dat)/
+
+async function hold(page, resource) {
+  const { promise, resolve } = Promise.withResolvers()
+  await page.route(resource, async (route) => {
+    await promise
+    await route.continue()
+  })
+  return resolve
+}
 
 async function checkRow(page) {
   assert.equal(await page.locator('#arrivals svg, #arrivals img, #enterHall').count(), 0)
@@ -49,14 +59,41 @@ async function arrived(page, room) {
   assert(!(await page.getByText('This spot is unavailable.').isVisible()))
 }
 
+async function backFromStairs(page, room) {
+  const from = page.url()
+  await page.goto(origin + '#view=1,15.39,15.93,1.59,1.5708,0.182')
+  await page.getByText('This spot is unavailable.').waitFor()
+  await page.goBack()
+  await page.waitForURL(from)
+  await arrived(page, room)
+}
+
 try {
+  const cold = await browser.newPage()
+  const start = await hold(cold, '**/*.js')
+  await cold.goto(origin + '#smitty', { waitUntil: 'commit' })
+  await cold.waitForFunction(() => document.readyState === 'interactive')
+  assert(await cold.locator('#status').isVisible())
+  assert(await cold.locator('#location').isHidden())
+  assert(await cold.locator('#hud header').isHidden())
+  start()
+  await arrived(cold, 'Smitty')
+  await cold.close()
+
+  const saved = await browser.newPage()
+  const loadSeat = await hold(saved, model)
+  await saved.goto(origin + '#view=1,s41,2.51,-0.03', { waitUntil: 'domcontentloaded' })
+  assert(await saved.locator('#status').isVisible())
+  assert.notEqual(await saved.locator('#location h1').innerText(), 'Mac Café')
+  loadSeat()
+  await arrived(saved, 'Smitty')
+  assert(await saved.getByRole('button', { name: 'Stand up' }).isVisible())
+  await saved.close()
+  console.log('Cold links show the loading indicator without an incorrect room or inactive controls')
+
   // Choose a room before either the packed or the single-file model has arrived.
   const early = await browser.newPage()
-  const { promise: released, resolve: release } = Promise.withResolvers()
-  await early.route(/\/(room\.bin|assets\/room-.*\.dat)/, async (route) => {
-    await released
-    await route.continue()
-  })
+  const release = await hold(early, model)
   await early.goto(origin, { waitUntil: 'domcontentloaded' })
   await checkRow(early)
   for (const room of rooms.slice(0, 3)) {
@@ -75,14 +112,9 @@ try {
   await early.close()
   console.log('Keyboard selection during the initial download opened Smitty')
 
-  // The initial camera has been chosen by the time the café requests its reflections.
   const late = await browser.newPage()
   const reflections = /\/probe\.bin(?:\?|$)/
-  const pending = Promise.withResolvers()
-  await late.route(reflections, async (route) => {
-    await pending.promise
-    await route.continue()
-  })
+  const loadReflections = await hold(late, reflections)
   const started = late.waitForRequest(reflections)
   await late.goto(origin, { waitUntil: 'domcontentloaded' })
   await started
@@ -97,7 +129,7 @@ try {
     }
     sample()
   })
-  pending.resolve()
+  loadReflections()
   await arrived(late, 'Smitty')
   const frames = await late.evaluate(() => window.framesBeforeArrival)
   assert.deepEqual(frames[0], ['Smitty', false, true])
@@ -138,6 +170,7 @@ try {
     }
     await page.keyboard.press('Escape')
     await arrived(page, 'Foyer')
+    await backFromStairs(page, 'Foyer')
     await page.goto(origin + '#smitty')
     await arrived(page, 'Smitty')
     await click('Places')
@@ -145,11 +178,7 @@ try {
     await arrived(page, 'Lobby')
     await page.goto(origin + '#cafe')
     await arrived(page, 'Mac Café')
-    await page.goto(origin + '#view=1,15.39,15.93,1.59,1.5708,0.182')
-    await page.getByText('This spot is unavailable.').waitFor()
-    await page.goBack()
-    await page.waitForURL(origin + '#cafe')
-    await arrived(page, 'Mac Café')
+    await backFromStairs(page, 'Mac Café')
     await page.goto(origin + '#view=1,s41,2.51,-0.03')
     await arrived(page, 'Smitty')
     const stand = page.getByRole('button', { name: 'Stand up' })

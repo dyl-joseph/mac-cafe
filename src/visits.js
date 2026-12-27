@@ -13,16 +13,19 @@ export function visits({ controls, camera, canvas, targets, capture }) {
   const modal = () => (activeDialog?.open ? activeDialog : null)
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   let hideNotice
+  function dismissNotice() {
+    if (notice.hidden) return
+    clearTimeout(hideNotice)
+    notice.hidden = true
+    remind()
+  }
   function notify(text, time = 2600) {
     notice.classList.remove('seat-hint')
     notice.textContent = text
     notice.hidden = false
     clearTimeout(hideNotice)
     remind()
-    hideNotice = setTimeout(() => {
-      notice.hidden = true
-      remind()
-    }, time)
+    hideNotice = setTimeout(dismissNotice, time)
   }
   function seatHint() {
     if (touch.matches) return
@@ -48,11 +51,7 @@ export function visits({ controls, camera, canvas, targets, capture }) {
       notify('This spot is unavailable.')
       return false
     }
-    if (!notice.hidden) {
-      clearTimeout(hideNotice)
-      notice.hidden = true
-      remind()
-    }
+    dismissNotice()
     clearAim()
     if (view?.seat && !modal()) seatHint()
     return true
@@ -87,7 +86,7 @@ export function visits({ controls, camera, canvas, targets, capture }) {
   }
   function follow() {
     const hash = location.hash
-    if (!hash) return
+    if (!hash) return dismissNotice()
     const book = readBook(hash)
     if (book) {
       browse(book.year, book.scan)
