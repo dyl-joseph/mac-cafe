@@ -8,8 +8,8 @@ import { build, createServer, preview } from 'vite'
 import { archive, classes } from '../src/yearbookPages.js'
 
 const task = process.argv[2] ?? 'all'
-if (!['all', 'doctor', 'paths', 'ui', 'visits', 'hdr', 'bombadil', 'shelf'].includes(task))
-  throw Error('Expected all, doctor, paths, ui, visits, hdr, bombadil or shelf')
+if (!['all', 'doctor', 'paths', 'ui', 'visits', 'hdr', 'bombadil', 'shelf', 'entry'].includes(task))
+  throw Error('Expected all, doctor, paths, ui, visits, hdr, bombadil, shelf or entry')
 const parent = process.env.SHOTS || 'research/verify'
 mkdirSync(parent, { recursive: true })
 const shots = mkdtempSync(join(parent, 'run-'))
@@ -109,17 +109,25 @@ const localScans = {
   },
 }
 
-async function checkBuild(shelf = false) {
+async function checkBuild(kind = 'game') {
+  const shelf = kind === 'shelf'
+  const packed = kind === 'entry'
   const outDir = mkdtempSync(join(tmpdir(), 'mac-cafe-'))
   let server
   try {
     const plugins = shelf ? [localScans] : []
-    await build({ build: { outDir }, plugins, logLevel: 'error' })
+    await build({
+      mode: packed ? 'vercel' : 'production',
+      build: { outDir, copyPublicDir: true },
+      plugins,
+      logLevel: 'error',
+    })
     const headers = shelf ? { 'Content-Security-Policy': "img-src 'self'; connect-src 'self'" } : {}
     server = await preview({ build: { outDir }, preview: { ...local, headers } })
     env.URL = server.resolvedUrls.local[0]
     console.log('Private build', env.URL)
     if (shelf) return await explore(true)
+    if (packed) return await node('entry', 'vercel')
     if (task === 'all') await node('startup-quality')
     await node('ui', task === 'ui' || task === 'all' ? 'play' : 'doctor')
     if (task === 'all') {
@@ -133,6 +141,7 @@ async function checkBuild(shelf = false) {
     rmSync(outDir, { recursive: true, force: true })
   }
 }
-if (task !== 'paths' && task !== 'shelf') await checkBuild()
+if (task === 'entry' || task === 'all') await checkBuild('entry')
+if (!['paths', 'shelf', 'entry'].includes(task)) await checkBuild()
 if (task === 'shelf' || (['all', 'bombadil'].includes(task) && !process.env.BOMBADIL_REPLAY))
-  await checkBuild(true)
+  await checkBuild('shelf')

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { compactPath } from './textureSizes.js'
 import { sceneImage } from './images.js'
+import { sceneFile } from './sceneFile.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 if (window.macAssets) T.DefaultLoadingManager.setURLModifier((url) => window.macAssets?.[url] || url)
@@ -16,6 +17,7 @@ export function fileImage(name) {
   if (!images.has(name)) {
     const path = '/' + compactPath(name)
     const open = async () => {
+      if (import.meta.env.MODE === 'vercel') return sceneFile(path)
       const response = await fetch(window.macAssets?.[path] || path)
       if (!response.ok) throw Error('Unable to load scene texture ' + name)
       return response.blob()
