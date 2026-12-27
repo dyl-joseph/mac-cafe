@@ -17,11 +17,12 @@ try {
     if (msg.type() === 'error' || /^(Unable to load|WebGL: INVALID_)/.test(msg.text()))
       errors.push(msg.text().slice(0, 250))
   })
-  await page.addInitScript(() => {
+  function trackWork() {
     const stats = (window.work = {
       frames: 0,
       draws: 0,
       triangles: 0,
+      reflected: 0,
       callbacks: 0,
       programs: 0,
       uploads: 0,
@@ -143,11 +144,12 @@ try {
           }
           stats.primary += triangles
           stats.scenePixels = pixels
-        }
+        } else if (pixels > 1) stats.reflected += triangles
         return draw.apply(this, args)
       }
     }
-  })
+  }
+  await page.addInitScript(trackWork)
   if (process.env.OFFLINE) {
     await page.context().setOffline(true)
     await openScene(page, new URL('../release/Mac-Cafe.html', import.meta.url).href, {
@@ -327,7 +329,44 @@ try {
   assert.equal(recovered.shadowColors, 2 * loaded.shadowColors, 'expected sunlight capture after recovery')
   assert.equal(recovered.releasedColors, recovered.shadowColors, 'restoration leaked shadow colors')
   assert.equal(await page.evaluate(() => document.querySelector('canvas').getContext('webgl2').getError()), 0)
+  const link = new URL(page.url())
   await page.close()
+
+  const phone = await browser.newPage({
+    viewport: { width: 932, height: 430 },
+    isMobile: true,
+    hasTouch: true,
+    deviceScaleFactor: 3,
+  })
+  link.searchParams.delete('quality')
+  link.hash = 'cafe'
+  phone.on('pageerror', (e) => errors.push(e.message))
+  if (process.env.OFFLINE) await phone.context().setOffline(true)
+  await phone.addInitScript(trackWork)
+  await openScene(phone, link.href)
+  await phone.waitForFunction(() => window.loaded, null, { timeout: 90000 })
+  const mode = phone.getByLabel('Rendering quality')
+  assert.notEqual(await mode.inputValue(), 'fine', 'touch screens should start with a lighter preset')
+  await mode.selectOption('balanced')
+  const work = () => phone.evaluate(() => window.work)
+  const start = await work()
+  const scale = Math.sqrt((software ? 680000 : 1280000) / (932 * 430))
+  assert.equal(start.scenePixels, Math.round(932 * scale) * Math.round(430 * scale))
+  const cdp = await phone.context().newCDPSession(phone)
+  const finger = (type, x) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x ? [{ x, y: 190 }] : [] })
+  await finger('touchStart', 160)
+  for (let x = 200; x <= 840; x += 40) await finger('touchMove', x)
+  await finger('touchEnd')
+  await phone.waitForFunction(() => !document.body.classList.contains('moving'))
+  const turned = await work()
+  assert(turned.frames > start.frames, 'the swipe should draw a new view')
+  assert.equal(turned.reflected, start.reflected, 'a phone turn should render the room only once per frame')
+  assert.equal(turned.scenePixels, start.scenePixels)
+  await mode.selectOption('fine')
+  if (!software) assert.equal((await work()).scenePixels, 932 * 430 * 9, 'honor High detail on phones')
+  await phone.close()
+
   if (!software && !process.env.OFFLINE) {
     for (const [query, picked] of [
       ['', 'saver'],
