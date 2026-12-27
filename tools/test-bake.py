@@ -24,11 +24,11 @@ def triangle(lamp_area, *, canopy=None):
     return pack('<2I', count, count // 3) + vertices + face + pack('<I', 1) + lamp + openings
 
 
-def bake(root, *, reused=False, status=0):
+def bake(root, *, reused=False, status=0, threads='2'):
     result = subprocess.run(
         ['bash', 'tools/bake.sh', '32'],
         cwd=root,
-        env={**os.environ, 'BAKE_CACHE': '1'},
+        env={**os.environ, 'BAKE_CACHE': '1', 'OMP_NUM_THREADS': threads},
         text=True,
         capture_output=True,
     )
@@ -74,7 +74,7 @@ with TemporaryDirectory() as folder:
     original = bake(root)
     check_resume(root, original)
     (root / 'public/gi.bin').unlink()
-    assert bake(root, reused=True) == original
+    assert bake(root, reused=True, threads='3') == original
 
     scene.write_bytes(triangle(6))
     changed = bake(root)
