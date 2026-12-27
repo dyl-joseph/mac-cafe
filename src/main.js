@@ -120,10 +120,13 @@ async function init() {
     if (opening) controls.restore(opening)
     controls.update(0)
     const { x, z } = camera.position
-    if (stream) await stream.load(test || touch ? stream.missing : [zoneAt(x, z) ?? 'cafe'])
-    else await Promise.all([irradiance, reflect?.(model.plan ? 'hall' : 'park')])
-    await Promise.all([view.shaders, leafShadows])
-    return { model, sunlight, targets, stream, controls, ...view }
+    const covers = targets && !test ? nearbyCovers(model.room, still) : null
+    const roomReady = stream
+      ? stream.load(test || touch ? stream.missing : [zoneAt(x, z) ?? 'cafe'])
+      : Promise.all([irradiance, reflect?.(model.plan ? 'hall' : 'park')])
+    const openingCovers = touch && covers?.(camera.position, roomReady)
+    await Promise.all([roomReady, openingCovers, view.shaders, leafShadows])
+    return { model, sunlight, targets, stream, controls, covers, ...view }
   }
   function effects(model, yard) {
     camera.layers.enable(1)
@@ -148,7 +151,7 @@ async function init() {
     document.documentElement.classList.remove('unavailable')
     if (choosing) arrivals.showModal()
   }
-  const [{ model, sunlight, post, mirrors, targets, stream, controls }] = await Promise.all([
+  const [{ model, sunlight, post, mirrors, targets, stream, controls, covers }] = await Promise.all([
     loadScene(),
     textures,
   ])
@@ -169,7 +172,6 @@ async function init() {
     return
   }
 
-  const covers = targets && !test ? nearbyCovers(model.room, still) : null
   const output = !test && !software ? display(gl, still) : null
   let settings, cleanup
   let firstFrame = true

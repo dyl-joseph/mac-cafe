@@ -1,4 +1,4 @@
-self.onmessageerror = () => self.postMessage(null)
+self.addEventListener('messageerror', () => self.postMessage(null))
 self.onmessage = async ({ data: [file, options] }) => {
   let pixels
   try {

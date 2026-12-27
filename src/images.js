@@ -51,8 +51,12 @@ async function decode(slot, file, options) {
     try {
       const worker = (slot.worker ??= new BitmapWorker())
       return await new Promise((resolve, reject) => {
-        worker.onmessage = ({ data }) => (data ? resolve(data) : reject())
-        worker.onmessageerror = reject
+        worker.addEventListener('messageerror', reject, { once: true })
+        worker.onmessage = ({ data }) => {
+          worker.removeEventListener('messageerror', reject)
+          if (data) resolve(data)
+          else reject()
+        }
         worker.onerror = (event) => {
           event.preventDefault()
           reject()
