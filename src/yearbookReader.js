@@ -27,6 +27,7 @@ const searchable = (text) =>
   text
     .normalize('NFD')
     .replace(/\p{Mark}/gu, '')
+    .replace(/[‘’]/g, "'")
     .toLowerCase()
 
 function sectionAt(book, scan) {
@@ -178,7 +179,7 @@ function sheet(book, scan, prepared, measured, ready) {
   function start(full) {
     cancel()
     detail = full
-    if (!cover && !navigator.onLine) return failed()
+    if (!cover && !navigator.onLine && !(prepared?.complete && prepared.naturalWidth > 0)) return failed()
     let backup = !cover && !full,
       late = false,
       large
@@ -365,14 +366,17 @@ export function yearbooks({ show, copy, updateLink }) {
     return node
   }
 
+  function sortedMarks(book) {
+    return [...marks]
+      .map((mark) => mark.split('.').map(Number))
+      .filter(([year]) => !book || year === book.year)
+      .sort(([year, at], [otherYear, otherAt]) => otherYear - year || at - otherAt)
+  }
+
   function listSaved() {
-    const rows = [...marks].map((mark) => {
-      const [year, at] = mark.split('.').map(Number)
-      return { year, at }
-    })
-    rows.sort((a, b) => b.year - a.year || a.at - b.at)
+    const rows = sortedMarks()
     find('.saved').hidden = !rows.length
-    find('.saved ul').replaceChildren(...rows.map(({ year, at }) => savedRow(bookOf(year), at)))
+    find('.saved ul').replaceChildren(...rows.map(([year, at]) => savedRow(bookOf(year), at)))
   }
 
   function savedRow(book, at) {
@@ -488,7 +492,6 @@ export function yearbooks({ show, copy, updateLink }) {
   function prepareNext() {
     clearTimeout(prepareTimer)
     if (
-      !choice ||
       scan === 1 ||
       !canPrepare() ||
       zoom !== 1 ||
@@ -496,7 +499,7 @@ export function yearbooks({ show, copy, updateLink }) {
     )
       return
     prepareTimer = setTimeout(() => {
-      if (!choice || !canPrepare() || zoom !== 1) return
+      if (!canPrepare() || zoom !== 1) return
       const next = Math.max(...sheets().map((page) => page.scan)) + 1
       if (next > choice.book.pages) return
       const pages = paired.matches ? spreadAt(next) : [next]
@@ -591,22 +594,16 @@ export function yearbooks({ show, copy, updateLink }) {
     fit()
   }
 
-  function layout(pages) {
+  function fit(pages = slots.map((page) => page?.scan ?? null)) {
+    if (!choice) return
     const { width, height } = desk.getBoundingClientRect()
     const margin = Math.min(width, height) < 480 ? 8 : 26
     const joined = choice.book.joined.includes(pages[0])
     const across = joined ? 2 : pages.length
     const breadth = Math.min((height - margin * 2) * ratio, (width - margin * 2) / across) * zoom
-    const pixels = breadth * (joined ? 2 : 1)
-    const detail = zoom > 1 || (canPrepare() && pixels * Math.max(1, devicePixelRatio) > 700)
-    return { breadth, across, detail }
-  }
-
-  function fit(pages = slots.map((page) => page?.scan ?? null)) {
-    if (!choice) return
-    const { breadth, across, detail } = layout(pages)
     if (breadth <= 0) return
-    highResolution = detail
+    const pixels = breadth * (joined ? 2 : 1)
+    highResolution = zoom > 1 || (canPrepare() && pixels * Math.max(1, devicePixelRatio) > 700)
     spread.style.setProperty('--page', `${breadth}px`)
     spread.style.setProperty('--ratio', ratio)
     spread.style.transform = zoom === 1 && across === 2 ? `translateX(${offset(pages)}%)` : ''
@@ -646,7 +643,7 @@ export function yearbooks({ show, copy, updateLink }) {
     count.textContent = `${positionOf(pages)} of ${book.pages}`
     scrub.value = scan
     scrub.style.setProperty('--at', `${((scan - 1) / (book.pages - 1)) * 100}%`)
-    scrub.setAttribute('aria-valuetext', `Scan ${scan} of ${book.pages}, ${section}`)
+    scrub.setAttribute('aria-valuetext', [`Scan ${scan} of ${book.pages}`, section].filter(Boolean).join(', '))
     button('previous').setAttribute('aria-disabled', pages[0] === 1)
     button('next').setAttribute('aria-disabled', pages.at(-1) === book.pages)
     const marked = pages.some((at) => marks.has(`${book.year}.${at}`))
@@ -701,11 +698,7 @@ export function yearbooks({ show, copy, updateLink }) {
           if (page === number) result(`Printed page ${number}`, `Scan ${index + 1}`, index + 1)
         })
     }
-    const saved = [...marks]
-      .map((mark) => mark.split('.').map(Number))
-      .filter(([year]) => year === book.year && !text)
-      .sort((a, b) => a[1] - b[1])
-      .map(([, at]) => savedRow(book, at))
+    const saved = text ? [] : sortedMarks(book).map(([, at]) => savedRow(book, at))
     const full = text
       ? el(
           'a',
@@ -885,7 +878,9 @@ export function yearbooks({ show, copy, updateLink }) {
     { passive: false },
   )
   desk.addEventListener('dblclick', (event) => {
-    if (event.target.closest('.sheet img')) setZoom(zoom > 1 ? 1 : 2, event.clientX, event.clientY)
+    if (event.target.closest('button, a')) return
+    if (zoom > 1) setZoom(1)
+    else if (event.target.closest('.sheet img')) setZoom(2, event.clientX, event.clientY)
   })
   desk.addEventListener('pointerdown', (event) => {
     if (event.pointerType !== 'mouse' || event.button || zoom === 1 || event.target.closest('button, a'))
