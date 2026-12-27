@@ -33,9 +33,14 @@ function roomBoundaries(room) {
   return [...new Set([...cuts, room.length])]
 }
 
-async function startScene(modules) {
+async function startScene(modules, styles) {
   window.sceneFile = sceneDownloads()
   const urls = []
+  function apply(rule) {
+    const style = document.createElement('style')
+    style.textContent = rule
+    document.head.append(style)
+  }
   function local(file) {
     const url = URL.createObjectURL(file)
     urls.push(url)
@@ -43,11 +48,19 @@ async function startScene(modules) {
   }
   try {
     const search = new URLSearchParams(location.search)
-    if (search.has('full') || search.has('probe')) return await import(modules[0].url)
+    if (search.has('full') || search.has('probe')) {
+      for (const [, rule] of styles) apply(rule)
+      return await import(modules[0].url)
+    }
 
-    const [entry, ...dependencies] = await Promise.all(
-      modules.map(({ url, integrity }) => window.sceneFile(url, integrity)),
-    )
+    const files = modules.map(({ url, integrity }) => window.sceneFile(url, integrity))
+    for (const [url, rule] of styles) {
+      window.sceneFile(url).then(
+        (file) => apply(rule.replace(url, URL.createObjectURL(file))),
+        () => apply(rule),
+      )
+    }
+    const [entry, ...dependencies] = await Promise.all(files)
     let code = await entry.text()
     for (const [i, file] of dependencies.entries()) {
       code = code.replace(modules[i + 1].specifier, JSON.stringify(local(file)))
@@ -65,6 +78,18 @@ async function startScene(modules) {
 function sceneEntry(_, bundle) {
   const html = bundle['index.html']
   const modules = []
+  const styles = new Map()
+  function inlineStyle(_, path) {
+    const css = bundle[path.slice(1)].source
+    const startup =
+      /[^{}]*\{[^{}]*url\((\/welcome\.jpg|\/font\/(?:instrument|rethink)sans(?:-italic)?\.ttf)\)[^{}]*\}/g
+    const rest = css.replace(startup, (rule, url) => {
+      const regular = url.replace('-italic.ttf', '.ttf')
+      styles.set(regular, (styles.get(regular) ?? '') + rule)
+      return ''
+    })
+    return '<style>' + rest + '</style>'
+  }
   const page = html.source
     .replace(/<script type="module" crossorigin src="([^"]+)"><\/script>/, (_, url) => {
       modules.push(url)
@@ -74,10 +99,7 @@ function sceneEntry(_, bundle) {
       modules.push(url)
       return ''
     })
-    .replace(
-      /<link rel="stylesheet" crossorigin href="([^"]+)">/g,
-      (_, url) => '<style>' + bundle[url.slice(1)].source + '</style>',
-    )
+    .replace(/<link rel="stylesheet" crossorigin href="([^"]+)">/g, inlineStyle)
   const entry = bundle[modules[0]?.slice(1)]
   if (!entry?.isEntry) throw Error('Missing scene entry module')
   const scripts = modules.map((url) => {
@@ -89,7 +111,11 @@ function sceneEntry(_, bundle) {
       throw Error('Expected a direct scene dependency with one import: ' + url)
     return { url, integrity, specifier }
   })
-  const loader = [sceneDownloads, startScene, 'startScene(' + JSON.stringify(scripts) + ')'].join('\n')
+  const loader = [
+    sceneDownloads,
+    startScene,
+    'startScene(' + JSON.stringify(scripts) + ',' + JSON.stringify([...styles]) + ')',
+  ].join('\n')
   html.source = page.replace('</head>', () => '<script type="module">' + loader + '</script></head>')
 }
 
