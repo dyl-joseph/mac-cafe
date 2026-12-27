@@ -41,6 +41,49 @@ try {
   await first.close()
   console.log('Selected Smitty before JavaScript, entered before fonts, and recovered without reloading')
 
+  const table = await browser.newPage({
+    viewport: { width: 393, height: 852 },
+    isMobile: true,
+    hasTouch: true,
+  })
+  await table.addInitScript(() => {
+    const send = Worker.prototype.postMessage
+    Worker.prototype.postMessage = function () {
+      Worker.prototype.postMessage = send
+      window.failedTransfer = true
+      queueMicrotask(() => this.dispatchEvent(new MessageEvent('messageerror')))
+    }
+    const gl = WebGL2RenderingContext.prototype
+    const upload = gl.texSubImage2D
+    window.coversAtEntry = []
+    gl.texSubImage2D = function (...args) {
+      const image = args.at(-1)
+      if (!window.ready && image instanceof HTMLImageElement && image.src.includes('/covers/'))
+        window.coversAtEntry.push(image.src.split('/').at(-1))
+      return upload.apply(this, args)
+    }
+  })
+  const heldCover = Promise.withResolvers()
+  let stalledCovers = 0
+  await table.route('**/covers/1993.jpg', async (route) => {
+    stalledCovers++
+    await heldCover.promise
+    await route.continue()
+  })
+  try {
+    await table.goto(new URL('/#view=1,8.75,8.58,0,-1.5708,-0.14', process.env.URL).href, {
+      waitUntil: 'domcontentloaded',
+    })
+    await table.waitForFunction(() => window.ready, null, { timeout: 20000 })
+    assert(await table.evaluate(() => window.failedTransfer))
+    assert.equal(stalledCovers, 1)
+    assert.deepEqual(await table.evaluate(() => window.coversAtEntry.sort()), ['2023.jpg', '2025.jpg'])
+  } finally {
+    heldCover.resolve()
+    await table.close()
+  }
+  console.log('Opened a saved view after a failed image transfer and a stalled yearbook cover')
+
   if (process.argv.includes('vercel')) assert(packed, 'Expected the deployed room files')
   if (packed) {
     const stalled = await browser.newPage()

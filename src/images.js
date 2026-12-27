@@ -1,10 +1,10 @@
 import * as T from 'three'
-import { turn } from './turn.js'
+import BitmapWorker from './bitmap.worker.js?worker&inline'
+import { touch } from './quality.js'
+import { turn, sceneVisible } from './turn.js'
 
 const band = 1 << 19
 
-// Copies about half a million pixels at a time, because sending a 4K image in one
-// call holds up the next frame.
 async function upload(renderer, view, pixels, current, uploaded) {
   const { width, height } = pixels
   const { source, generateMipmaps, mipmaps } = view
@@ -28,7 +28,7 @@ async function upload(renderer, view, pixels, current, uploaded) {
   const gl = renderer.getContext()
   const target = gl.TEXTURE_2D
   const format = new T.WebGLUtils(gl, renderer.extensions).convert(view.format)
-  const rows = Math.max(1, Math.floor(band / width))
+  const rows = sceneVisible() ? Math.max(1, Math.floor(band / width)) : height
   for (let y = 0; y < height && current(); y += rows) {
     const count = Math.min(rows, height - y)
     renderer.state.bindTexture(target, texture)
@@ -41,6 +41,35 @@ async function upload(renderer, view, pixels, current, uploaded) {
     renderer.state.unbindTexture()
     await turn()
   }
+}
+
+const slots = [{}, {}, {}]
+const waiting = []
+
+async function decode(slot, file, options) {
+  if (slot && !slot.fallback) {
+    try {
+      const worker = (slot.worker ??= new BitmapWorker())
+      return await new Promise((resolve, reject) => {
+        worker.addEventListener('messageerror', reject, { once: true })
+        worker.onmessage = ({ data }) => {
+          worker.removeEventListener('messageerror', reject)
+          if (data) resolve(data)
+          else reject()
+        }
+        worker.onerror = (event) => {
+          event.preventDefault()
+          reject()
+        }
+        worker.postMessage([file, options])
+      })
+    } catch {
+      slot.worker?.terminate()
+      slot.worker = null
+      slot.fallback = true
+    }
+  }
+  return createImageBitmap(file, options)
 }
 
 // An image decoded off the main thread. All of its views upload together so the
@@ -57,10 +86,27 @@ export function sceneImage(open) {
     const started = resets
     const current = () => resets === started
     file ??= await open()
+    if (!touch) return decodeAndUpload(renderer, current)
+
+    const slot = slots.pop() ?? (await new Promise((resolve) => waiting.push(resolve)))
+    try {
+      if (current()) await decodeAndUpload(renderer, current, slot)
+    } finally {
+      const next = waiting.shift()
+      if (next) next(slot)
+      else {
+        slot.worker?.terminate()
+        slot.worker = null
+        slots.push(slot)
+      }
+    }
+  }
+
+  async function decodeAndUpload(renderer, current, slot) {
     // ImageBitmap ignores the texture's own flipY, so orient the pixels here.
     const [{ flipY }] = views
     if (views.some((view) => view.flipY !== flipY)) throw Error('Mixed orientations of one image')
-    const pixels = await createImageBitmap(file, {
+    const pixels = await decode(slot, file, {
       imageOrientation: flipY ? 'flipY' : 'none',
       premultiplyAlpha: 'none',
       colorSpaceConversion: 'none',

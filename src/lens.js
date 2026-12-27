@@ -173,6 +173,9 @@ export function lens(renderer, camera, metering, fast, shared) {
   })
   const quad = new FullScreenQuad(mat)
   return {
+    reserve() {
+      renderer.initRenderTarget(target)
+    },
     release() {
       target.dispose()
     },

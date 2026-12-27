@@ -193,21 +193,34 @@ export function arrangeYearbooks(desk, materials) {
 
 export function nearbyCovers(room, redraw) {
   const covers = room.children.map((o) => o.material).filter((m) => m.userData.yearbook)
-  return (position) => {
-    if (!covers.length || Math.hypot(position.x - bookTable.x, position.z - bookTable.z) > 3) return
-    for (const material of covers.splice(0)) {
-      const image = new Image()
-      image.fetchPriority = 'low'
-      image.onload = () => {
-        const map = new T.Texture(image)
-        map.colorSpace = T.SRGBColorSpace
-        map.anisotropy = 8
-        map.needsUpdate = true
-        material.map.dispose()
-        material.map = map
-        redraw()
-      }
-      image.src = bookOf(material.userData.yearbook).cover
+  async function load(material, roomReady) {
+    const image = new Image()
+    image.fetchPriority = 'low'
+    image.src = bookOf(material.userData.yearbook).cover
+    if (roomReady) await roomReady
+    let timer
+    const ready = await new Promise((resolve) => {
+      if (roomReady) timer = setTimeout(resolve, 500)
+      image.decode().then(
+        () => resolve(true),
+        () => resolve(false),
+      )
+    })
+    clearTimeout(timer)
+    if (!ready) {
+      image.removeAttribute('src')
+      return
     }
+    const map = new T.Texture(image)
+    map.colorSpace = T.SRGBColorSpace
+    map.anisotropy = 8
+    map.needsUpdate = true
+    material.map.dispose()
+    material.map = map
+    if (!roomReady) redraw()
+  }
+  return (position, roomReady) => {
+    if (!covers.length || Math.hypot(position.x - bookTable.x, position.z - bookTable.z) > 3) return
+    return Promise.all(covers.splice(0).map((material) => load(material, roomReady)))
   }
 }

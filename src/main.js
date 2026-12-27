@@ -11,7 +11,7 @@ import { lens } from './lens.js'
 import { reflections } from './motion.js'
 import { walk } from './walk.js'
 import { display } from './display.js'
-import { quality } from './quality.js'
+import { quality, touch } from './quality.js'
 import { nearbyCovers } from './bookTable.js'
 import { places } from './places.js'
 import { roomStream } from './stream.js'
@@ -120,10 +120,13 @@ async function init() {
     if (opening) controls.restore(opening)
     controls.update(0)
     const { x, z } = camera.position
-    if (stream) await stream.load(test ? stream.missing : [zoneAt(x, z) ?? 'cafe'])
-    else await Promise.all([irradiance, reflect?.(model.plan ? 'hall' : 'park')])
-    await Promise.all([view.shaders, leafShadows])
-    return { model, sunlight, targets, stream, controls, ...view }
+    const covers = targets && !test ? nearbyCovers(model.room, still) : null
+    const roomReady = stream
+      ? stream.load(test || touch ? stream.missing : [zoneAt(x, z) ?? 'cafe'])
+      : Promise.all([irradiance, reflect?.(model.plan ? 'hall' : 'park')])
+    const openingCovers = touch && covers?.(camera.position, roomReady)
+    await Promise.all([roomReady, openingCovers, view.shaders, leafShadows])
+    return { model, sunlight, targets, stream, controls, covers, ...view }
   }
   function effects(model, yard) {
     camera.layers.enable(1)
@@ -148,14 +151,14 @@ async function init() {
     document.documentElement.classList.remove('unavailable')
     if (choosing) arrivals.showModal()
   }
-  const [{ model, sunlight, post, mirrors, targets, stream, controls }] = await Promise.all([
+  const [{ model, sunlight, post, mirrors, targets, stream, controls, covers }] = await Promise.all([
     loadScene(),
     textures,
   ])
   // Losing the context discards geometry, textures and shadows.
   async function rebuild() {
     lost = false
-    await stream?.rebuild()
+    await Promise.all([stream?.rebuild(), touch && stream && post.compile(scene, around(model.room))])
     if (!gl.isContextLost()) sunlight()
   }
   while (lost) {
@@ -169,11 +172,11 @@ async function init() {
     return
   }
 
-  const covers = targets && !test ? nearbyCovers(model.room, still) : null
   const output = !test && !software ? display(gl, still) : null
   let settings, cleanup
   let firstFrame = true
   const { fit, canLighten, lighten } = quality(software, full, test, resize)
+  const frameTolerance = touch ? 3.5 : 1
   let viewWidth, viewHeight, density, resolution, resizing
 
   function scheduleResize() {
@@ -198,6 +201,7 @@ async function init() {
     const sx = cover(viewWidth * density)
     const sy = cover(viewHeight * density)
     document.documentElement.style.setProperty('--coverage', `scale(${sx},${sy})`)
+    const previous = settings
     settings = fit(viewWidth, viewHeight)
     camera.aspect = viewWidth / viewHeight
     camera.fov = Math.min(85, Math.max(60, 65 * Math.sqrt(1.66 / camera.aspect)))
@@ -208,16 +212,25 @@ async function init() {
       output?.resize()
     }
     post.resize(width, height, singlePass ? 0 : fine ? 4 : 2)
+    if (touch && stream && previous?.singlePass && !singlePass) mirrors.warm(stream.upload)
   }
   function resize() {
     sizeView()
     still()
   }
   let cancelRefresh
+  function reserve() {
+    if (!ready || last || !canDraw()) return
+    post.reserve()
+    if (!settings.singlePass) mirrors.warm()
+    gl.flush()
+    idle()
+  }
   function release() {
     cancelRefresh?.()
     post.release()
     mirrors.release()
+    if (touch && !test) canvas.addEventListener('pointerdown', reserve, { once: true })
     if (!gl.isContextLost()) gl.flush()
   }
   function prepare(t) {
@@ -226,14 +239,19 @@ async function init() {
     if (density !== devicePixelRatio) sizeView()
     covers?.(camera.position)
     mirrors.prepare(renderer, camera, settings.singlePass, firstFrame)
-    // Submit off-camera batches once so the first turn never has to compile
-    // their materials or upload their textures.
-    if (firstFrame) for (const mesh of model.room.children) mesh.frustumCulled = false
+    if (!firstFrame) return post.render(scene, t)
+    const warmAll = touch && !!stream
+    if (warmAll && !settings.singlePass) mirrors.warm(stream.upload)
+    const root = warmAll ? scene : model.room
+    const culled = []
+    root.traverseVisible((object) => {
+      if (!object.geometry || !object.frustumCulled) return
+      culled.push(object)
+      object.frustumCulled = false
+    })
     post.render(scene, t)
-    if (firstFrame) {
-      for (const mesh of model.room.children) mesh.frustumCulled = true
-      firstFrame = false
-    }
+    for (const object of culled) object.frustumCulled = true
+    firstFrame = false
   }
   function present(photo) {
     post.present(!photo && output?.extended)
@@ -265,7 +283,7 @@ async function init() {
   }
   function idle() {
     clearTimeout(cleanup)
-    if (!test) cleanup = setTimeout(release, 1250)
+    if (!test) cleanup = setTimeout(() => (controls.holdingView ? idle() : release()), 1250)
   }
   let slowReload = document.getElementById('slowReload')
   // Shows the loading picture when a link leads to a room that is still downloading.
@@ -339,7 +357,7 @@ async function init() {
   function frame(t) {
     pending = 0
     if (document.hidden || gl.isContextLost()) return
-    if (t < next - 1) return wake()
+    if (t < next - frameTolerance) return wake()
     if (waiting()) {
       last = next = 0
       return
@@ -389,7 +407,7 @@ async function init() {
       try {
         await stream.load([next])
         delay = 3000
-        if (gl.isContextLost()) continue
+        if (gl.isContextLost() || rebuilding) continue
         sunlight()
         // Changing rooms must paint the destination in the same task that reveals it.
         if (!last && software && !document.body.classList.contains('loading')) {
@@ -463,7 +481,7 @@ async function init() {
   }
   canvas.inert = false
   waiting()
-  loadOtherRooms().catch(fail)
+  return loadOtherRooms()
 }
 function fail(error) {
   console.error(error)

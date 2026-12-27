@@ -405,6 +405,9 @@ export function walk(camera, canvas, walls, wake = () => {}, support, navigation
   const key = (k) => +pressed.has(k)
   return {
     state,
+    get holdingView() {
+      return !!pointer?.touch
+    },
     view: () => viewLink(state, yaw, pitch),
     reset,
     restore,

@@ -6,6 +6,7 @@ import { mock } from 'node:test'
 import { gzipSync, gunzipSync } from 'node:zlib'
 import { build } from 'vite'
 import { roomParts } from '../src/roomParts.js'
+import { sceneDownloads, sceneFile } from '../src/sceneFile.js'
 import { floorHeight } from '../src/floor.js'
 import { terrain } from '../src/support.js'
 import { plan } from '../src/dorm/plan.js'
@@ -232,7 +233,33 @@ try {
   )
   assert.equal(download.mock.callCount(), 6, 'one retry per failed part')
 
+  for (const fault of ['503', 'reset']) {
+    let attempts = 0
+    download.mock.mockImplementation(async () => {
+      if (++attempts > 1) return new Response('stone')
+      if (fault === '503') return new Response(null, { status: 503 })
+      throw new TypeError('Connection reset')
+    })
+    const texture = await sceneFile('/outside/facade-stone.webp')
+    assert.equal(await texture.text(), 'stone')
+    assert.equal(attempts, 2)
+  }
+
   mock.timers.enable({ apis: ['setTimeout'] })
+  const attempts = []
+  download.mock.mockImplementation(async (_, { credentials, signal }) => {
+    attempts.push(credentials)
+    if (attempts.length === 1) return new Response(null, { status: 503 })
+    if (credentials === 'omit') return new Response('stone')
+    return new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason)))
+  })
+  const retry = sceneDownloads()('/outside/facade-stone.webp')
+  await new Promise(setImmediate)
+  mock.timers.tick(2000)
+  await new Promise(setImmediate)
+  assert.deepEqual(attempts, ['same-origin', 'same-origin', 'omit'], 'recover a stalled retry')
+  assert.equal(await (await retry).text(), 'stone')
+
   const stalled = []
   const rescue = Promise.withResolvers()
   requests.length = 0

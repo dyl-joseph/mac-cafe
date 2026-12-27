@@ -41,6 +41,7 @@ export function meter(renderer) {
     }),
   )
   return (frame, t) => {
+    if (t === 0) renderer.initRenderTarget(prev)
     uniforms.dt.value = last < 0 || t === 0 ? 10 : Math.min(0.18, (t - last) * 0.001)
     uniforms.frame.value = frame
     uniforms.history.value = prev.texture

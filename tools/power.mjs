@@ -17,6 +17,22 @@ try {
     if (msg.type() === 'error' || /^(Unable to load|WebGL: INVALID_)/.test(msg.text()))
       errors.push(msg.text().slice(0, 250))
   })
+  function loseGraphics() {
+    const canvas = document.querySelector('canvas')
+    const context = canvas.getContext('webgl2').getExtension('WEBGL_lose_context')
+    canvas.addEventListener('webglcontextlost', () => setTimeout(() => context.restoreContext(), 100), {
+      once: true,
+    })
+    canvas.addEventListener(
+      'webglcontextrestored',
+      () => {
+        window.work.restored = true
+      },
+      { once: true },
+    )
+    context.loseContext()
+    return window.work.frames
+  }
   function trackWork() {
     const stats = (window.work = {
       frames: 0,
@@ -26,6 +42,10 @@ try {
       callbacks: 0,
       programs: 0,
       uploads: 0,
+      buffers: 0,
+      targets: 0,
+      sceneTargets: 0,
+      releasedTargets: 0,
       shadowColors: 0,
       releasedColors: 0,
       repeatedImages: 0,
@@ -84,8 +104,15 @@ try {
     }
     // The shadow pass is the only user of empty, single-channel R8 targets.
     const colors = new WeakSet()
+    const sceneTargets = new WeakSet()
     const image = gl.texImage2D
     gl.texImage2D = function (...args) {
+      if (args[0] === this.TEXTURE_2D && args[8] === null) stats.targets++
+      const fullSize = args[3] === this.drawingBufferWidth && args[4] === this.drawingBufferHeight
+      if (args[0] === this.TEXTURE_2D && fullSize && args[8] === null) {
+        sceneTargets.add(this.getParameter(this.TEXTURE_BINDING_2D))
+        stats.sceneTargets++
+      }
       if (args[0] === this.TEXTURE_2D && args[2] === this.R8 && args[8] === null) {
         colors.add(this.getParameter(this.TEXTURE_BINDING_2D))
         stats.shadowColors++
@@ -95,6 +122,7 @@ try {
     const drop = gl.deleteTexture
     gl.deleteTexture = function (texture) {
       if (colors.delete(texture)) stats.releasedColors++
+      if (sceneTargets.delete(texture)) stats.releasedTargets++
       return drop.call(this, texture)
     }
     const triangleCounts = new WeakMap()
@@ -108,6 +136,7 @@ try {
     const staging = (window.staging = { opening: [], indices: [], triangles: 0 })
     const buffer = gl.bufferData
     gl.bufferData = function (target, data, ...args) {
+      stats.buffers++
       if (pixels === 1 && target === this.ELEMENT_ARRAY_BUFFER) {
         if (!window.ready) staging.opening.push(data.length)
         staging.indices.push(data.length)
@@ -303,22 +332,7 @@ try {
   await quiet('Landing')
   await page.keyboard.down('ArrowLeft')
   await wait(() => document.body.classList.contains('moving'))
-  const beforeLoss = await page.evaluate(() => {
-    const canvas = document.querySelector('canvas')
-    const context = canvas.getContext('webgl2').getExtension('WEBGL_lose_context')
-    canvas.addEventListener('webglcontextlost', () => setTimeout(() => context.restoreContext(), 100), {
-      once: true,
-    })
-    canvas.addEventListener(
-      'webglcontextrestored',
-      () => {
-        window.work.restored = true
-      },
-      { once: true },
-    )
-    context.loseContext()
-    return window.work.frames
-  })
+  const beforeLoss = await page.evaluate(loseGraphics)
   await page.keyboard.up('ArrowLeft')
   await wait(() => window.work.restored)
   await page.waitForTimeout(1500)
@@ -341,30 +355,78 @@ try {
   link.searchParams.delete('quality')
   link.hash = 'cafe'
   phone.on('pageerror', (e) => errors.push(e.message))
+  const work = () => phone.evaluate(() => window.work)
+  const cdp = await phone.context().newCDPSession(phone)
+  const finger = (type, x) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x ? [{ x, y: 190 }] : [] })
   if (process.env.OFFLINE) await phone.context().setOffline(true)
   await phone.addInitScript(trackWork)
   await openScene(phone, link.href)
+  const opening = await phone.evaluate(() => window.staging.opening)
+  assert.deepEqual(opening.sort(), counts(meshes), 'every room must be ready at entry on phones')
+  async function firstTurn() {
+    const before = await work()
+    const center = phone.viewportSize().width / 2
+    for (let swipe = 0; swipe < 4; swipe++) {
+      await finger('touchStart', center - 168)
+      const { targets } = await work()
+      for (let x = center - 126; x <= center + 168; x += 42) {
+        const { frames } = await work()
+        await finger('touchMove', x)
+        await phone.waitForFunction(
+          (n) => window.work.frames > n && document.body.classList.contains('moving'),
+          frames,
+        )
+      }
+      await finger('touchEnd')
+      await phone.waitForFunction(() => !document.body.classList.contains('moving'))
+      assert.equal((await work()).targets, targets, 'allocated a render target during a swipe')
+    }
+    const after = await work()
+    assert(after.smallestScene > 0, 'omitted the room during the first turn')
+    assert.equal(after.uploads, before.uploads, 'uploaded textures during the first turn')
+    assert.equal(after.buffers, before.buffers, 'uploaded geometry during the first turn')
+    assert.equal(after.programs, before.programs, 'linked shaders during the first turn')
+  }
+  await firstTurn()
   await phone.waitForFunction(() => window.loaded, null, { timeout: 90000 })
   const mode = phone.getByLabel('Rendering quality')
   assert.notEqual(await mode.inputValue(), 'fine', 'touch screens should start with a lighter preset')
   await mode.selectOption('balanced')
-  const work = () => phone.evaluate(() => window.work)
   const start = await work()
   const scale = Math.sqrt((software ? 680000 : 1280000) / (932 * 430))
   assert.equal(start.scenePixels, Math.round(932 * scale) * Math.round(430 * scale))
-  const cdp = await phone.context().newCDPSession(phone)
-  const finger = (type, x) =>
-    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x ? [{ x, y: 190 }] : [] })
+  await phone.waitForFunction((n) => window.work.releasedTargets > n, start.releasedTargets)
   await finger('touchStart', 160)
+  const pressed = await work()
+  assert(pressed.sceneTargets > start.sceneTargets, 'reserve the released scene target on touch')
+  await phone.waitForTimeout(1500)
+  const held = await work()
+  assert.equal(held.frames, start.frames, 'a stationary touch should not draw a frame')
+  assert.equal(held.releasedTargets, pressed.releasedTargets, 'released the target under a stationary finger')
   for (let x = 200; x <= 840; x += 40) await finger('touchMove', x)
   await finger('touchEnd')
   await phone.waitForFunction(() => !document.body.classList.contains('moving'))
   const turned = await work()
   assert(turned.frames > start.frames, 'the swipe should draw a new view')
+  assert.equal(turned.sceneTargets, pressed.sceneTargets, 'allocated the scene target during the turn')
   assert.equal(turned.reflected, start.reflected, 'a phone turn should render the room only once per frame')
   assert.equal(turned.scenePixels, start.scenePixels)
   await mode.selectOption('fine')
   if (!software) assert.equal((await work()).scenePixels, 932 * 430 * 9, 'honor High detail on phones')
+  link.hash = 'hall'
+  await phone.setViewportSize({ width: 393, height: 852 })
+  link.searchParams.set('quality', 'balanced')
+  await openScene(phone, link.href)
+  await mode.selectOption('fine')
+  await firstTurn()
+  link.searchParams.set('quality', 'fine')
+  await openScene(phone, link.href)
+  assert.equal(await mode.inputValue(), 'fine')
+  await firstTurn()
+  await phone.evaluate(loseGraphics)
+  await phone.waitForFunction(() => window.work.restored && !document.body.classList.contains('loading'))
+  await firstTurn()
   await phone.close()
 
   if (!software && !process.env.OFFLINE) {

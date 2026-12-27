@@ -16,16 +16,19 @@ export function roomStream({ room, zones, shared, read, unpackBatch, loaded }, r
 
   // Geometry otherwise uploads the first time it is drawn, all at once when a
   // turn brings a whole room into view.
-  function upload(geometry) {
+  function upload({ geometry, instanceMatrix }) {
     const mesh = new T.Mesh(geometry, blank)
     mesh.frustumCulled = false
     renderer.setRenderTarget(pixel)
     // Three binds and uploads the index even when the draw has no triangles.
     const { start, count } = geometry.drawRange
     geometry.setDrawRange(0, 0)
+    // The plain upload mesh needs the instance transforms as a geometry attribute.
+    if (instanceMatrix) geometry.setAttribute('instanceMatrix', instanceMatrix)
     try {
       renderer.render(mesh, camera)
     } finally {
+      if (instanceMatrix) geometry.deleteAttribute('instanceMatrix')
       geometry.setDrawRange(start, count)
       renderer.setRenderTarget(null)
     }
@@ -47,7 +50,7 @@ export function roomStream({ room, zones, shared, read, unpackBatch, loaded }, r
       await turn()
       if (attempt !== started) return
       await unpackBatch(batch)
-      upload(batch.geometry)
+      upload(batch)
     }
     if (attempt === started) loaded.add(zone)
   }
@@ -64,6 +67,7 @@ export function roomStream({ room, zones, shared, read, unpackBatch, loaded }, r
   }
 
   return {
+    upload,
     load: (wanted) => Promise.all(Array.from(wanted, request)),
     has: (zone) => !zone || loaded.has(zone),
     get missing() {
