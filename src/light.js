@@ -60,7 +60,7 @@ function streamReflections({ plan, probeUrl }, maps, renderer) {
   let reader, rest
   async function open() {
     const file = probeUrl ?? '/probe.bin'
-    const res = await fetch(window.macAssets?.[file] || (plan ? file : file + '?rev=hall-3'))
+    const res = await fetch(window.macAssets?.[file] || (plan ? file : file + '?rev=hall-4'))
     if (!res.ok) throw Error('Unable to load room reflections')
     reader = res.body.pipeThrough(new DecompressionStream('gzip')).getReader()
     rest = new Uint8Array()
