@@ -65,10 +65,13 @@ try {
       return bindArray.call(this, array)
     }
     let pixels = 0
-    const staging = (window.staging = { indices: [], triangles: 0 })
+    const staging = (window.staging = { opening: [], indices: [], triangles: 0 })
     const buffer = gl.bufferData
     gl.bufferData = function (target, data, ...args) {
-      if (pixels === 1 && target === this.ELEMENT_ARRAY_BUFFER) staging.indices.push(data.length)
+      if (pixels === 1 && target === this.ELEMENT_ARRAY_BUFFER) {
+        if (!window.ready) staging.opening.push(data.length)
+        staging.indices.push(data.length)
+      }
       return buffer.call(this, target, data, ...args)
     }
     const setViewport = gl.viewport
@@ -114,11 +117,12 @@ try {
   } else await openScene(page, process.env.URL || devUrl)
   const wait = (fn) => page.waitForFunction(fn, null, { polling: 70, timeout: 90000 })
   await wait(() => window.loaded)
-  // All packed batches must have their indices on the GPU before the first turn.
   const room = readFileSync(new URL('../public/room.bin', import.meta.url))
   const { meshes } = JSON.parse(room.toString('utf8', 4, 4 + room.readUInt32LE(0)))
   const staged = await page.evaluate(() => window.staging)
-  assert.deepEqual(staged.indices.sort(), meshes.map((mesh) => mesh.indices).sort())
+  const counts = (batches) => batches.map((mesh) => mesh.indices).sort()
+  assert.deepEqual(staged.opening.sort(), counts(meshes.filter((mesh) => mesh.zone === 'cafe')))
+  assert.deepEqual(staged.indices.sort(), counts(meshes))
   assert.equal(staged.triangles, 0, 'mesh upload drew invisible triangles')
   const read = () =>
     page.evaluate(() => ({
