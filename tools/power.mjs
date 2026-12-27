@@ -44,15 +44,37 @@ try {
       return link.call(this, program)
     }
     const images = new WeakMap()
+    const textures = new WeakMap()
+    const chains = (window.sceneMipmaps = [])
+    const allocate = gl.texStorage2D
+    gl.texStorage2D = function (target, levels, format, width, height) {
+      if (target === this.TEXTURE_2D) {
+        const texture = this.getParameter(this.TEXTURE_BINDING_2D)
+        if (texture) textures.set(texture, { levels: Math.trunc(levels), width, height, rows: 0, builds: [] })
+      }
+      return allocate.apply(this, arguments)
+    }
+    const generate = gl.generateMipmap
+    gl.generateMipmap = function (target) {
+      if (target === this.TEXTURE_2D) {
+        const chain = textures.get(this.getParameter(this.TEXTURE_BINDING_2D))
+        if (chain) chain.builds.push(chain.rows)
+      }
+      return generate.call(this, target)
+    }
     const upload = gl.texSubImage2D
     gl.texSubImage2D = function (...args) {
       stats.uploads++
       const pixels = args.at(-1)
-      // Each image starts at (0, 0). Subsequent bands have a positive row offset.
-      if (pixels instanceof ImageBitmap && args[1] === 0 && args[2] === 0 && args[3] === 0) {
+      if (pixels instanceof ImageBitmap && args[1] === 0) {
         const texture = this.getParameter(this.TEXTURE_BINDING_2D)
-        if (texture && images.get(texture) === pixels) stats.repeatedImages++
-        if (texture) images.set(texture, pixels)
+        const chain = textures.get(texture)
+        if (args[3] === 0 && texture) {
+          if (images.get(texture) === pixels) stats.repeatedImages++
+          images.set(texture, pixels)
+          chains.push(chain)
+        }
+        if (chain) chain.rows += args[5]
       }
       return upload.apply(this, args)
     }
@@ -119,7 +141,17 @@ try {
     assert.equal(b.draws, a.draws, label + ' issued GPU draws')
     assert.equal(b.callbacks, a.callbacks, label + ' kept requesting animation frames')
   }
-  assert.equal((await read()).repeatedImages, 0, 'uploaded the same image to one GPU texture twice')
+  async function checkImages() {
+    assert.equal((await read()).repeatedImages, 0, 'uploaded the same image to one GPU texture twice')
+    const chains = await page.evaluate(() => window.sceneMipmaps)
+    assert(chains.length > 0, 'expected scene images')
+    for (const { levels, width, height, builds, rows } of chains) {
+      assert.equal(levels, 1 + Math.floor(Math.log2(Math.max(width, height))))
+      assert.equal(rows, height)
+      assert.deepEqual(builds, [height], 'build each mip chain once after uploading the image')
+    }
+  }
+  await checkImages()
   await page.waitForTimeout(450)
   const { software, compact } = await page.evaluate(() => {
     const gl = document.querySelector('canvas').getContext('webgl2')
@@ -251,7 +283,7 @@ try {
   await wait(() => window.work.restored)
   await page.waitForTimeout(1500)
   assert((await read()).frames > beforeLoss, 'the room must redraw after context restoration')
-  assert.equal((await read()).repeatedImages, 0, 'uploaded duplicate images on recovery')
+  await checkImages()
   await quiet('Restored graphics')
   assert.equal(await page.evaluate(() => document.querySelector('canvas').getContext('webgl2').getError()), 0)
   await page.close()
