@@ -5,6 +5,7 @@ import { gunzipSync, gzipSync } from 'node:zlib'
 import { defineConfig } from 'vite'
 import { openZones } from './src/floor.js'
 import { probes } from './src/probes.js'
+import { sceneDownloads } from './src/sceneFile.js'
 import { devPort } from './tools/dev.mjs'
 
 // Offsets where the packed room moves on to another room's images or geometry.
@@ -30,6 +31,47 @@ function roomBoundaries(room) {
       sizes.reduce((sum, n) => sum + n),
     )
   return [...new Set([...cuts, room.length])]
+}
+
+function startScene(modules) {
+  window.sceneFile = sceneDownloads()
+  Promise.all(modules.map((url) => window.sceneFile(url)))
+    .then(() => import(modules[0]))
+    .catch(() => {
+      document.getElementById('arrivals').close()
+      document.documentElement.classList.add('unavailable')
+      document.querySelector('#retry button').focus()
+    })
+}
+
+function sceneEntry(html, { path, bundle }) {
+  if (path !== '/index.html') return
+  const modules = []
+  const page = html
+    .replace(/<script type="module" crossorigin src="([^"]+)"><\/script>/, (_, url) => {
+      modules.push(url)
+      return ''
+    })
+    .replace(/<link rel="modulepreload" crossorigin href="([^"]+)">/g, (_, url) => {
+      modules.push(url)
+      return ''
+    })
+    .replace(
+      /<link rel="stylesheet" crossorigin href="([^"]+)">/g,
+      (_, url) => '<style>' + bundle[url.slice(1)].source + '</style>',
+    )
+  if (!modules.length || !bundle[modules[0].slice(1)].isEntry) throw Error('Missing scene entry module')
+  return {
+    html: page,
+    tags: [
+      {
+        tag: 'script',
+        attrs: { type: 'module' },
+        children: [sceneDownloads, startScene, 'startScene(' + JSON.stringify(modules) + ')'].join('\n'),
+        injectTo: 'head',
+      },
+    ],
+  }
 }
 
 function roomParts() {
@@ -64,6 +106,7 @@ function roomParts() {
   if (start !== pixels.length) throw Error('Rebake reflections for updated probe sizes')
   return {
     name: 'room-parts',
+    transformIndexHtml: sceneEntry,
     config: () => ({
       define: {
         'import.meta.env.ROOM_PARTS': JSON.stringify({ size: room.length, parts }),
