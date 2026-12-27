@@ -47,7 +47,7 @@ const shell = `
         <label>Class year
           <input name="year" inputmode="numeric" maxlength="4" autocomplete="off" enterkeyhint="done" placeholder="Optional" aria-describedby="album-year-help">
         </label>
-        <p id="album-year-help" data-part="help" hidden>Use a four-digit year, such as 2027.</p>
+        <p id="album-year-help" data-part="help" hidden>Use a four-digit year from 1890 to 2100.</p>
       </div>
       <fieldset class="album-format">
         <legend>Image format</legend>
@@ -116,7 +116,6 @@ export function album({ capture, show, copy, visit }) {
   const latest = document.getElementById('latest')
   const dialog = document.createElement('dialog')
   dialog.className = 'album'
-  dialog.setAttribute('aria-labelledby', 'album-title')
   dialog.innerHTML = shell
   const tray = document.createElement('aside')
   tray.className = 'album-tray'
@@ -139,7 +138,7 @@ export function album({ capture, show, copy, visit }) {
   let entries = []
   let unlisted = 0
   let fromCard = false
-  let unread = false
+  let unread = null
   let current = null
   let format = 'print'
   let prepared = null
@@ -182,16 +181,15 @@ export function album({ capture, show, copy, visit }) {
       if (entry.photo !== stub || !tiles.has(entry.listing.tile)) return
       if (!photo) {
         forget(entry)
-        badge()
-        if (!current) fill()
+        refresh()
         return
       }
       if (!entry.near && !activate && document.activeElement !== entry.listing.tile) return
       entry.photo = photo
       entry.url = URL.createObjectURL(photo.blob)
       itemOf(entry)
-    } catch {
-      unread = true
+    } catch (error) {
+      unread = error
       warn()
     } finally {
       entry.reading = null
@@ -211,8 +209,9 @@ export function album({ capture, show, copy, visit }) {
         unlisted = count - 1
         badge()
       }
-    } catch {
-      unread = true
+    } catch (error) {
+      unread = error
+      badge()
       warn()
     }
   }
@@ -225,27 +224,34 @@ export function album({ capture, show, copy, visit }) {
 
   async function write(entry) {
     await ready
-    while (entry.changed) {
+    while (entry.changed && entry.storage !== 'removed') {
       entry.changed = false
-      entry.storage = await film.put(entry.photo).then(
-        () => 'saved',
-        () => 'temporary',
-      )
+      try {
+        const id = await film.put(entry.photo, { updateIfPresent: !entry.fresh })
+        entry.fresh = false
+        entry.storage = id === undefined ? 'removed' : 'saved'
+      } catch {
+        entry.storage = 'temporary'
+      }
     }
     entry.writing = null
+    if (entry.storage === 'removed' && entry !== current && !entry.removing) discard(entry)
     warn()
   }
 
   function retry() {
-    return Promise.all(entries.filter((entry) => entry.storage === 'temporary').map(store))
+    return Promise.all(entries.filter((entry) => entry.storage === 'temporary' && !entry.removing).map(store))
   }
 
   async function retryAndSync() {
+    const turn = ++sync
     await ready
     await retry()
+    if (turn !== sync) return
     const before = entries.filter((entry) => entry.storage === 'saved')
+    const replaceable = (entry) =>
+      entry !== current && !entry.writing && !entry.removing && entry.storage === 'saved'
     try {
-      const turn = ++sync
       const loaded = before.filter((entry) => entry.url && entry.listing)
       const photos = await film.list(new Set(loaded.map((entry) => entry.photo.id)))
       if (turn !== sync) return
@@ -253,7 +259,7 @@ export function album({ capture, show, copy, visit }) {
       for (const photo of photos) {
         const entry = known.get(photo.id)
         if (!entry) add({ photo, storage: 'saved', landed: true })
-        else if (entry !== current && !entry.writing && entry.storage === 'saved') {
+        else if (replaceable(entry)) {
           if (photo.blob) {
             entry.url ||= URL.createObjectURL(photo.blob)
             entry.photo = photo
@@ -261,14 +267,21 @@ export function album({ capture, show, copy, visit }) {
         }
         known.delete(photo.id)
       }
-      for (const entry of before) if (known.has(entry.photo.id) && entry !== current) forget(entry)
+      for (const entry of before) if (known.has(entry.photo.id) && replaceable(entry)) forget(entry)
       unlisted = 0
-      unread = false
-    } catch {
-      unread = true
+      unread = null
+    } catch (error) {
+      if (turn !== sync) return
+      unread = error
     }
-    badge()
+    refresh()
     warn()
+  }
+
+  function discard(entry) {
+    forget(entry)
+    refresh()
+    retryAndSync()
   }
 
   function forget(entry) {
@@ -278,15 +291,23 @@ export function album({ capture, show, copy, visit }) {
     }
     entries = entries.filter((other) => other !== entry)
     if (entry.url) URL.revokeObjectURL(entry.url)
+    if (prepared?.entry === entry) prepared = null
+  }
+
+  function refresh() {
+    badge()
+    if (dialog.open && !current) fill()
   }
 
   function badge() {
     entries.sort((a, b) => b.photo.created - a.photo.created)
     const shown = entries.find((entry) => entry.landed)
-    button.hidden = !shown
+    button.hidden = !shown && (!unread || unread.name === 'SecurityError')
     latest.hidden = !shown
-    if (!shown) return latest.removeAttribute('src')
-    latest.alt = ''
+    if (!shown) {
+      button.ariaLabel = 'Photo album'
+      return latest.removeAttribute('src')
+    }
     if (shown.url && latest.src !== shown.url) latest.src = shown.url
     button.ariaLabel = `Photo album, ${tally()}`
   }
@@ -302,9 +323,11 @@ export function album({ capture, show, copy, visit }) {
     part('warning').textContent = loose
       ? `This browser couldn’t keep ${loose === 1 ? 'one of these photos' : `${loose} of these photos`}. Save the image before you close or reload the page.`
       : 'This browser won’t open its saved photos. New ones may only last until you close the page.'
-    part('unsaved').hidden = current?.storage !== 'temporary'
-    part('unsaved').textContent =
-      'This browser couldn’t save your latest changes. Save the image before you close or reload the page.'
+    const removed = current?.storage === 'removed'
+    part('unsaved').hidden = !removed && current?.storage !== 'temporary'
+    part('unsaved').textContent = removed
+      ? 'This photo was removed in another tab. Save the image before leaving this photo.'
+      : 'This browser couldn’t save your latest changes. Save the image before you close or reload the page.'
   }
 
   function present(entry, picture) {
@@ -388,7 +411,7 @@ export function album({ capture, show, copy, visit }) {
     last = Math.max(Date.now(), last + 1)
     const id = `${last.toString(36)}-${Math.random().toString(36).slice(2, 10)}`
     const photo = { id, created: last, view, location, question, caption: '', year: null, blob: null }
-    const entry = { photo, url: '', storage: 'pending', landed: false }
+    const entry = { photo, url: '', storage: 'pending', fresh: true, landed: false }
     announce('')
     const { card, flight } = present(entry, picture)
     const ready = develop(entry, picture, flight)
@@ -408,7 +431,7 @@ export function album({ capture, show, copy, visit }) {
       return announce('This photo didn’t come out. Try another.')
     }
     add(entry)
-    badge()
+    refresh()
     keep(entry, flight)
   }
 
@@ -452,6 +475,7 @@ export function album({ capture, show, copy, visit }) {
     const { caption, year, location, created } = entry.photo
     const listed = (entry.listing ??= makeItem(entry))
     const { item, tile, print } = listed
+    tile.disabled = !!entry.removing
     if (!entry.url) {
       if (!tile.ariaLabel) tile.ariaLabel = 'Photo, ' + moment(created)
       return item
@@ -503,14 +527,10 @@ export function album({ capture, show, copy, visit }) {
     fill()
     warn()
     const tile = from?.listing?.tile
-    if (tile) tile.focus()
+    if (tile?.isConnected && !tile.disabled) tile.focus()
     else if (dialog.open) dialog.querySelector('#album-title').focus()
-    if (!from || fromCard) {
-      fromCard = false
-      retryAndSync().then(() => {
-        if (!current) fill()
-      })
-    }
+    if (!from || (fromCard && from.storage !== 'removed')) retryAndSync()
+    fromCard = false
   }
 
   function turnTo(entry) {
@@ -536,6 +556,7 @@ export function album({ capture, show, copy, visit }) {
 
   function leave(entry) {
     render++
+    if (current?.storage === 'removed' && !current.removing) discard(current)
     if (prepared?.entry !== entry) prepared = null
     current = null
     part('stage').replaceChildren()
@@ -605,13 +626,16 @@ export function album({ capture, show, copy, visit }) {
     say('')
     const print = part('stage').querySelector('.print')
     if (print) letter(print, current.photo)
-    store(current)
+    if (current.storage !== 'removed') store(current)
     prepare(180)
   }
 
-  function checkYear() {
+  function checkYear(typing = false) {
     const value = Number(year.value)
-    const right = !year.value || (/^\d{4}$/.test(year.value) && value >= 1890 && value <= 2100)
+    const right =
+      !year.value ||
+      (typing && year.value.length < 4) ||
+      (/^\d{4}$/.test(year.value) && value >= 1890 && value <= 2100)
     year.ariaInvalid = String(!right)
     part('help').hidden = right
     return right
@@ -627,6 +651,8 @@ export function album({ capture, show, copy, visit }) {
   }
 
   function confirming(on) {
+    for (const field of [caption, year, control('keep'), control('remove')])
+      field.disabled = !!current.removing
     control('ask').hidden = on
     part('confirm').hidden = !on
   }
@@ -681,23 +707,27 @@ export function album({ capture, show, copy, visit }) {
     },
     async remove() {
       const entry = current
-      control('remove').disabled = true
-      entry.changed = false
+      entry.removing = true
+      confirming(true)
       try {
         await entry.writing
-        await film.remove(entry.photo.id)
+        if (!entry.fresh && entry.storage !== 'removed') await film.remove(entry.photo.id)
       } catch {
-        if (entry.storage !== 'temporary') {
-          if (entry === current) say('This photo couldn’t be removed. Try again.')
-          return
+        entry.removing = false
+        if (entry.listing) entry.listing.tile.disabled = false
+        const message = 'This photo couldn’t be removed. Try again.'
+        if (entry === current) {
+          confirming(true)
+          say(message)
+        } else if (dialog.open && !current) {
+          part('warning').hidden = false
+          part('warning').textContent = message
         }
-      } finally {
-        control('remove').disabled = false
+        return
       }
-      forget(entry)
-      badge()
-      if (entry === current) showPages()
-      else retryAndSync()
+      entry.storage = 'removed'
+      discard(entry)
+      if (entry === current) showPages(entry)
     },
   }
 
@@ -714,13 +744,12 @@ export function album({ capture, show, copy, visit }) {
     edited()
   }
   year.oninput = () => {
-    const next = /^\d{4}$/.test(year.value) && checkYear() ? Number(year.value) : null
-    if (year.value.length < 4) part('help').hidden = true
+    const next = checkYear(true) && year.value.length === 4 ? Number(year.value) : null
     if (next === current.photo.year) return
     current.photo.year = next
     edited()
   }
-  year.onchange = checkYear
+  year.onchange = () => checkYear()
   for (const choice of dialog.querySelectorAll('[name="album-format"]'))
     choice.onchange = () => {
       format = choice.value
@@ -731,9 +760,12 @@ export function album({ capture, show, copy, visit }) {
   dialog.addEventListener('close', () => {
     if (!dialog.open) leave()
   })
-  paper().then((url) => {
-    for (const root of [dialog, tray]) root.style.setProperty('--paper', `url(${url})`)
-  })
+  paper().then(
+    (url) => {
+      for (const root of [dialog, tray]) root.style.setProperty('--paper', `url(${url})`)
+    },
+    () => {},
+  )
   const ready = loadCover()
 
   return {
