@@ -158,7 +158,7 @@ async function init() {
   // Losing the context discards geometry, textures and shadows.
   async function rebuild() {
     lost = false
-    await stream?.rebuild()
+    await Promise.all([stream?.rebuild(), touch && stream && post.compile(scene, around(model.room))])
     if (!gl.isContextLost()) sunlight()
   }
   while (lost) {
@@ -281,7 +281,7 @@ async function init() {
   }
   function idle() {
     clearTimeout(cleanup)
-    if (!test) cleanup = setTimeout(release, 1250)
+    if (!test) cleanup = setTimeout(() => (controls.holdingView ? idle() : release()), 1250)
   }
   let slowReload = document.getElementById('slowReload')
   // Shows the loading picture when a link leads to a room that is still downloading.

@@ -17,6 +17,22 @@ try {
     if (msg.type() === 'error' || /^(Unable to load|WebGL: INVALID_)/.test(msg.text()))
       errors.push(msg.text().slice(0, 250))
   })
+  function loseGraphics() {
+    const canvas = document.querySelector('canvas')
+    const context = canvas.getContext('webgl2').getExtension('WEBGL_lose_context')
+    canvas.addEventListener('webglcontextlost', () => setTimeout(() => context.restoreContext(), 100), {
+      once: true,
+    })
+    canvas.addEventListener(
+      'webglcontextrestored',
+      () => {
+        window.work.restored = true
+      },
+      { once: true },
+    )
+    context.loseContext()
+    return window.work.frames
+  }
   function trackWork() {
     const stats = (window.work = {
       frames: 0,
@@ -27,6 +43,7 @@ try {
       programs: 0,
       uploads: 0,
       buffers: 0,
+      targets: 0,
       sceneTargets: 0,
       releasedTargets: 0,
       shadowColors: 0,
@@ -90,6 +107,7 @@ try {
     const sceneTargets = new WeakSet()
     const image = gl.texImage2D
     gl.texImage2D = function (...args) {
+      if (args[0] === this.TEXTURE_2D && args[8] === null) stats.targets++
       const fullSize = args[3] === this.drawingBufferWidth && args[4] === this.drawingBufferHeight
       if (args[0] === this.TEXTURE_2D && fullSize && args[8] === null) {
         sceneTargets.add(this.getParameter(this.TEXTURE_BINDING_2D))
@@ -314,22 +332,7 @@ try {
   await quiet('Landing')
   await page.keyboard.down('ArrowLeft')
   await wait(() => document.body.classList.contains('moving'))
-  const beforeLoss = await page.evaluate(() => {
-    const canvas = document.querySelector('canvas')
-    const context = canvas.getContext('webgl2').getExtension('WEBGL_lose_context')
-    canvas.addEventListener('webglcontextlost', () => setTimeout(() => context.restoreContext(), 100), {
-      once: true,
-    })
-    canvas.addEventListener(
-      'webglcontextrestored',
-      () => {
-        window.work.restored = true
-      },
-      { once: true },
-    )
-    context.loseContext()
-    return window.work.frames
-  })
+  const beforeLoss = await page.evaluate(loseGraphics)
   await page.keyboard.up('ArrowLeft')
   await wait(() => window.work.restored)
   await page.waitForTimeout(1500)
@@ -365,8 +368,9 @@ try {
     const before = await work()
     const center = phone.viewportSize().width / 2
     for (let swipe = 0; swipe < 4; swipe++) {
-      await finger('touchStart', center - 160)
-      for (let x = center - 120; x <= center + 160; x += 40) {
+      await finger('touchStart', center - 168)
+      const { targets } = await work()
+      for (let x = center - 126; x <= center + 168; x += 42) {
         const { frames } = await work()
         await finger('touchMove', x)
         await phone.waitForFunction(
@@ -376,6 +380,7 @@ try {
       }
       await finger('touchEnd')
       await phone.waitForFunction(() => !document.body.classList.contains('moving'))
+      assert.equal((await work()).targets, targets, 'allocated a render target during a swipe')
     }
     const after = await work()
     assert(after.smallestScene > 0, 'omitted the room during the first turn')
@@ -395,7 +400,10 @@ try {
   await finger('touchStart', 160)
   const pressed = await work()
   assert(pressed.sceneTargets > start.sceneTargets, 'reserve the released scene target on touch')
-  assert.equal(pressed.frames, start.frames, 'a stationary touch should not draw a frame')
+  await phone.waitForTimeout(1500)
+  const held = await work()
+  assert.equal(held.frames, start.frames, 'a stationary touch should not draw a frame')
+  assert.equal(held.releasedTargets, pressed.releasedTargets, 'released the target under a stationary finger')
   for (let x = 200; x <= 840; x += 40) await finger('touchMove', x)
   await finger('touchEnd')
   await phone.waitForFunction(() => !document.body.classList.contains('moving'))
@@ -411,6 +419,9 @@ try {
   await phone.setViewportSize({ width: 393, height: 852 })
   await openScene(phone, link.href)
   assert.equal(await mode.inputValue(), 'fine')
+  await firstTurn()
+  await phone.evaluate(loseGraphics)
+  await phone.waitForFunction(() => window.work.restored && !document.body.classList.contains('loading'))
   await firstTurn()
   await phone.close()
 
