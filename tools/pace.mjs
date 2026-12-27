@@ -5,7 +5,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { extname, join, resolve } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { chromium } from 'playwright-core'
-import { launchBrowser } from './browser.mjs'
+import { enterCafe, launchBrowser } from './browser.mjs'
 import { floorHeight, isOpen } from '../src/floor.js'
 import { viewLink } from '../src/views.js'
 
@@ -165,6 +165,7 @@ async function visit() {
     }
     await page.goto(url)
     await page.waitForFunction(() => window.ready, null, { timeout: 180000 })
+    await enterCafe(page)
     const load = await page.evaluate(() => {
       const files = performance.getEntriesByType('resource')
       return {

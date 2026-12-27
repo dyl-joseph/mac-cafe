@@ -5,6 +5,11 @@ import { launchBrowser } from './browser.mjs'
 const gallery = new URL('../release/views/index.html', import.meta.url)
 const room = new URL('../Mac-Cafe.html', gallery)
 const views = JSON.parse(readFileSync(new URL('views.json', gallery)))
+const guide = readFileSync(new URL('../docs/McConnell.md', import.meta.url), 'utf8')
+for (const [name, hash] of Object.entries(views)) {
+  const link = 'https://mac-cafe.vercel.app/' + (name === 'desk' ? '#hall' : hash)
+  assert(guide.includes(`](${link})`), `Missing public link for ${name}`)
+}
 const browser = await launchBrowser()
 try {
   const page = await browser.newPage()

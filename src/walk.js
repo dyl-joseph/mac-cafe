@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { exitSeat } from './places.js'
 import { viewLink } from './views.js'
-import { bounds, floorHeight, inStairwell, locationName, maxStepDown, isOpen, stairCeiling } from './floor.js'
+import { bounds, floorHeight, isOpen, locationName, maxStepDown } from './floor.js'
 import { ceilingHeight, minHeight, terrain } from './support.js'
 
 const clamp = T.MathUtils.clamp,
@@ -138,10 +138,15 @@ export function walk(camera, canvas, walls, wake = () => {}, support, navigation
     mx = 0,
     mz = 0,
     locking = false
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   const locked = () => document.pointerLockElement === canvas
   const nav = document.querySelector('nav')
   const heading = document.querySelector('#location h1')
+  const arrivals = $('arrivals')
+  let startYaw, sweep
+  reduced.addEventListener('change', () => {
+    if (arrivals?.open) wake()
+  })
   function updateLocation() {
     if (navigation.start) return
     const name = locationName(state.x, state.z)
@@ -165,7 +170,8 @@ export function walk(camera, canvas, walls, wake = () => {}, support, navigation
     camera.position.set(x, y + state.feet, z)
     camera.lookAt(a, b, c)
     camera.rotation.reorder('YXZ')
-    yaw = tyaw = camera.rotation.y
+    startYaw = yaw = tyaw = camera.rotation.y
+    sweep = 0
     pitch = tpitch = camera.rotation.x
     offset = 0
     roof = ceiling
@@ -189,7 +195,7 @@ export function walk(camera, canvas, walls, wake = () => {}, support, navigation
       z > bounds.front ||
       !isOpen(x, z) ||
       feet + 0.00001 < floorHeight(x, z) ||
-      feet > (inStairwell(x, z) ? stairCeiling : ceiling) - minHeight
+      feet > ceiling - minHeight
     )
       return false
     for (const [x0, z0, x1, z1, permanent] of walls) {
@@ -215,7 +221,7 @@ export function walk(camera, canvas, walls, wake = () => {}, support, navigation
     pitch = tpitch = view.pitch
     roof = surface?.roof ?? ceiling
     lean = velX = velZ = stride = sway = 0
-    offset = ease && !reduced ? clamp(camera.position.y - feet - start[1], -0.38, 0) : crouch()
+    offset = ease && !reduced.matches ? clamp(camera.position.y - feet - start[1], -0.38, 0) : crouch()
     camera.position.set(x, eyeHeight(), z)
     camera.rotation.set(pitch, yaw, 0, 'YXZ')
     camera.updateMatrixWorld()
@@ -365,7 +371,7 @@ export function walk(camera, canvas, walls, wake = () => {}, support, navigation
     full.title = full.ariaLabel = document.fullscreenElement ? 'Exit fullscreen (F)' : 'Fullscreen (F)'
   }
   window.addEventListener('keydown', (e) => {
-    if (e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open]')) return
+    if (canvas.inert || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open]')) return
     const k = e.code
     if (e.target === $('quality')) {
       if (!['KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(k)) return
@@ -395,6 +401,7 @@ export function walk(camera, canvas, walls, wake = () => {}, support, navigation
   return {
     state,
     view: () => viewLink(state, yaw, pitch),
+    reset,
     restore,
     stand,
     suspend() {
@@ -408,6 +415,13 @@ export function walk(camera, canvas, walls, wake = () => {}, support, navigation
       dirty = false
     },
     update(dt) {
+      if (arrivals?.open && !reduced.matches) {
+        // Start at the welcome photo's heading. Keep the last angle on entry.
+        sweep += dt
+        yaw = tyaw = startYaw + 0.34 * (Math.cos((sweep * Math.PI) / 16) - 1)
+        camera.rotation.set(pitch, yaw, 0, 'YXZ')
+        return true
+      }
       const lateral = key('KeyD') - key('KeyA') + mx
       const forward = key('KeyW') - key('KeyS') + mz
       if (state.seat && (lateral || forward)) stand()
@@ -497,8 +511,8 @@ export function walk(camera, canvas, walls, wake = () => {}, support, navigation
           Math.abs(lean - targetLean) >= 0.0001
       }
       updateLocation()
-      const k = reduced ? 0 : sway,
-        roll = reduced ? 0 : lean
+      const k = reduced.matches ? 0 : sway,
+        roll = reduced.matches ? 0 : lean
       const w = 0.026 * k * Math.sin(stride)
       camera.position.set(
         state.x + w * Math.cos(yaw),

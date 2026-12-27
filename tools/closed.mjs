@@ -37,6 +37,7 @@ async function go(page, hash) {
 try {
   // Links to every closed part of the building, standing and seated.
   for (const [name, hash] of [
+    ['front desk', '#hall'],
     ['lobby', at(9.15, 15, south)],
     ['doorway', at(9.15, 10.95, south)],
     ['mail alcove', at(4.67, 14.56, 0)],
@@ -53,6 +54,7 @@ try {
     assert.equal(await place(page), 'Mac Café', name)
     assert.equal(await page.locator('#notice').textContent(), 'This spot is unavailable.', name)
     assert(await page.locator('#stand').isHidden(), name)
+    assert(await page.getByRole('button', { name: 'Places' }).isHidden(), name)
     await page.close()
   }
   console.log('Links to the hall, Smitty, the front and the park stay in the café')

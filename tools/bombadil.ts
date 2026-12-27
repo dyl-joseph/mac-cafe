@@ -13,7 +13,7 @@ const room = extract(({ document, window, lastAction }) => {
   const height = window.innerHeight
   const bounds = canvas?.getBoundingClientRect()
   const clipped = [
-    ...document.querySelectorAll('#destination, #hud nav button, #quality, #pad, #jump, #seatActions button'),
+    ...document.querySelectorAll('#destination, #arrivals button, #hud nav button, #quality, #pad, #jump, #seatActions button'),
   ]
     .filter((el) => el.getClientRects().length)
     .filter((el) => {
@@ -72,7 +72,7 @@ export const controlsFit = always(() => !room.current.ready || !room.current.cli
 export const hiddenControlsReleaseInput = always(() => !room.current.hiddenFocus && !room.current.hiddenInput)
 const names = {
   cafe: ['Mac Café'],
-  lobby: ['Vestibule', 'Foyer', 'Main Stairs', 'Mail Alcove', 'Lobby'],
+  lobby: ['Vestibule', 'Foyer', 'Mail Alcove', 'Lobby'],
   smitty: ['Smitty'],
   front: ['Front Entrance'],
   park: ['Mac Park', 'Courtyard'],
@@ -181,13 +181,18 @@ const toolbar = clicks.filter(
   (a) =>
     typeof a === 'object' &&
     'Click' in a &&
-    ['reset', 'full', 'quality', 'jump', 'books', 'stand'].includes(a.Click.fingerprint.id ?? ''),
+    ['reset', 'full', 'quality', 'jump', 'books', 'stand', 'chooseRoom'].includes(a.Click.fingerprint.id ?? ''),
+)
+const destinations = clicks.filter(
+  (a) => typeof a === 'object' && 'Click' in a && !!a.Click.fingerprint.accessibleName?.startsWith('Open ') &&
+    room.current.modalNames.includes('hallTitle'),
 )
 const playing = () => room.current.ready && !room.current.modal
 export const play = weighted([
   [5, keys.when(playing)],
   [1, visits.when(playing)],
   [3, toolbar.when(playing)],
+  [6, destinations],
   [2, turn.when(playing)],
   [1, photos.when(playing)],
   [10, albumButtons],

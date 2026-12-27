@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { launchBrowser } from './browser.mjs'
+import { enterCafe, launchBrowser } from './browser.mjs'
 
 const browser = await launchBrowser(['--enable-unsafe-swiftshader'], { graphics: true })
 try {
@@ -64,6 +64,7 @@ try {
       if (url.hash) await page.locator('.sheet[data-state="ready"] img').first().waitFor()
       else {
         await page.waitForFunction(() => window.ready, null, { timeout: 90000 })
+        await enterCafe(page)
         await page.getByRole('button', { name: 'Yearbooks' }).tap()
         await page.locator('.yearbooks .covers').waitFor()
       }
@@ -72,6 +73,23 @@ try {
       await page.close()
     }
   }
+
+  // The timer can finish a retry without a reconnect event.
+  const page = await browser.newPage()
+  const cdp = await page.context().newCDPSession(page)
+  const online = []
+  await page.route('**/hall-map.webp', async (route) => {
+    const { result } = await cdp.send('Runtime.evaluate', { expression: 'window' })
+    const { listeners } = await cdp.send('DOMDebugger.getEventListeners', { objectId: result.objectId })
+    online.push(listeners.filter((listener) => listener.type === 'online').length)
+    if (online.length === 1) return route.fulfill({ status: 503 })
+    await route.continue()
+  })
+  await page.goto(new URL('/?quality=fine', process.env.URL).href)
+  await page.waitForFunction(() => window.loaded, null, { timeout: 90000 })
+  assert.equal(online.length, 2)
+  assert.equal(online[1], online[0], 'Background retry left an online listener behind')
+  console.log('Recovered a background image and released its reconnect listener')
 } finally {
   await browser.close()
 }

@@ -35,7 +35,8 @@ function windowBay(p, i) {
   const door = i === 0,
     b = door ? 0 : 0.68,
     t = door ? 2.76 : 2.94,
-    w = door ? 1.96 : 1.88
+    w = door ? 1.96 : 1.88,
+    glassZ = -0.17
   if (door) box(p, blue, 0, (2.94 + t) / 2, -0.15, w, 2.94 - t, 0.3)
   if (!door) {
     trimWindow(p, w, b, t, i)
@@ -72,7 +73,7 @@ function windowBay(p, i) {
       p,
       -w / 4,
       1.53,
-      -0.115,
+      glassZ + 0.001,
       0.249,
       0.198,
       '#f3f1e9',
@@ -94,7 +95,7 @@ function windowBay(p, i) {
     box(p, steel, 1.21, 1.53, 0.079, 0.069, 0.016, 0.016)
     label(p, 1.21, 1.571, 0.077, 0.068, 0.02, '#bd2919', '#fff', ['FIRE'], 172)
   }
-  plane(p, windowGlass, 0, (b + t) / 2, -0.17, w, t - b)
+  plane(p, windowGlass, 0, (b + t) / 2, glassZ, w, t - b)
   board(p, 0, 3.063, 0.049, w + 0.18, 0.23, 0.13, 7 - i)
   box(p, tawny, 0, 2.944, 0.052, w + 0.18, 0.018, 0.137)
   shade(p, w, i, shadeDrops[i])

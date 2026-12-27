@@ -22,7 +22,10 @@ import { visits } from './visits.js'
 
 if (import.meta.env.MODE === 'vercel') inject()
 
+const arrivals = document.getElementById('arrivals')
+
 function retry(message) {
+  arrivals.close()
   if (message) document.querySelector('#retry span').textContent = message
   document.documentElement.classList.add('unavailable')
   document.querySelector('#retry button').focus()
@@ -43,6 +46,18 @@ async function init() {
     document.querySelector('h1').textContent = 'Room 190'
     document.querySelector('.touch-tip').textContent = 'Drag to look'
     document.getElementById('destination').hidden = !!window.macAssets
+  } else if (!test && !full && !search.has('room') && openZones.includes('lobby')) {
+    const heading = document.querySelector('#location h1')
+    if (location.hash) {
+      const rooms = arrivals.querySelectorAll('.destinations button')
+      const room = Array.from(rooms).find((button) => button.value === location.hash)
+      heading.textContent = room?.textContent ?? ''
+    } else {
+      arrivals.onsubmit = ({ submitter }) => {
+        if (submitter.value !== '#yearbooks') heading.textContent = submitter.textContent
+      }
+      arrivals.showModal()
+    }
   }
   let renderer
   try {
@@ -62,6 +77,7 @@ async function init() {
     info = gl.getExtension('WEBGL_debug_renderer_info')
   const software =
     !full && !!info && /swiftshader|llvmpipe|software/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))
+  canvas.inert = true
   document.body.prepend(canvas)
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(66, 1, 0.065, dorm ? 82 : 175)
@@ -98,8 +114,10 @@ async function init() {
       ...model.navigation,
       interact: (e) => visit?.interact(e),
     })
-    const opening = !test && targets && readView(location.hash, targets.seats)
+    // The native dialog also accepts a destination while the model downloads.
+    const opening = !test && targets && readView(location.hash || arrivals.returnValue, targets.seats)
     if (opening) controls.restore(opening)
+    controls.update(0)
     const { x, z } = camera.position
     if (stream) await stream.load(test ? stream.missing : [zoneAt(x, z) ?? 'cafe'])
     else await Promise.all([irradiance, reflect?.(model.plan ? 'hall' : 'park')])
@@ -117,12 +135,17 @@ async function init() {
   }
   const around = (room) => scene.children.filter((object) => object !== room)
   let lost = false
-  canvas.addEventListener('webglcontextlost', () => (lost = true))
+  canvas.addEventListener('webglcontextlost', () => {
+    lost = true
+    document.body.classList.add('loading')
+  })
   async function waitForGraphics() {
     if (!gl.isContextLost()) return
+    const choosing = arrivals.open
     retry('Graphics were interrupted. Wait for them to return or reload the page.')
     await new Promise((resolve) => canvas.addEventListener('webglcontextrestored', resolve, { once: true }))
     document.documentElement.classList.remove('unavailable')
+    if (choosing) arrivals.showModal()
   }
   const [{ model, sunlight, post, mirrors, targets, stream, controls }] = await Promise.all([
     loadScene(),
@@ -237,7 +260,7 @@ async function init() {
   function waiting() {
     const { x, z } = camera.position
     const missing = !!stream && !stream.has(zoneAt(x, z))
-    document.body.classList.toggle('loading', missing)
+    document.body.classList.toggle('loading', missing || (!test && !ready))
     return missing
   }
   function still() {
@@ -286,10 +309,10 @@ async function init() {
     resetExposure = false
     visit?.moved()
     last = t
-    next = (t - next >= settings.interval ? t : next) + settings.interval
+    const interval = arrivals.open ? Math.max(settings.interval, 1000 / 30) : settings.interval
+    next = (t - next >= interval ? t : next) + interval
     wake()
   }
-  controls.update(0)
   resize()
   window.addEventListener('resize', scheduleResize)
   window.addEventListener('focus', scheduleResize)
@@ -328,8 +351,13 @@ async function init() {
         // The rooms already open stay usable, so keep trying behind them.
         console.warn('Unable to load the next room', error)
         await new Promise((resolve) => {
-          setTimeout(resolve, delay)
-          window.addEventListener('online', resolve, { once: true })
+          function finishWait() {
+            clearTimeout(timer)
+            window.removeEventListener('online', finishWait)
+            resolve()
+          }
+          const timer = setTimeout(finishWait, delay)
+          window.addEventListener('online', finishWait)
         })
         delay = Math.min(30000, 2 * delay)
       }
@@ -356,14 +384,18 @@ async function init() {
   }
   if (!test) while (!(await keepsUp()) && lighten());
   await waitForGraphics()
-  document.body.classList.remove('loading')
   window.ready = true
   if (test) window.pose = pose
   else {
     ready = true
-    if (targets) visit = visits({ controls, camera, canvas, targets, capture })
+    if (targets) {
+      document.getElementById('chooseRoom').hidden = !openZones.includes('lobby')
+      visit = visits({ controls, camera, canvas, targets, capture })
+    }
     wake()
   }
+  canvas.inert = false
+  waiting()
   loadOtherRooms().catch(fail)
 }
 function fail(error) {

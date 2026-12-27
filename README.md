@@ -1,8 +1,8 @@
 # Mac Café • McConnell Hall, UNT
 
-Walk around Mac Café, sit down and open the yearbooks. The rest of McConnell Hall is closed for now. A yellow sign stands in the doorway at the end of the wood aisle, and links to spots outside the café say the spot is unavailable.
+Choose a starting point in [McConnell Hall](https://mac-cafe.vercel.app/). The camera turns slowly across Mac Café while you choose. Enable reduced motion on your device for a still view. Select **Places** to choose another location or press **Esc** in the picker to return to your previous spot.
 
-[Open the walkthrough](https://mac-cafe.vercel.app/) · [Browse TAMS yearbooks](https://mac-cafe.vercel.app/yearbooks) · [Explore McConnell Hall and its reference footage](docs/McConnell.md)
+[Mac Café](https://mac-cafe.vercel.app/#cafe) · [Lobby](https://mac-cafe.vercel.app/#hall) · [Smitty](https://mac-cafe.vercel.app/#smitty) · [Mail Alcove](https://mac-cafe.vercel.app/#mail) · [Foyer](https://mac-cafe.vercel.app/#foyer) · [TAMS yearbooks](https://mac-cafe.vercel.app/yearbooks) · [Interior guide and reference footage](docs/McConnell.md)
 
 This independent Three.js reconstruction combines [campus tours and event photos](#reference-photographs). The furniture placement, room dimensions, sunlight and view outside are estimates. The grounds remain provisional.
 
@@ -22,7 +22,7 @@ npm test
 npm run dev
 ```
 
-Open [localhost:5174](http://localhost:5174/). Keep that terminal running. Click in the room, use WASD to walk and press Space to jump. Refresh after editing a module. Hot reload is off to avoid interrupting lighting exports.
+Open [localhost:5174](http://localhost:5174/) and choose a room. Keep that terminal running. Click in the room, use WASD to walk and press Space to jump. Refresh after editing a module. Hot reload is off to avoid interrupting lighting exports.
 
 When agents work in parallel, give each worktree its own dev server and port. Run `export MAC_CAFE_PORT=5293` in both terminals for that worktree before starting Vite and the tools. Use the address Vite prints. Vite stops if the port is busy.
 
@@ -106,6 +106,14 @@ A loading ring appears while the reader fetches inside pages from UNT. On a high
 Each scan links to the original and UNT’s [terms of use](https://digital.library.unt.edu/ark:/67531/metadc2476437/citation/).
 
 After changing `src/editions.js`, run `node tools/yearbook-scans.mjs` to refresh page numbers, credits and spread layouts from UNT’s IIIF manifests.
+
+### Check for exact copies
+
+In the [2013 yearbook](https://mac-cafe.vercel.app/yearbooks#book=2013.32), scans 32 and 33 show printed pages 22 and 23 separately. Scan 34 shows both pages together. The files differ, so the reader keeps all three.
+
+Run `node tools/yearbook-duplicates.mjs --year 2013 --download` to check one book. Omit `--year 2013` to check all books. The first full run takes several hours. It uses local covers and caches the remaining full-size JPEGs under `research/yearbook-scans/`. Repeat the command to resume an interrupted download. Omit `--download` to recheck the cache offline.
+
+Each reported pair lists the original scan number first. The checker compares file bytes within each book. Only an exact byte match triggers the pixel check in Chromium. The dimensions must match and the sum of absolute differences across every pixel channel must be zero.
 
 ### Then and now (idea)
 
@@ -198,9 +206,9 @@ npm run capture -- -2.64,1.56,-5.11,-4.60,2.85,-10.12 7.4,1.49,6.18,10.4,1.33,10
 
 The path test traces rays down to the rendered floor, compares them to the player’s height, and checks access to the main destinations. It also checks that light panels clear the walls and that the packed and editable rooms agree on support heights and contact shadows. The browser suite tests jumping, landing, key repeat, focus, touch, movement, pointer lock and reset. The capture command saves the opening view and both supplied poses in `research/`.
 
-The rest of the building is closed while `openZones` in `src/floor.js` lists only the café. `npm run test:hall` then checks that walking, jumping, touch and links all stay inside and that the sign stands in the doorway. List all five zones to open the building and take the sign away. The same command then runs the full hall check.
+The walkthrough opens all five public zones. To temporarily close the hall, list only `'cafe'` in `openZones` in `src/floor.js`. In that configuration, `npm run test:hall` checks the doorway sign and verifies that walking, jumping, touch and saved links keep visitors in the café.
 
-The hall check walks through the café door, mail alcove, main stairs, foyer, vestibule and Smitty. It opens standing and seated views, checks touch controls, rejects links into closed areas and compares reception brightness before and after a visit to the vestibule. It samples the café ceiling for mottling, compares the restroom doors with the plaster beside them, and checks the door glass and Smitty shades for glare. Set `UHD=1` on hardware WebGL to require 3840 × 2160 draws while walking. Set `SHOTS=research/hall` to save images. Set `OFFLINE=1` to test the portable file or `OFFLINE=1 FULL=1` for the full edition.
+The hall check walks through the café door, mail alcove, foyer, vestibule and Smitty. It opens standing and seated views, checks touch controls, rejects links into closed areas and compares reception brightness before and after a visit to the vestibule. It samples the café ceiling for mottling, compares the restroom doors with the plaster beside them, and checks the door glass and Smitty shades for glare. Set `UHD=1` on hardware WebGL to require 3840 × 2160 draws while walking. Set `SHOTS=research/hall` to save images. Set `OFFLINE=1` to test the portable file or `OFFLINE=1 FULL=1` for the full edition.
 
 The visits test takes a photo from a seat, copies and downloads both image formats, reloads the album, checks a shared link in a fresh browser and tries blocked storage. It checks the yearbook table and its lighting, search, progress rings, page turns during loading, slow previews, high-resolution scans, retries and bookmarks across tabs. The test also opens the standalone reader without any scene downloads and checks that the covers work with UNT blocked. By default a local image stands in for inside pages. Set `LIVE_UNT=1` to request the real scans or `OFFLINE=1` to check the portable file and the reader’s offline message. Use `OFFLINE=full` for the full-size build. The test intercepts sharing and clipboard calls so it never posts or overwrites your clipboard.
 
@@ -278,7 +286,7 @@ For changes to material parameters, UVs or canvas artwork, rebuild the probe and
 
 The lounge uses the green modular seating from STEMpede and the newer ceiling and display wall from the fall 2026 newsletter. The modeled ceiling is 3.66 m high, the writing surfaces are 0.75 m high and the camera stands 1.56 m above the floor. Two 13.5 cm risers lead up to the stage. The [floor module](src/floor.js) defines both the visible step edges and the heights used for walking and landing.
 
-The main stairwell is beside the front desk. The mail alcove occupies one bay opposite the stair approach. Two restroom doors flank a recessed display opposite reception. A separate door serves the foyer restroom near Smitty. In the cross hall, a ramp rises on the Smitty side and three shallow steps rise on the other side. The door at the upper landing and both residential entrances stay closed. See the [reference notes](docs/McConnell.md#photographs-footage-and-estimates) for which parts of the layout were inferred.
+The main stair door stays closed beside the front desk. Across the hall, the mail alcove occupies one bay. Two restroom doors flank a recessed display opposite reception. In the cross hall, a ramp rises on the Smitty side and three shallow steps rise on the other side. Both residential entrances stay closed. See the [reference notes](docs/McConnell.md#photographs-footage-and-estimates) for which parts of the layout were inferred.
 
 The three café doors span the end of the aisle and the middle one stands open. At the opposite end, the amateur radio wall projects about 76 cm beyond the AV door. The projection, ice machine, labels and equipment behind the AV shutter are estimates from oblique views.
 

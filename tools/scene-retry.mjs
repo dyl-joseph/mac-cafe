@@ -11,6 +11,7 @@ try {
     ['probe.bin', 'truncated'],
     ['room.bin', 'context loss'],
     ['probe.bin', 'context loss'],
+    ['room.bin', 'context loss in picker'],
   ]) {
     const page = await browser.newPage({
       viewport: { width: 320, height: 568 },
@@ -20,7 +21,9 @@ try {
     const errors = []
     page.on('pageerror', (error) => errors.push(error.message))
     let requests = 0
-    const lost = fault === 'context loss'
+    const picker = fault === 'context loss in picker'
+    const lost = picker || fault === 'context loss'
+    const destination = picker ? new URL('/?quality=fine', url).href : url.href
     await page.route(
       (request) => request.pathname === '/' + file,
       async (route) => {
@@ -44,7 +47,7 @@ try {
         await route.fulfill({ response, body })
       },
     )
-    await page.goto(url.href, { waitUntil: 'domcontentloaded' })
+    await page.goto(destination, { waitUntil: 'domcontentloaded' })
     const retry = page.getByRole('button', { name: 'Reload page' })
     await retry.waitFor()
     assert.equal(requests, 1)
@@ -55,8 +58,14 @@ try {
     if (lost) await page.evaluate(() => window.loss.restoreContext())
     else await Promise.all([page.waitForEvent('domcontentloaded'), retry.tap()])
     await page.waitForFunction(() => window.ready, null, { timeout: 90000 })
-    await page.locator('.sheet[data-state="ready"] img').first().waitFor()
-    assert.equal(page.url(), url.href)
+    if (picker) {
+      const smitty = page.getByRole('button', { name: 'Open Smitty' })
+      assert(await smitty.isVisible())
+      await smitty.tap()
+      await page.waitForFunction(() => !document.body.classList.contains('loading'))
+      assert.equal(await page.locator('#location h1').innerText(), 'Smitty')
+    } else await page.locator('.sheet[data-state="ready"] img').first().waitFor()
+    assert.equal(page.url(), destination)
     assert.equal(await page.locator('#quality').inputValue(), 'fine')
     assert.equal(await retry.count(), 0)
     assert.equal(requests, lost ? 1 : 2)
@@ -65,8 +74,10 @@ try {
     await page.close()
   }
   const page = await browser.newPage()
-  await page.goto(new URL('/', process.env.URL).href)
+  await page.goto(new URL('/#hall', process.env.URL).href)
   await page.waitForFunction(() => window.loaded, null, { timeout: 90000 })
+  const place = page.locator('#location h1')
+  const start = await place.innerText()
   for (const delay of [0, 60, 300]) {
     await page.evaluate(async (delay) => {
       const canvas = document.querySelector('canvas')
@@ -77,6 +88,8 @@ try {
         const lost = event('webglcontextlost')
         loss.loseContext()
         await lost
+        if (!document.querySelector('#status').getClientRects().length)
+          throw Error('Show the loading screen while the room cannot draw')
         await wait(50)
         const restored = event('webglcontextrestored')
         loss.restoreContext()
@@ -85,7 +98,8 @@ try {
       }
       await wait(1000)
     }, delay)
-    await page.waitForFunction(() => !document.body.classList.contains('loading'), null, { timeout: 20000 })
+    await page.locator('#status').waitFor({ state: 'hidden', timeout: 20000 })
+    assert.equal(await place.innerText(), start)
   }
   await page.close()
   console.log('Recovered from a second context loss during the first recovery')

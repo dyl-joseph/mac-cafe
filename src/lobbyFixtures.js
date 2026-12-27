@@ -43,6 +43,9 @@ export const paper = mat(0xf9f7ed, 0.79)
 const navy = mat(0x34435b, 0.9, 0, { map: tex('weave.jpg', 1.4, 0.73) })
 const cork = mat(0xe0bd8b, 0.88, 0, { map: tex('weave.jpg', 2, 1) })
 const mirror = mat(0xe9e9eb, 0.065, 0.99)
+const mirrorRim = black.clone()
+const mirrorBack = birch.clone()
+for (const finish of [mirror, mirrorRim, mirrorBack]) finish.userData.overhead = true
 
 const aggregate = canvas(768, 768, (ctx, w, h) => {
   let seed = 47051
@@ -385,15 +388,15 @@ export function convex(p, yaw, r = 0.237, probe) {
   box(head, white, 0, 0, 0.121, 0.023, 0.036, 0.234)
   const cap = group(head, 0, 0, 0.25)
   cap.rotation.x = 0.26
-  stud(cap, black, 0, 0, -0.022, 0.041, 0.019, 20)
-  stud(cap, birch, 0, 0, -0.008, r * 0.985, 0.009, 40)
+  stud(cap, mirrorRim, 0, 0, -0.022, 0.041, 0.019, 20)
+  stud(cap, mirrorBack, 0, 0, -0.008, r * 0.985, 0.009, 40)
   const shape = new T.SphereGeometry(1, 36, 10, 0, 2 * Math.PI, 0, 1.04)
   shape.scale(r * 1.12, r * 0.39, r * 1.12)
   const silver = probe ? mirror.clone() : mirror
   if (probe) silver.userData.probe = probe
   const reflection = mesh(cap, shape, silver, 0, 0, -r * 0.191)
   reflection.rotation.x = quarter
-  mesh(cap, new T.TorusGeometry(0.987 * r, 0.009, 8, 48), black, 0, 0, 0)
+  mesh(cap, new T.TorusGeometry(0.987 * r, 0.009, 8, 48), mirrorRim, 0, 0, 0)
 }
 
 export function bin(p, block, x, z, angle = 0) {

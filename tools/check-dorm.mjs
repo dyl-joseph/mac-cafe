@@ -65,7 +65,7 @@ export async function checkDorm(page, origin) {
     if (e.type() === 'error') errors.push(e.text().slice(0, 140))
   })
   const ready = () => page.waitForFunction(() => window.ready)
-  await page.goto(origin)
+  await page.goto(origin + '#cafe')
   await ready()
   for (const [width, height] of [
     [1280, 720],

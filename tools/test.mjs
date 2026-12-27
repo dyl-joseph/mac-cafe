@@ -1,4 +1,4 @@
-import { Box3, PerspectiveCamera, Vector3 } from 'three'
+import { Box3, NoColorSpace, PerspectiveCamera, RedFormat, RGBAFormat, Vector3 } from 'three'
 import { sightlines } from '../src/sight.js'
 import { probes } from '../src/probes.js'
 import { createHash } from 'node:crypto'
@@ -107,6 +107,15 @@ const { sourceVertices, imageSizes, textures, support } = withBinary('public/roo
   const length = read(Buffer.alloc(4)).readUInt32LE()
   assert(length <= size - 4, 'truncated room header')
   const header = JSON.parse(read(Buffer.alloc(length)).toString('utf8'))
+  const singleChannel = new Set()
+  for (const { material } of header.meshes) {
+    const bump = header.textures[material.bumpMap]
+    if (bump?.colorSpace === NoColorSpace && [RGBAFormat, RedFormat].includes(bump.format))
+      singleChannel.add(material.bumpMap)
+  }
+  for (const { material } of header.meshes)
+    for (const [slot, id] of Object.entries(material))
+      if (slot !== 'bumpMap') assert(!singleChannel.has(id), slot + ' shares a red-only bump texture')
   const covers = header.meshes.map(({ material }) => material.userData?.yearbook).filter(Boolean)
   assert.deepEqual(covers.sort(), [1993, 2023, 2025], 'yearbook covers on the packed study table')
   const sizes = header.imageSizes.concat(header.meshes.flatMap((m) => m.sizes))

@@ -4,6 +4,8 @@ import {
   mailBay,
   lobbyBays,
   smittyBounds,
+  smittyDoor,
+  smittyPartition,
   lobbySteps,
   stairwell,
   ramp,
@@ -14,7 +16,6 @@ import { box, canvas, cylinder, easedBox, group, mat, mesh, plane, tex } from '.
 import { alarm, black, bronze, matte, oak, power, label, steel, stud, tube, white } from './fixtures.js'
 import { font } from './font.js'
 import { profile } from './millwork.js'
-import { footprint } from './contact.js'
 import {
   halfTurn,
   quarter,
@@ -27,7 +28,6 @@ import {
   birch,
   doorOak,
   buttHinge,
-  jamb,
   glass,
   graphic,
   flyer,
@@ -51,7 +51,6 @@ import { vestibule, awards, display } from './lobbyEntry.js'
 const H = 2.98
 const passageAxis = (lobbySteps.back + lobbySteps.front) / 2
 const doubleDoor = 15.35
-const foyerRestroom = 25.86
 
 function flooring(p) {
   const lacquer = mat(0xffe8d4, 0.65, 0, {
@@ -414,9 +413,16 @@ function shell(p, block) {
     wall(a, ramp.front, b, ramp.front, [], slate, ochre, height, grade)
   }
   wall(ramp.high, ramp.front, ramp.end, ramp.front, [], slate, ochre, landingHeight)
-  wall(foyerEdge, smittyBounds.back, foyerEdge, ramp.front, [
-    [(smittyBounds.back + ramp.front) / 2 - foyerRestroom, 1.061],
-  ])
+  const { z: entry, halfWidth, height: lintel } = smittyDoor
+  for (const [start, end] of [
+    [ramp.front, entry - halfWidth],
+    [entry + halfWidth, smittyBounds.front],
+  ]) {
+    const mid = (start + end) / 2
+    paintWall(group(p, foyerEdge, 0, mid, quarter), end - start, [])
+    block(foyerEdge - smittyPartition / 2, mid, smittyPartition + 0.04, end - start, true)
+  }
+  plane(p, ochre, foyerEdge, (H + lintel) / 2, entry, halfWidth * 2, H - lintel, quarter)
   for (const [x, z, dx, dz] of [
     [foyerEdge, ramp.front, 1, -1],
     [foyerEdge, ramp.back, 1, 1],
@@ -702,40 +708,14 @@ function landing(p, block) {
   block(end - 0.066, passageAxis, 0.138, width, true)
 }
 
-function guardRail(a, block, x) {
-  tube(
-    a,
-    agedBronze,
-    [
-      [x, 0.004, 0.446],
-      [x, 0.74, 0.446],
-      [x, 0.872, 0.434],
-      [x, 0.925, 0.39],
-      [x, 0.925, 0.018],
-    ],
-    0.022,
-    12,
-  )
-  cylinder(a, agedBronze, x, 0.009, 0.446, 0.067, 0.018, 22)
-  cylinder(a, agedBronze, x, 0.026, 0.446, 0.034, 0.018, 18)
-  stud(a, agedBronze, x, 0.925, 0.018, 0.043, 0.012, 20)
-  footprint(a, x, 0, 0.446, 0.134)
-  block(7.725, a.position.z - x, 0.45, 0.058, true)
-}
-
 function foyer(p, block) {
   bench(p, block)
   bin(p, block, 10.505, 31.43, -1.92)
   vestibule(p, block)
-  const sideDoor = group(p, smittyBounds.right, 0, foyerRestroom, quarter)
-  door(sideDoor, 0.925, 2.126, jamb, 1)
-  restroomSign(sideDoor, 0.7, 1.55)
-  block(smittyBounds.right + 0.043, foyerRestroom, 0.116, 1.045, true)
   const a = group(p, smittyBounds.right, 0, 28.63, quarter)
   convex(group(a, 0.419, 2.658, 0), 0.6, 0.293, 'foyer')
   convex(group(a, -0.2, 2.14, 0), 0.86, 0.223, 'foyer')
   memorial(a, 'dedication', -0.119, 1.62)
-  for (const x of [-0.68, 1.79]) guardRail(a, block, x)
   const end = group(p, 9.15, 0, 34.5, halfTurn)
   pullStation(group(end, -1.33, 1.257, 0))
   box(end, alarm, -1.32, 2.214, 0.052, 0.101, 0.155, 0.082, 0.006)
