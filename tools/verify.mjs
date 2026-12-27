@@ -126,6 +126,7 @@ async function checkBuild(shelf = false) {
       for (const name of ['arrival', 'jump', 'check', 'visits', 'display', 'power', 'entry', 'scene-retry', 'hall', 'closed']) await node(name)
     }
     if (task === 'hdr' || task === 'visits') await node(task)
+    if (task === 'all') await node('software-stream')
     if (task === 'all' || task === 'bombadil') await explore(false)
   } finally {
     await server?.close()
